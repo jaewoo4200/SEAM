@@ -17,12 +17,31 @@ export type KeyTargetKind = "viewport" | "scene-tree" | "editable" | "control" |
 /** The attribute that marks the two containers in which Delete may act. */
 export const DELETE_SCOPE_ATTR = "data-delete-scope";
 
+/** Pointer-down (capture) handler for a delete scope container: move the
+ *  focus into it unless the press already lands in it or on a control, so a
+ *  button clicked earlier (e.g. "Compute paths") no longer owns the keys.
+ *  The container needs tabIndex={-1}. */
+export function focusDeleteScope(e: { currentTarget: HTMLElement; target: EventTarget | null }): void {
+  const container = e.currentTarget;
+  const t = e.target as KeyTargetLike | null;
+  if (t && t !== container && typeof t.tagName === "string") {
+    // A field or control inside the container takes the focus itself.
+    const kind = classifyKeyTarget(t);
+    if (kind === "editable" || kind === "control") return;
+  }
+  if (document.activeElement !== container) container.focus({ preventScroll: true });
+}
+
 /** Tabs whose right panel shows the device / actor inspector. */
 const INSPECTOR_MODES: readonly Mode[] = ["visual", "rf"];
 
 const CONTROL_SELECTOR =
   'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"]';
 const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog';
+/** Present in the document while any modal or popover dialog is open; the
+ *  key handler then leaves the scene alone. */
+export const DIALOG_OPEN_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]';
 const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 /** The part of a DOM Element the classifier reads. */
