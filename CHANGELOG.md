@@ -26,6 +26,18 @@ described in the GitHub release notes.
 - Scene revisions only grow (`max(on-disk, request) + 1`), and `PUT /scene`
   checks the revision under the store's scene lock. A stale tab could
   overwrite an undo before, because the undo reused a revision number.
+- The Delete key no longer removes a device or actor by accident. Delete or
+  Backspace used to remove the selection from any focus that was not a text
+  field, in every tab, so clicking Compute paths and then pressing Backspace
+  removed the selected RX. Now only Delete deletes, only in the Visual and
+  RF Materials tabs, only while the 3D viewport or the scene tree has the
+  focus, never while a dialog is open, and the notice offers Undo.
+- No hidden selection: entering a tab without the inspector (Results,
+  Validation, AI, also the automatic jump to Results after a solve) clears
+  the device and actor selection.
+- The Undo button and Ctrl/Cmd+Z use the new undo route and the notice
+  names what changed ("Undo: restored rx_002", "Undo: changed car_001").
+  An empty history is a notice, not an error.
 
 ### Added
 
@@ -35,6 +47,7 @@ described in the GitHub release notes.
   `changed`, capped at 20 ids, with full `*_count` totals) and
   `fields_changed` for other scene fields. `GET /scene/history` adds
   `redo_depth`. `POST /scene/restore` keeps its Scene response.
+- A **Redo** button next to Undo, and Ctrl/Cmd+Shift+Z (or Ctrl+Y).
 
 ## [0.1.17] - 2026-12-01
 

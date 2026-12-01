@@ -113,7 +113,13 @@ Sample Demo에는 `tx_001`("Rooftop TX", 빨강 ▲), `rx_001`("Street RX",
 구간을 덮는 삼각형을 이룹니다(드론은 삼각형 밖에서 출발합니다.
 [센싱 6절](sensing.ko.md#6-시간에-따른-센싱-탐지와-다중-스태틱-융합) 참고). `tx_002`("TX 2", (30, −30, 10) m)와 `tx_002_rx`("TX 2 sensing RX"),
 `tx_003`("TX 3", (35, 35, 10) m)와 `tx_003_rx`("TX 3 sensing RX")입니다. 각 행에는
-× 삭제 버튼이 있습니다.
+× 삭제 버튼이 있습니다. Visual 탭과 RF Materials 탭에서는 **Delete** 키로도 선택한
+디바이스나 액터를 지울 수 있는데, 씬 트리나 3D 뷰포트에 포커스가 있을 때만(먼저
+클릭) 동작합니다. Backspace로는 지워지지 않습니다. 삭제할 때마다 **Undo** 버튼이 달린
+알림이 뜹니다. **↶ Undo** / **↷ Redo**(왼쪽 아래, 또는 Ctrl+Z / Ctrl+Shift+Z,
+macOS는 Cmd)는 씬 편집만 되돌립니다. 솔브와 그 결과는 되돌려지지 않으며, 알림이 무엇이
+바뀌었는지 알려 줍니다(예: "Undo: restored rx_002"). 인스펙터가 없는 탭(Results,
+Validation, AI)으로 옮기면 디바이스·액터 선택이 해제됩니다.
 
 ### Actors 섹션
 
