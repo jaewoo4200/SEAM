@@ -30,6 +30,8 @@ examples/**/rf/meshes/
 examples/**/results/
 # ProjectStore undo-snapshot ring (services/project_store.py HISTORY_DIRNAME).
 examples/**/history/
+# ProjectStore redo stack (services/project_store.py REDO_DIRNAME).
+examples/**/redo/
 # ProjectStore last-written scene copy (services/project_store.py RECOVERY_DIRNAME).
 examples/**/recovery/
 examples/**/mapping/face_group_map.json
