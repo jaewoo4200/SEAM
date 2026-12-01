@@ -74,6 +74,11 @@ LEGACY_PROJECT_SUFFIX = ".sionnatwin"
 # its sibling redo stack, same layout and bound (services/history_ring.py).
 HISTORY_DIRNAME = "history"
 REDO_DIRNAME = "redo"
+# Copy of the last scene the server wrote, refreshed on EVERY save (result-ref
+# writes included); the first source ``load_scene`` recovers a corrupt scene
+# file from. Kept apart from the undo ring, which only holds authored edits.
+RECOVERY_DIRNAME = "recovery"
+RECOVERY_FILENAME = "scene.last-good.json"
 
 _logger = logging.getLogger(__name__)
 
@@ -347,6 +352,9 @@ class ProjectStore:
     def _redo_dir(self, project_dir: Path) -> Path:
         return project_dir / REDO_DIRNAME
 
+    def _recovery_file(self, project_dir: Path) -> Path:
+        return project_dir / RECOVERY_DIRNAME / RECOVERY_FILENAME
+
     def _rotate_history(self, project_dir: Path, scene_file: Path) -> None:
         """Copy the CURRENT on-disk scene into history/ before it is replaced.
 
@@ -461,8 +469,13 @@ class ProjectStore:
         except PydanticValidationError:
             # A corrupt / hand-edited / schema-drifted scene.json used to make
             # the whole project permanently unopenable (every endpoint 500s).
-            # Fall back to the newest loadable history snapshot instead.
-            for snapshot in self.history_snapshots(project_id):
+            # Fall back to the last scene written (recovery copy), then to the
+            # newest loadable history snapshot.
+            recovery = self._recovery_file(project_dir)
+            sources = ([recovery] if recovery.is_file() else []) + self.history_snapshots(
+                project_id
+            )
+            for snapshot in sources:
                 try:
                     scene = Scene.model_validate_json(
                         snapshot.read_text(encoding="utf-8")
@@ -556,7 +569,9 @@ class ProjectStore:
         # handed out, so a stale copy can never match the file again.
         revision = max(disk_revision or 0, scene.revision or 0) + 1
         scene = scene.model_copy(update={"revision": revision})
-        _atomic_write_text(scene_file, scene.model_dump_json(indent=2))
+        text = scene.model_dump_json(indent=2)
+        _atomic_write_text(scene_file, text)
+        _atomic_write_text(self._recovery_file(project_dir), text)
         # An authoritative position edit is now the truth: drop any non-persisted
         # live-state overlay so it can never resurrect stale positions on top of
         # the saved scene. Callers that only append a result-set ref / prune
