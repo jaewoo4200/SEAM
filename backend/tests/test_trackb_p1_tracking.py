@@ -784,3 +784,26 @@ def test_openapi_has_the_retrack_route():
         assert name in comps, name
     assert "association" in comps["SensingFrame"]["properties"]
     assert set(NEW_TRACK_FIELDS) <= set(comps["TargetEstimate"]["properties"])
+
+
+def test_frame_rays_of_a_retrack_equal_its_source(client):
+    # PR #4 x #28: a retrack stores frames without paths; playback with Rays
+    # on asks frame-rays, which re-solves them from the source's config at
+    # the recorded poses. On mock that reproduces the source's own rays.
+    payload = {"config": MOCK_CFG, "num_frames": 3, "dt_s": 0.5, "include_paths": True,
+               "sensing": {"enabled": True, **THRESHOLD}}
+    run = client.post(f"/api/projects/{PID}/simulate/scenario", json=payload).json()
+    retrack = _retrack(client, run["result_id"], detections=_rows_from_links(run)).json()
+    assert retrack["backend"] == "retrack"
+    assert all(f["paths"] is None for f in retrack["frames"])
+
+    def rays(result_id):
+        resp = client.post(f"/api/projects/{PID}/results/scenario/{result_id}/frame-rays",
+                           json={"max_returned_paths_per_tx": 3})
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    source, replay = rays(run["result_id"]), rays(retrack["result_id"])
+    assert source["warnings"] == [] and any(source["paths"])
+    assert replay["paths"] == source["paths"]
+    assert any("Reconstructed rays" in w for w in replay["warnings"])
