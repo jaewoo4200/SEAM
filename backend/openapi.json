@@ -4860,14 +4860,18 @@
         "additionalProperties": false,
         "properties": {
           "max_returned_paths_per_tx": {
-            "minimum": 1.0,
-            "title": "Max Returned Paths Per Tx",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Returned Paths Per Tx"
           }
         },
-        "required": [
-          "max_returned_paths_per_tx"
-        ],
         "title": "FrameRaysRequest",
         "type": "object"
       },

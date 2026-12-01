@@ -29,7 +29,9 @@ router = APIRouter(tags=["simulate"])
 
 
 class FrameRaysRequest(StrictModel):
-    max_returned_paths_per_tx: int = Field(ge=1)
+    # None (absent) = every completed path, like a solve without the limit;
+    # the GUI sends it only when the user set a returned-path limit.
+    max_returned_paths_per_tx: Optional[int] = Field(default=None, ge=1)
 
 
 class FrameRaysResponse(StrictModel):

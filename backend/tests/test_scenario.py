@@ -404,6 +404,31 @@ def test_independent_receiver_route_and_actor_playback(api_client, include_paths
     assert [frame[0]["vertices"][-1] for frame in paths] == positions
 
 
+@pytest.mark.parametrize("include_paths", [True, False])
+def test_frame_rays_without_a_limit_return_every_path(api_client, include_paths):
+    # PR #4 must-fix 2: the GUI sends no max_returned_paths_per_tx while the
+    # user has set none; the route then keeps every completed path.
+    client, _root = api_client
+    base = "/api/projects/scenario_test"
+    scenario = client.post(f"{base}/simulate/scenario", json={
+        **MOCK_CFG, "num_frames": 3, "dt_s": 0.25, "include_paths": include_paths,
+    })
+    assert scenario.status_code == 200, scenario.text
+    result_id = scenario.json()["result_id"]
+    url = f"{base}/results/scenario/{result_id}/frame-rays"
+    unlimited = client.post(url, json={})
+    assert unlimited.status_code == 200, unlimited.text
+    counts = [len(frame) for frame in unlimited.json()["paths"]]
+    assert counts and min(counts) > 1
+    if include_paths:
+        stored = [len(f["paths"]) for f in scenario.json()["frames"]]
+        assert counts == stored
+    limited = client.post(url, json={"max_returned_paths_per_tx": 1})
+    assert [len(frame) for frame in limited.json()["paths"]] == [1] * len(counts)
+    bad = client.post(url, json={"max_returned_paths_per_tx": 0})
+    assert bad.status_code == 422
+
+
 def test_live_state_apply_and_persist(api_client) -> None:
     client, _root = api_client
     resp = client.post(

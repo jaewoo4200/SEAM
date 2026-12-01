@@ -3945,7 +3945,7 @@ export interface components {
         /** FrameRaysRequest */
         FrameRaysRequest: {
             /** Max Returned Paths Per Tx */
-            max_returned_paths_per_tx: number;
+            max_returned_paths_per_tx?: number | null;
         };
         /** FrameRaysResponse */
         FrameRaysResponse: {
