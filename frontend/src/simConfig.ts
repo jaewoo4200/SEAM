@@ -42,7 +42,7 @@ export function defaultSimConfig(): SimulationConfig {
     seed: 42,
     num_samples: 1_000_000,
     max_num_paths_per_src: 1_000_000,
-    max_returned_paths_per_tx: 1_000_000,
+    // max_returned_paths_per_tx: unset = no limit (the backend default).
     bandwidth_hz: 100e6,
     noise_figure_db: 7.0,
     radio_map: defaultRadioMapGrid(),
@@ -53,8 +53,9 @@ export function defaultSimConfig(): SimulationConfig {
  * Merge a possibly-partial stored config onto the full default set so every
  * field is present and typed. Unknown extra keys are dropped (we rebuild the
  * object field-by-field), keeping the PUT body StrictModel-clean. The
- * optional `deterministic` flag is kept only when true (the backend leaves it
- * out of dumps while false).
+ * optional `deterministic` flag is kept only when true and the optional
+ * `max_returned_paths_per_tx` only when set (the backend leaves both out of
+ * dumps otherwise), so an untouched stored config round-trips unchanged.
  */
 export function normalizeConfig(
   raw: Partial<SimulationConfig> | null | undefined,
@@ -83,13 +84,15 @@ export function normalizeConfig(
     synthetic_array: raw.synthetic_array ?? d.synthetic_array,
     seed: raw.seed ?? d.seed,
     num_samples: raw.num_samples ?? d.num_samples,
-    // Older Studio configurations used the candidate budget for the visible
-    // path limit. Keep that limit and restore the full solver search budget.
-    max_num_paths_per_src: raw.max_returned_paths_per_tx == null
-      ? d.max_num_paths_per_src
-      : raw.max_num_paths_per_src ?? d.max_num_paths_per_src,
-    max_returned_paths_per_tx:
-      raw.max_returned_paths_per_tx ?? raw.max_num_paths_per_src ?? d.max_returned_paths_per_tx,
+    // The solver's candidate budget (bounds GPU memory and time): kept as
+    // stored, never reset, so config_snapshot / sim_config_hash stay those of
+    // the release that saved it.
+    max_num_paths_per_src: raw.max_num_paths_per_src ?? d.max_num_paths_per_src,
+    // Returned-path limit (strongest N completed paths per TX): carried only
+    // while set, so a body without it is the v0.1.16 / v0.1.17 body.
+    ...(raw.max_returned_paths_per_tx != null
+      ? { max_returned_paths_per_tx: raw.max_returned_paths_per_tx }
+      : {}),
     bandwidth_hz: raw.bandwidth_hz ?? d.bandwidth_hz,
     noise_figure_db: raw.noise_figure_db ?? d.noise_figure_db,
     // v0.1.17 (#32(a)): carried only while on, so a v0.1.16 body stays
@@ -121,4 +124,26 @@ export function sameSolverConfig(
   const key = (c: Partial<SimulationConfig> | null | undefined) =>
     JSON.stringify({ ...normalizeConfig(c), id: "", name: "" });
   return key(a) === key(b);
+}
+
+/**
+ * Apply a Paths / Radio map panel edit without mutating `config`. Clearing the
+ * returned-path limit (null) removes the key instead of sending null, so the
+ * config stays equal to one that never had a limit.
+ */
+export function patchSolverConfig(
+  config: SimulationConfig,
+  patch: Partial<SimulationConfig>,
+): SimulationConfig {
+  const { max_returned_paths_per_tx: limit, ...rest } = { ...config, ...patch };
+  return limit == null ? rest : { ...rest, max_returned_paths_per_tx: limit };
+}
+
+/** Body of POST .../frame-rays: the returned-path limit only when one is set
+ *  (absent = every completed path, as for a solve without the limit). */
+export function frameRaysRequest(
+  config: Pick<SimulationConfig, "max_returned_paths_per_tx">,
+): { max_returned_paths_per_tx?: number } {
+  const limit = config.max_returned_paths_per_tx;
+  return limit == null ? {} : { max_returned_paths_per_tx: limit };
 }

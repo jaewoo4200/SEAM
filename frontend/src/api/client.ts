@@ -356,11 +356,17 @@ export const api = {
   // simulation + results
   simulatePaths: (pid: string, req: PathSimulateRequest = {}) =>
     request<PathResultSet>("POST", `/projects/${pid}/simulate/paths`, req),
-  frameRays: (pid: string, source: "trajectory" | "scenario", resultId: string, limit: number) =>
+  // body: simConfig.frameRaysRequest (the limit only when one is set).
+  frameRays: (
+    pid: string,
+    source: "trajectory" | "scenario",
+    resultId: string,
+    body: { max_returned_paths_per_tx?: number },
+  ) =>
     request<FrameRayGeometry>(
       "POST",
       `/projects/${encodeURIComponent(pid)}/results/${source}/${encodeURIComponent(resultId)}/frame-rays`,
-      { max_returned_paths_per_tx: limit },
+      body,
     ),
   simulateRadioMap: (pid: string, req: SimulateRequest = {}) =>
     request<RadioMapResultSet>("POST", `/projects/${pid}/simulate/radio-map`, req),

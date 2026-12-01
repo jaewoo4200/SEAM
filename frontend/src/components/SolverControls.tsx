@@ -50,6 +50,7 @@ function NumField({
   onChange,
   clamp,
   disabled,
+  title,
 }: {
   label: string;
   value: number;
@@ -59,9 +60,10 @@ function NumField({
   onChange: (v: number) => void;
   clamp?: (v: number) => number;
   disabled?: boolean;
+  title?: string;
 }) {
   return (
-    <label className="solver-field">
+    <label className="solver-field" title={title}>
       <span className="solver-field-label">{label}</span>
       <span className="solver-field-input">
         <NumericInput
@@ -634,14 +636,40 @@ function PathsSection() {
       <DepthAndSamples config={config} patch={patch} disabled={disabled} />
       {/* PathSolver only: RadioMapSolver has no per-source path cap. */}
       <NumField
-        label="Max paths / TX"
+        label="Candidate paths / source"
+        title="Solver search budget (max_num_paths_per_src): candidate paths traced per source (per transmitter; per antenna element with Synthetic array off) before they are validated. Bounds solver memory and time; too low can miss valid paths."
         step={1}
         min={1}
-        value={config.max_returned_paths_per_tx ?? config.max_num_paths_per_src}
+        value={config.max_num_paths_per_src}
         disabled={disabled}
-        onChange={(v) => patch({ max_returned_paths_per_tx: v })}
+        onChange={(v) => patch({ max_num_paths_per_src: v })}
         clamp={(v) => Math.max(1, Math.round(v))}
       />
+      {/* Optional: empty = keep every completed path (the key is not sent). */}
+      <label
+        className="solver-field"
+        title="Returned-path limit (max_returned_paths_per_tx): keep only the strongest N completed paths per transmitter, across all its receivers, in the result and the ray view. Empty = keep all."
+      >
+        <span className="solver-field-label">Keep paths / TX</span>
+        <span className="solver-field-input">
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={config.max_returned_paths_per_tx ?? ""}
+            placeholder="all"
+            disabled={disabled}
+            onChange={(e) => {
+              if (e.target.value === "") {
+                patch({ max_returned_paths_per_tx: null });
+                return;
+              }
+              const v = Math.round(Number(e.target.value));
+              if (Number.isFinite(v) && v >= 1) patch({ max_returned_paths_per_tx: v });
+            }}
+          />
+        </span>
+      </label>
       <Check
         label="Synthetic array"
         checked={config.synthetic_array}

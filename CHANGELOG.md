@@ -63,6 +63,11 @@ described in the GitHub release notes.
   compiles in a temporary copy (`rf/` and `mapping/` copied, other files
   hard-linked, symlinked or copied) that is removed afterwards, so the
   project folder is never written.
+- The GUI keeps a stored `max_num_paths_per_src` (Paths "Candidate paths /
+  source") and sends `max_returned_paths_per_tx` (Paths "Keep paths / TX",
+  empty = all; also optional on `frame-rays`) only when the user sets it, so
+  an untouched stored config keeps the `config_snapshot` / `sim_config_hash`
+  of v0.1.16 and v0.1.17.
 
 ## [0.1.17] - 2026-12-01
 

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { api, ApiError } from "../api/client";
 import type { DragPathPreview } from "../communicationRays";
-import { defaultSimConfig, normalizeConfig } from "../simConfig";
+import { defaultSimConfig, frameRaysRequest, normalizeConfig, patchSolverConfig } from "../simConfig";
 import {
   ENV_RADIOMAP_DEPTH,
   presetForEnvironment,
@@ -988,9 +988,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     let pending = pendingFrameRays.get(result);
     if (!pending) {
       pending = run("Tracing paths for saved positions…", async () => {
-        const config = state.pathsConfig;
-        const limit = config.max_returned_paths_per_tx ?? config.max_num_paths_per_src;
-        const data = await api.frameRays(pid, source, result.result_id, limit);
+        const data = await api.frameRays(pid, source, result.result_id, frameRaysRequest(state.pathsConfig));
         if (data.paths.length !== rows.length) throw new Error("Playback path frame count changed.");
         const warnings = [...new Set([...(result.warnings ?? []), ...(data.warnings ?? [])])];
         const attachPaths = <T,>(row: T, index: number) => ({ ...row, paths: data.paths[index] });
@@ -3495,10 +3493,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     // ---------------------------------------------------- solver config
 
     setPathsConfig: (patch) => {
-      set({ pathsConfig: { ...get().pathsConfig, ...patch } });
+      set({ pathsConfig: patchSolverConfig(get().pathsConfig, patch) });
       if (pendingPathPreview || autoTimers.paths || explicitAutoPaths) scheduleAuto("paths");
     },
-    setRadioMapConfig: (patch) => set({ radioMapConfig: { ...get().radioMapConfig, ...patch } }),
+    setRadioMapConfig: (patch) => set({ radioMapConfig: patchSolverConfig(get().radioMapConfig, patch) }),
 
     setAuto: (target, on) => {
       if (target === "paths") {

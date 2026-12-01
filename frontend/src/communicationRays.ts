@@ -35,8 +35,9 @@ export function communicationRaySource(state: AppState): DisplayResult["kind"] {
 }
 
 // Older runs and independently computed UE tables may exceed the current TX cap.
-function limitPerTransmitter(paths: RayPath[], limit: number) {
-  if (paths.length <= limit) return paths;
+// An unset limit (null) keeps every path, as a solve without the limit does.
+function limitPerTransmitter(paths: RayPath[], limit: number | null) {
+  if (limit == null || paths.length <= limit) return paths;
   const groups = new Map<string, RayPath[]>();
   for (const path of paths) {
     const group = groups.get(path.tx_id);
@@ -53,7 +54,7 @@ function limitPerTransmitter(paths: RayPath[], limit: number) {
 }
 
 function frameResult(result: MotionResult | PathResultSet | null, step: number,
-  overrides: Record<string, number> | null, limit: number): DisplayResult | null {
+  overrides: Record<string, number> | null, limit: number | null): DisplayResult | null {
   if (!result || result.kind === "paths") return result;
   let paths: RayPath[], frameLabel: string;
   if (result.kind === "trajectory") {
@@ -89,7 +90,7 @@ export function useCommunicationRayResult() {
   const step = useAppStore((s) => kind === "trajectory" ? s.trajFrame :
     kind === "scenario" ? s.scenarioFrame : kind === "playback" ? s.playbackFrame : 0);
   const overrides = useAppStore((s) => kind === "trajectory" ? s.trajUeFrames : null);
-  const limit = useAppStore((s) => s.pathsConfig.max_returned_paths_per_tx ?? s.pathsConfig.max_num_paths_per_src);
+  const limit = useAppStore((s) => s.pathsConfig.max_returned_paths_per_tx ?? null);
   return useMemo(() => frameResult(result, step, overrides, limit), [result, step, overrides, limit]);
 }
 
