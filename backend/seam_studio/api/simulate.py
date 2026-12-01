@@ -36,6 +36,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
 
 from seam_studio.api.deps import get_store, load_scene_live, load_scene_or_404
+from seam_studio.services.project_store import ProjectNotFoundError
 from seam_studio.core.config import get_settings
 from seam_studio.schemas.actors import ScenarioResultSet
 from seam_studio.schemas.channel import ChannelAnalysisResult
@@ -84,12 +85,21 @@ logger = logging.getLogger(__name__)
 
 # Solves mutate the (cached, shared) compiled scene in place — concurrent
 # solves on one project would interleave device setup and corrupt results, so
-# each project gets one solve at a time. Separate small lock for the
-# read-modify-write of scene.result_sets in _persist_result (two solves on
-# DIFFERENT projects finishing together must not drop each other's ref).
+# each project gets one solve at a time. The read-modify-write of
+# scene.result_sets goes through ProjectStore.update_result_sets (see
+# _update_refs), which holds the store's per-project scene lock.
 _project_locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
-_refs_lock = threading.Lock()
+
+
+def _update_refs(store, project_id: str, change):
+    """``store.update_result_sets`` with an unknown project mapped to 404;
+    returns what ``change`` returned."""
+    try:
+        _saved, value = store.update_result_sets(project_id, change)
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail=f"project not found: {project_id}")
+    return value
 
 
 def _project_lock(project_id: str) -> threading.Lock:
@@ -310,17 +320,20 @@ def _persist_result(
     # periodic/live re-solve keeps following the live feed.
     scene.result_sets.append(ref)  # keep the in-memory scene consistent
     keep = get_settings().auto_prune_keep if auto_prune else None
-    pruned: list[str] = []
-    with _refs_lock:
-        clean = load_scene_or_404(store, project_id)
+
+    def append_ref(clean: Scene) -> list[str]:
         clean.result_sets.append(ref)
-        if keep is not None:
-            # The new ref is the newest of its kind, so it always survives.
-            pruned, _kept, _freed = _prune_refs(
-                store, project_id, clean, [kind], keep, keep_imported=True
-            )
-        # A result-reference write is no undo step (services/scene_history.py).
-        store.save_scene(project_id, clean, clear_live_overlay=False, record_history=False)
+        if keep is None:
+            return []
+        # The new ref is the newest of its kind, so it always survives.
+        removed, _kept, _freed = _prune_refs(
+            store, project_id, clean, [kind], keep, keep_imported=True
+        )
+        return removed
+
+    # A result-reference write is no undo step (services/scene_history.py);
+    # it reads and writes under the scene lock so no edit lands in between.
+    pruned = _update_refs(store, project_id, append_ref)
     if pruned:
         gone = set(pruned)
         scene.result_sets = [r for r in scene.result_sets if r.result_id not in gone]
@@ -531,13 +544,15 @@ def prune_results(project_id: str, request: Optional[ResultsPruneRequest] = None
     store = get_store()
     # Pruning only edits result_sets — never device/actor positions — so load
     # the CLEAN scene (no live overlay) and keep any overlay intact on save.
-    scene = load_scene_or_404(store, project_id)
-    removed_ids, kept_ids, freed_bytes = _prune_refs(
-        store, project_id, scene, request.kinds, request.keep_latest
+    # Not a position edit: any live overlay is kept, so a running live
+    # session is not ended by a housekeeping prune.
+    removed_ids, kept_ids, freed_bytes = _update_refs(
+        store,
+        project_id,
+        lambda scene: _prune_refs(
+            store, project_id, scene, request.kinds, request.keep_latest
+        ),
     )
-    # Not a position edit: keep any live overlay so a running live session
-    # is not ended by a housekeeping prune.
-    store.save_scene(project_id, scene, clear_live_overlay=False, record_history=False)
     store.append_provenance(
         project_id,
         {"type": "results_pruned", "removed_count": len(removed_ids)},
@@ -1169,22 +1184,20 @@ def label_result(
     Passing label=null clears the name.
     """
     store = get_store()
-    with _refs_lock:
-        scene = load_scene_or_404(store, project_id)
-        ref = next(
-            (r for r in scene.result_sets if r.result_id == result_id), None
-        )
-        if ref is None:
+    label = (request.label or "").strip() or None
+
+    def relabel(scene: Scene) -> ResultSetRef:
+        if not any(r.result_id == result_id for r in scene.result_sets):
             raise HTTPException(
                 status_code=404, detail=f"unknown result: {result_id}"
             )
-        label = (request.label or "").strip() or None
         scene.result_sets = [
             r.model_copy(update={"label": label}) if r.result_id == result_id else r
             for r in scene.result_sets
         ]
-        store.save_scene(project_id, scene, clear_live_overlay=False, record_history=False)
-    return next(r for r in scene.result_sets if r.result_id == result_id)
+        return next(r for r in scene.result_sets if r.result_id == result_id)
+
+    return _update_refs(store, project_id, relabel)
 
 
 class RadioMapSweepRequest(StrictModel):

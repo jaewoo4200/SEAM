@@ -36,7 +36,7 @@ import uuid
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Callable, Iterator, Optional, TypeVar
 
 import yaml
 from pydantic import ValidationError as PydanticValidationError
@@ -76,6 +76,8 @@ HISTORY_DIRNAME = "history"
 REDO_DIRNAME = "redo"
 
 _logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
 
 # Every scene filename we recognize, in preference order (new wins).
 SCENE_FILENAMES = (SCENE_FILENAME, LEGACY_SCENE_FILENAME)
@@ -502,6 +504,29 @@ class ProjectStore:
                 record_history=record_history,
                 expected_revision=expected_revision,
             )
+
+    def update_result_sets(
+        self, project_id: str, change: Callable[[Scene], _T]
+    ) -> tuple[Scene, _T]:
+        """Read-modify-write of the scene's result references, atomically.
+
+        Loads the scene from disk, lets ``change`` edit ``scene.result_sets``
+        in place and saves it, all under the scene lock, so a PUT or an undo
+        can never land between the read and the write and be overwritten.
+        No undo step; the live overlay is kept. Returns (saved scene, the
+        value ``change`` returned). Raises ValueError when ``change`` touched
+        authored content (a programming error: use ``save_scene``)."""
+        project_dir = self.resolve(project_id)
+        with _scene_lock(project_dir):
+            scene = self.load_scene(project_id)
+            before = authored_digest(scene)
+            value = change(scene)
+            if authored_digest(scene) != before:
+                raise ValueError("update_result_sets may change result_sets only")
+            saved = self._write_scene(
+                project_id, scene, clear_live_overlay=False, record_history=False
+            )
+        return saved, value
 
     def _write_scene(
         self,
