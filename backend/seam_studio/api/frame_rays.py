@@ -2,9 +2,11 @@
 
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
+import logging
+import os
 from pathlib import Path
 import shutil
-from tempfile import TemporaryDirectory
+from tempfile import mkdtemp
 from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException
@@ -17,10 +19,12 @@ from seam_studio.schemas.common import StrictModel
 from seam_studio.schemas.results import PathResultSet, RayPath, TrajectoryResultSet
 from seam_studio.schemas.simulation import SimulationConfig
 from seam_studio.services import solve_ctx
+from seam_studio.services.rf_compiler import SCENE_XML_REL
 from seam_studio.services.scenario import _solve_frame_paths
 from seam_studio.services.simulation_backends import BackendUnavailableError, resolve_backend
 from seam_studio.services.simulation_backends.sionna_backend import _SCENE_CACHE
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["simulate"])
 
 
@@ -90,21 +94,62 @@ def _velocities(before, after, dt):
     }
 
 
+# A solve reads the RF projection and the visual assets; only a (re)compile
+# writes, and only into rf/ and mapping/. Those two are copied into a scratch
+# project; the rest is shared by link, except folders no solve reads.
+_COMPILE_OUTPUTS = ("rf", "mapping")
+_NOT_READ_BY_SOLVES = ("results", "history", "ai")
+
+
+def _link_or_copy(src, dst):
+    """Share ``src`` at ``dst`` without privilege: a hard link (same volume),
+    else a symbolic link (POSIX; Windows needs a privilege for it), else a copy.
+    Removing either link later never touches the project's file."""
+    try:
+        os.link(src, dst)
+        return dst
+    except OSError:
+        pass
+    try:
+        os.symlink(src, dst)
+        return dst
+    except OSError:
+        return shutil.copy2(src, dst)
+
+
 @contextmanager
 def _preview_workspace(project_dir):
-    # RF compilation may update meshes and mapping files. Isolate these
-    # outputs while sharing the (often very large) read-only visual assets.
-    with TemporaryDirectory(prefix="seam-frame-rays-") as tmp:
-        dest = Path(tmp)
+    """A scratch copy of ``project_dir`` for a solve that must compile without
+    touching the real project. Removed on exit, also when the solve fails."""
+    dest = Path(mkdtemp(prefix="seam-frame-rays-"))
+    try:
         for item in project_dir.iterdir():
-            if item.name in ("rf", "mapping") and item.is_dir():
-                shutil.copytree(item, dest / item.name)
-            elif item.name not in ("results", "history", "ai"):
-                (dest / item.name).symlink_to(item, target_is_directory=item.is_dir())
-        try:
-            yield dest
-        finally:
-            _SCENE_CACHE.pop(str(dest / "rf/generated_scene.xml"), None)
+            if item.name in _NOT_READ_BY_SOLVES:
+                continue
+            target = dest / item.name
+            if item.is_dir():
+                copy = shutil.copy2 if item.name in _COMPILE_OUTPUTS else _link_or_copy
+                shutil.copytree(item, target, copy_function=copy)
+            elif item.name not in _COMPILE_OUTPUTS:
+                _link_or_copy(item, target)
+        yield dest
+    finally:
+        _SCENE_CACHE.pop(str(dest / SCENE_XML_REL), None)
+        shutil.rmtree(dest, ignore_errors=True)
+        if dest.exists():
+            logger.warning("frame-rays scratch project %s could not be removed", dest)
+
+
+def _solve_dir(resources, project_dir, scene, library):
+    """The real project when its RF projection is current (the solve then only
+    reads it), else a scratch copy where the solve may recompile."""
+    from seam_studio.services.rf_compiler import projection_stale_reason
+
+    if (project_dir / SCENE_XML_REL).is_file() and projection_stale_reason(
+        project_dir, scene, library
+    ) is None:
+        return project_dir
+    return resources.enter_context(_preview_workspace(project_dir))
 
 
 @router.post("/projects/{project_id}/results/{kind}/{result_id}/frame-rays",
@@ -152,7 +197,7 @@ def frame_rays(project_id: str, kind: Literal["scenario", "trajectory"],
                         raise HTTPException(409, str(exc)) from exc
                     project_dir = store.resolve(project_id)
                     if backend.name == "sionna":
-                        project_dir = resources.enter_context(_preview_workspace(project_dir))
+                        project_dir = _solve_dir(resources, project_dir, scene, library)
                     warnings["Reconstructed rays use recorded positions with the current geometry, materials and device settings."] = None
                     if kind == "trajectory" and any(row.positions.keys() - row.orientations.keys() for row in frames):
                         warnings["Where the trajectory omits antenna orientation, the preview uses the current device orientation."] = None

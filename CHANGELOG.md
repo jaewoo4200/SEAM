@@ -57,6 +57,12 @@ described in the GitHub release notes.
 - Non-synthetic arrays (PR #4): path vertices, objects and interaction
   types are sliced to the reference antenna ports, as tau and the
   coefficients already were (in-process backend and engine worker).
+- `frame-rays` and the engine-worker drag preview no longer answer 500 on
+  Windows accounts without the symlink privilege: a Sionna re-solve reads
+  the project in place when its RF projection is current, and otherwise
+  compiles in a temporary copy (`rf/` and `mapping/` copied, other files
+  hard-linked, symlinked or copied) that is removed afterwards, so the
+  project folder is never written.
 
 ## [0.1.17] - 2026-12-01
 
