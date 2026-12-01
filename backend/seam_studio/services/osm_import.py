@@ -817,7 +817,8 @@ def import_osm_project(
     (project_dir / "visual" / "scene.glb").write_bytes(
         tm_scene.export(file_type="glb")
     )
-    store.save_scene(pid, scene)
+    # First content of a new project: no undo step back to the empty scaffold.
+    store.save_scene(pid, scene, record_history=False)
     # Freeze the payload BEFORE provenance so a recorded overpass_sha256 always
     # has the file it names sitting next to it.
     freeze_payload(store, pid, frozen)

@@ -319,7 +319,8 @@ def _persist_result(
             pruned, _kept, _freed = _prune_refs(
                 store, project_id, clean, [kind], keep, keep_imported=True
             )
-        store.save_scene(project_id, clean, clear_live_overlay=False)
+        # A result-reference write is no undo step (services/scene_history.py).
+        store.save_scene(project_id, clean, clear_live_overlay=False, record_history=False)
     if pruned:
         gone = set(pruned)
         scene.result_sets = [r for r in scene.result_sets if r.result_id not in gone]
@@ -536,7 +537,7 @@ def prune_results(project_id: str, request: Optional[ResultsPruneRequest] = None
     )
     # Not a position edit: keep any live overlay so a running live session
     # is not ended by a housekeeping prune.
-    store.save_scene(project_id, scene, clear_live_overlay=False)
+    store.save_scene(project_id, scene, clear_live_overlay=False, record_history=False)
     store.append_provenance(
         project_id,
         {"type": "results_pruned", "removed_count": len(removed_ids)},
@@ -1182,7 +1183,7 @@ def label_result(
             r.model_copy(update={"label": label}) if r.result_id == result_id else r
             for r in scene.result_sets
         ]
-        store.save_scene(project_id, scene, clear_live_overlay=False)
+        store.save_scene(project_id, scene, clear_live_overlay=False, record_history=False)
     return next(r for r in scene.result_sets if r.result_id == result_id)
 
 

@@ -375,7 +375,8 @@ def _run_import(
             dest = project_dir / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest)
-        store.save_scene(project_id, scene)
+        # First content of a new project: no undo step back to the empty scaffold.
+        store.save_scene(project_id, scene, record_history=False)
         ProjectStore.save_materials_to_dir(project_dir, library)
         (project_dir / "provenance.json").write_text(
             json.dumps(
