@@ -9,6 +9,352 @@ described in the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-01
+
+### Added
+
+- **#32(a) Deterministic solvers.** `sensing.rcs_solver.deterministic`
+  (scenario sensing; also `rcs_solver` on `POST /simulate/sensing`) builds
+  `RCSSolver(deterministic=True)` for the echo solve, and
+  `SimulationConfig.deterministic` builds `PathSolver(deterministic=True)` for
+  paths solves, the scenario comm-link solve, `include_comm_paths` and the
+  ISAC comm half (the subprocess engine worker too). Both default to `false`
+  (the v0.1.16 solvers); the background keeps `background.deterministic`
+  (default `true`). With all three on, two runs give bit-identical frames
+  (echo set, order and powers; background lists). A deterministic echo
+  solve lists each link's echoes in a canonical order (sorted by their
+  values, `sensing_NNNN` renumbered): the deterministic RCS solver returned
+  the same echoes in another order in 1 of 10 runs on the `isac_drone_fr1`
+  demo, and 22 repeated runs were bit-identical after the sort. A
+  deterministic paths solve lists each (RX, TX) block's paths in a canonical
+  order too (sorted by delay, gain, phase, Doppler, interaction types,
+  vertices, primitive and material ids; `path_id` renumbered,
+  `metadata.doppler_hz` permuted with them), so three repeated diffuse
+  solves of more than 1000 paths match in order, `path_id` and Doppler;
+  without the flag the paths keep Sionna's order. Single-sensing metadata
+  records `rcs_solver` / `path_solver` `{"deterministic": …}`.
+- **#17 `sensing.rcs_seed_policy` (`fixed` | `per_frame` | `per_cpi`) and
+  `sensing.rcs_seed`.** Seeds the per-frame echo solve only (comm paths and
+  the background keep `config.seed`, so the background cache key is
+  unchanged): `per_frame` uses
+  `int(numpy.random.SeedSequence([base, frame]).generate_state(1)[0])` with
+  base = `rcs_seed` or `config.seed`; `per_cpi` equals `per_frame` (one CPI
+  per frame). `SensingFrame.rcs_seed` stores each frame's seed (absent for
+  `fixed` without `rcs_seed`); `metadata.sensing.rcs_seed_policy` records
+  the policy, base and rule. A hovering TR 38.901 UAV with random components
+  decorrelates frame to frame (lag-1 r = 0.018 over 30 frames, bound 0.548).
+  Limitation: Sionna compiles the seed into the echo kernel, so with
+  `random_components` every seed new to the machine recompiles it (RTX 4070
+  SUPER, 8 frames: 87 ms per frame with `fixed`, 280 ms with `per_frame`;
+  82 ms when a new process re-runs the same base seed from Dr.Jit's disk
+  cache). It cannot be avoided without patching Sionna.
+- **#34 `metadata.solver_inputs`.** Every paths, sensing, scenario, ISAC,
+  sensing-coverage and H0-ensemble result records what its solves were
+  given: the RF projection paths and sha256, the radio materials as applied
+  at the solve frequency (εr, σ, scattering, XPD, thickness), each solver's
+  name, role, final kwargs, deterministic flag, seed and hidden actors, the
+  arrays, devices, targets and actors; scenarios add per-frame device /
+  target diffs (≤ 1000 entries), ensembles each realization's changed
+  materials and devices. An independent `sionna.rt` script that reads only
+  this block and the XML reproduces the echo and H0 LoS / specular paths
+  with Δτ = 0 ns, ΔP ≤ 3.1e-7 dB. Radio-map, mesh radio-map, trajectory,
+  channel, playback and retrack results carry no block. On an alternate
+  engine (`config.engine`) the block records what the worker reports it
+  applied (`deterministic`, final kwargs), devices at zero velocity, actors
+  at their baked pose with `actor_states_applied: false` when per-frame
+  states were passed, and `radio_materials: null`.
+- **#32(c) `echo_model`.** `metadata.echo_model` (single sensing, ISAC) and
+  `metadata.sensing.echo_model` (scenarios) state the echo legs (Sionna:
+  LoS, specular, refraction) and that targets are rigid translating bodies
+  (no rotational / micro-Doppler); the mock states its LoS-only model. The
+  warning when scattering / diffraction is requested stays.
+- **#36 `link_rule`.** `metadata.sensing.link_rule`, the sensing dataset
+  manifest's `conventions.link_rule` and the README state that link SNR,
+  range sum and Doppler come from the single strongest direct echo, else
+  the strongest multipath echo (`multipath` true).
+- **#25 `sensing.direct_path` (direct path / self-interference residual).**
+  `{colocated: {mode: keep | ideal_cancel | residual, residual_db: -60},
+  bistatic: {mode: keep | reference_cancel, residual_db: -40}}` treats each
+  TX → sensing-RX link's direct path (the background's `los` path, H1 when
+  solved else H0) in the CFAR map, the H0 threshold calibration (scenario
+  and ensemble sources alike), `h0_frame(..., direct_path=)` and the channel
+  export: removed, or scaled to its power + `residual_db`. A co-located RX
+  (<= 1 m) without a solved LoS gets a fixed -30 dB coupling, a bistatic RX
+  without any background a free-space LoS with both devices' element gains
+  and the LoS polarization factor (a cross-polarized pair gets none). Both
+  modes default to `keep`, the v0.1.16 map: as solved, so an RX exactly at
+  its TX (the usual monostatic setup) has no traced LoS and no leakage,
+  and one 1 µm to 1 m away has the full free-space leakage; `residual`
+  gives either a finite leakage. `h0_frame` needs `frequency_hz` only to
+  synthesize a co-located leak. On a bin-centred link
+  the direct cell moves by residual_db to within 1.4e-14 dB (noiseless,
+  mock and Sionna) and 0.011 dB with noise at -20 dB; `ideal_cancel` gives
+  the noise-only run's cell P_FA exactly (138 / 102,400 vs 334 with keep).
+  `metadata.sensing.direct_path` records the modes and, per link, the
+  source and direct power before / after.
+- **#29 Leak-proof dataset split and observation / truth layout.**
+  `split.unit` `frame` (default) | `result` (every frame of a result in one
+  split) | `trajectory` (every result flying one target trajectory: the
+  sha256 of the scene trajectories, a parked co-target entering as its
+  position, when they reproduce the stored frames, else of the stored flown
+  path, else the result; a retrack result shares the unit of the solved run
+  its chain of retracks started from, `retrack_of:<root id>` under `result`
+  when that run is not exported, also when an intermediate retrack is
+  deleted or not exported) with
+  the units, their keys and splits in `manifest.split`; `layout:
+  "separate"` writes `observations.<fmt>` (node kinematics, measured range /
+  Doppler and bins, NaN unless `detected`, `detected`),
+  `observations_detections.<fmt>` (the truth-blind stored CFAR detections,
+  see #26; `detection_index` is the row's rank in the frame's truth-blind
+  subset, so the file does not change when only the oracle gate moves),
+  `truth.<fmt>` (labels, solver truth, estimates) and
+  `truth_summary.json` (the truth-scored run statistics and label balance,
+  which leave the manifest) instead of `links.<fmt>`, joined on (result_id,
+  frame_index, tx_id, rx_id, row); the README follows the layout and the
+  split unit. `channel.npz` gains a `split` array and the component
+  `direct` (#25). An offline detector + tracker replay that reads the
+  observation files gives bit-identical output after `truth.*` is deleted
+  or overwritten with NaN / +1000 m. The observation rows still follow the
+  links layout (one row per link and target), and `detected` with its
+  measured values comes from the oracle measurement model.
+- **#26 Truth-free association.** `tracking.association` `oracle`
+  (default, the v0.1.16 labels) | `nn` | `gnn` | `jpda` with
+  `association_gate_chi2` (9.21) on the joint range-sum / Doppler innovation
+  (`association_measurements`, both by default; a row without Doppler is
+  gated at the same tail probability for one dof): the tracker associates
+  the frame's unlabelled measurements (CFAR detections, one per map peak,
+  from the truth-blind subset only: per link the first
+  `max_detections_per_link` stored cells, never the cells the oracle gate
+  added after them, so moving the gate leaves the input unchanged; in
+  threshold mode the detected link reports without labels) per link with
+  R from the measurement's SNR only (a CFAR detection's `snr_est_db`; in
+  threshold mode, which has no estimate, the report's `snr_db`, the true
+  SNR). The rule is implemented
+  once, in `sensing_detection.truth_blind_detections`, with the cap of
+  `metadata.sensing.options.detection.max_detections_per_link` (256 when
+  absent). `nn` is greedy by d²,
+  `gnn` takes the maximum-cardinality least-d² assignment (scipy), `jpda`
+  is a single-scan JPDA over the maximum-cardinality joint events with
+  moment-matched updates. Tracks start without labels from a 4-ellipsoid
+  anchor search (anchors from the 12 fullest ellipsoids) with leverage,
+  chi-square, support (min(2, G − 4) further ellipsoids) and Doppler fit
+  tests (the worst Doppler is dropped and the velocity refitted); the
+  start's velocity variance follows the Doppler fit (≥ 25 (m/s)²). With 4
+  or 5 ellipsoids a track still starts, but on weaker evidence (a
+  4-ellipsoid start rests on the anchors' χ²(1) range test, skipped at
+  leverage > 0.99, and the Doppler fit; a 5-ellipsoid start on one
+  supporting ellipsoid), so such layouts start clutter-only tracks more
+  readily than 6 or more. The start search is bounded (0.01 s on 4 TX ×
+  16 RX), as is the CFAR peak search (26 ms for 1024 detections per link
+  on 16 links). Each target is reported from its labelled track that
+  took the most measurements in the frame (`duplicate_track_frames`
+  counts frames with several); on the mock Grid S CFAR case gnn tracks at
+  1.19 m median. With `nn` / `gnn` / `jpda` the default tie-break
+  `ground` still applies to an unlabelled track when every target of the
+  run is a car or human (else `highest`): use `highest` or `prior` for a
+  truth-free run. Frames store
+  `SensingFrame.association` (measurements with evaluation-only origins,
+  tracks, assignments, JPDA weights) and estimates add `track_id`,
+  `assoc_assigned`, `assoc_misassociated`, `assoc_missed` (truth-scored),
+  with run totals in `metadata.sensing`. On the same detection list with
+  injected false alarms and a multipath ghost, the nn / gnn assignments and
+  scores equal an independent numpy reference on 29 of 29 track-frames
+  (the solvers equal a brute force on 575 random gate tables, where GNN
+  differs from NN on 90). JPDA equals GNN when no gate is shared. +10 dB on
+  every true echo leaves a non-oracle CFAR run bit-identical.
+  `sensing.fusion.tie_break` `ground` (default, actor kind = oracle) |
+  `highest` | `prior` (`prior_z_m`) picks the fusion root without a prior.
+- **#27 EKF covariance, NIS / NEES and filter options.**
+  `tracking.diagnostics` stores per frame `track_covariance` (the 21
+  upper-triangle entries of P), `track_innovation` (ν, S per accepted
+  scalar), `track_nis` / `track_nis_dof` and the evaluation-only
+  `track_nees` / `track_nees_pos`, with mean NIS, ANEES and in-95 %
+  fractions per target. NIS covers the accepted scalars only (gated ones
+  are counted in `track_gated`); the ANEES intervals are χ²(dof·N_eff)/N_eff
+  with N_eff = N(1 − ρ)/(1 + ρ) (`nees_n_eff`, `nees_pos_n_eff`), ρ the
+  lag-1 autocorrelation r of the NEES series plus the short-run bias
+  (1 + 4r)/N and half its standard error √((1 − r²)/N), clipped to
+  [0, 0.99]. The interval is approximate: on consistent AR(1)-correlated
+  NEES series (dof 6, 1000 runs per case) the mean falls outside it in
+  3.4–5.1 % of the runs at 50 frames and 3.4–4.5 % at 300 (nominal 5 %),
+  in 2.6–8.5 % at 10 and 2.8–8.4 % at 20 frames, and in about 3 % for an
+  uncorrelated short run. `tracking.r_inflation` (1) scales R,
+  `process_model: "singer"` (`singer_tau_s` 2 s) uses Singer-equivalent
+  process noise on the 6-D state, and `filter` `iekf` (`iekf_iterations` 3)
+  or `ukf` (α 1, β 2, κ 0) replace the scalar EKF step. Over 100 Monte
+  Carlo runs of a DWNA flight with four links, the position ANEES is 3.006
+  (EKF, 300 frames), 2.960 (IEKF) and 2.961 (UKF, 100 frames), inside
+  χ²(300)/100's 95 % interval [2.54, 3.50]. NEES recomputed from the stored
+  covariance agrees to < 1e-9.
+- **#28 Retrack.** `POST /projects/{id}/results/{result_id}/retrack` reruns
+  the fusion + tracker of a stored scenario result (no solve) on external
+  detections (`frame_index`, `tx_id`, `rx_id`, `range_sum_m`, `doppler_hz`,
+  `snr_db`, optional `sigma_range_m` / `sigma_doppler_hz`; R never from the
+  truth; explicit σs are scaled by √`r_inflation` too, and an omitted
+  `tracking` reuses the source's) with optional `tracking`, `association`
+  and `fusion`, and stores a new scenario result (backend `retrack`,
+  `metadata.retrack` with the source, `detections_sha256`, options,
+  `labels` and `measurement_noise`; `request_hash` set). Its frames keep the
+  source's link reports and nodes and drop echoes, background, CFAR
+  detections and `rcs_seed`; its detection statistics count the request
+  rows. Each row is one measurement (no peak consolidation: send one row
+  per map peak). Oracle replays need the rows' `target_id` (accepted, left
+  out of the published schema); fully unlabelled nn / gnn / jpda rows get
+  evaluation-only labels from a 3σ-plus-one-cell truth gate. Rows fuse as
+  noisy measurements unless they repeat a noise-free source's own
+  measurements. Limits: 100,000 rows, 1024 per frame and link, bounded
+  `snr_db`, `sigma_*`, `range_sum_m`, `doppler_hz` and `singer_tau_s` ≥
+  1e-3 s (400 / 422, no server error). A run's own detections reproduce its
+  estimates bit for bit (threshold and CFAR, mock and Sionna, oracle and
+  nn), and a retrack of only the monostatic link reports of a mock
+  threshold run equals an independent per-target replay of those links
+  (`test_subset_retrack_matches_an_independent_replay`).
+  `SensingTracker.track_frame` is the shared pure step. Retrack results
+  are not solved runs: auto-prune (`SEAM_AUTO_PRUNE_KEEP`) never removes
+  them, a retrack never prunes its source, and
+  the channel export and the H0 ensemble answer 400 naming the source.
+  `metadata.retrack.root_result_id` names the solved run a chain of
+  retracks started from.
+- UI: Paths panel "Deterministic"; scenario sensing "Deterministic RCS
+  solver" and "RCS seed" (fixed / per frame / per CPI); the sensing summary
+  shows the echo legs and seed policy, the frame readout the echo seed.
+  Scenario sensing "Co-located leak" / "Bistatic direct" (#25) with the
+  summary's direct-path line; the sensing-dataset dialog's "Split" (none /
+  frame / run / trajectory) and "Layout" (combined / observations + truth)
+  selects (#29). Tracking: "Association", "Assoc. gate χ²", "R inflation",
+  "Filter", "Process" (DWNA / Singer τ), "Tie-break" and "Diagnostics
+  (NIS / NEES)" (#26, #27), the association / ANEES line under the EKF
+  table, NIS and misassociations in the frame readout, and "Retrack loaded
+  run" (#28; run history marks those runs `retrack`).
+
+### Changed
+
+- **#33 Static ITU groups carry their library slab thickness.** The
+  compiler writes a static ITU group with a library thickness as an
+  `itu-radio-material` bsdf (`mat-itu_*`, with its `type`, `thickness` and
+  `color`; a null thickness keeps the v0.1.16 `diffuse` bsdf) and
+  `itu_solver_params.thickness_m` into the manifest (override variants:
+  their `thickness_m`; actors: `actors[].thickness_m`), and the backend
+  sets it on the loaded material. The still render
+  (`POST /projects/{id}/render`) loads these bsdfs and draws a static ITU
+  group in its preview color, as v0.1.16 did; actor and override-variant
+  bsdfs stay neutral gray, as in v0.1.16.
+  Until now every static ITU surface solved as Sionna's 0.1 m default slab,
+  so **the paths, echoes, backgrounds and coverage of every Sionna run with
+  ITU materials change** (reflection too: a 0.30 m concrete slab reflects
+  −8.09 dB at 3.5 GHz normal incidence, the 0.1 m default −7.49 dB; with
+  the library scattering coefficient 0.2 a Sionna run gives −8.27 dB, the
+  slab model to 2e-6 dB). On the `isac_drone_fr1` demo the comm link gains
+  move by up to 0.61 dB and the co-located H0 totals by 0.60 dB, while the
+  bistatic H0 totals move by < 0.001 dB and the drone echoes not at all. The
+  manifest gains `compiler_version` 2 and a projection without it
+  recompiles once, with a warning that names the compiler upgrade when the
+  material bindings and visual files are unchanged (otherwise the v0.1.16
+  message for the change). Static groups and actor materials whose library
+  thickness is null (metal, ground, asphalt, …) keep the 0.1 m default.
+  Every run, playback and alternate engines included, reports them in one
+  warning (`rf: material <ids> has no thickness; solver default 0.1 m
+  used`) that names the union of the materials its solves named; a solve
+  that hides the sensing targets' meshes (echo, background, comm with
+  targets) leaves out a material only those targets use, so a sensing run
+  can name fewer materials than a paths run. Materials that share one ITU
+  built-in use the thickness of the first static group (without a per-prim
+  thickness override) in the XML and the solver alike, with a warning when
+  the static groups' thicknesses differ; actor materials never decide it.
+- Result metadata gains keys on every run: `solver_inputs` (all result
+  kinds above), `echo_model` (sensing, ISAC; `metadata.sensing` of
+  scenarios) and `link_rule` (`metadata.sensing`); single-sensing metadata
+  also `rcs_solver` / `path_solver`. The dataset
+  manifest's `conventions`
+  gains `link_rule` (and each `results[].sensing` the scenario's
+  `echo_model` and `link_rule`). Frames, link reports and estimates of runs
+  without the new options are unchanged, and `config_snapshot`,
+  `sim_config_hash`, `sensing_request` and `request_hash` stay the v0.1.16
+  values (the new options are left out while at their defaults): with only
+  v0.1.16 options, 14 mock runs (scenarios with and without background /
+  CFAR / tracking, single sensing, ISAC, coverage, paths, pd curve, H0
+  ensemble) and the Sionna free-space scenario, sensing and paths runs
+  serialize byte-identically to v0.1.16 once these keys and the wall-clock
+  `solve_s` fields are set aside. A golden test
+  (`tests/test_trackb_p1_v0116_golden.py`, data generated on v0.1.16) pins
+  the default EKF estimates, link reports, CFAR detections and dataset
+  columns to 1e-9 relative.
+- **#29 Sensing dataset manifest and zip.** The manifest gains `files`, the
+  sha256, size and role (`meta`, `combined`, `observation`, `truth`) of
+  every other zip entry, so `manifest.json` is now the last entry of the
+  zip (the response's `files` list keeps its order). Column roles are now
+  `meta` | `observation` | `truth` | `label` | `estimate` (was `meta` |
+  `feature` | `label` | `estimate` | `track`): e.g. `snr_db`, `doppler_hz`,
+  `bistatic_range_m`, `pd` and the angles are `truth`, the node kinematics,
+  measured values, bins and `detected` are `observation`, `target_id` and
+  `reason` are `label`, `position_true` / `velocity_true` are `truth` and
+  the track columns `estimate`; echo / background path columns are `truth`.
+  Column names, order and every table value of the default export (split
+  unit `frame`, layout `combined`) are unchanged (npz arrays, csv and
+  parquet bytes identical to v0.1.16); the README's role section follows,
+  and its quick-start example now trains on the observation columns
+  (`measured_range_m`, `measured_doppler_hz`) instead of the truth columns
+  `snr_db` / `bistatic_range_m`.
+- **#26 / #27 tracking metadata.** `metadata_dump` now also leaves out
+  default-valued v0.1.17 fields inside nested options, so
+  `metadata.sensing.options.tracking` of a run without the new tracking
+  keys is the v0.1.16 dict; `tracking_model` names the chosen filter,
+  process model, R inflation and association (the v0.1.16 sentence while
+  all are default).
+
+### Notes
+
+- Live acceptance on the `isac_drone_fr1` demo (16 links, NR 30 kHz CFAR,
+  `background: h0_removed`, 20 frames at 0.2 s): with the v0.1.17 options
+  of a receiver's view
+  (`association: "gnn"`, `diagnostics`, `rcs_seed_policy: "per_frame"`,
+  co-located `direct_path` residual −60 dB) the Hann map without clutter
+  removal detects 101 of 320 link frames and the truth-free tracker never
+  starts (the drone's echo is its own CFAR peak on at most 4 of the 16
+  links of a frame, among about 408 peaks). With `mean_subtract` 317 of
+  320 are detected; the oracle tracks at 0.83 m median (p90 2.96 m) and
+  gnn at 1.07 m (p90 3.82 m, final 1.63 m; 86 measurements taken, 4
+  misassociated, 236 missed; 2 track starts, 13 `duplicate_track_frames`).
+  jpda gives 1.11 m (88 / 2 / 232), a range-only gate 1.21 m (192 / 46 /
+  171, 3 starts), and `r_inflation` 25 keeps one track (gnn 1.03 m, p90
+  1.49 m, 252 / 39 / 104; jpda 1.06 m). The EKF stays far from
+  consistent: position ANEES 2334 for the oracle against a 95 % interval of
+  2.02–4.16 (N_eff 20), 104 for gnn against 1.41–5.18 (N_eff 6.4), 36 with
+  `r_inflation` 25 against 0.93–6.27 (N_eff 3.1): on NR maps the SNR rule's
+  R is far below the CFAR peak scatter. The guide's tracking section has
+  the table.
+- Documented limitations: the CFAR measurement model (R from the peak's
+  `snr_est_db` without a floor, the `mean_subtract` Doppler bias near 0 Hz
+  not modelled) leaves truth-free tracking on Sionna NR maps unreliable
+  (no start without clutter removal, most drone peaks missed, a duplicate
+  track, ANEES far outside its interval), and a uniform `r_inflation`
+  does not make the filter consistent; a map-fitted measurement model is
+  out of scope for v0.1.17. `rcs_seed_policy` `per_frame` / `per_cpi` pay
+  a kernel recompile per new seed (#17).
+- A retrack of those runs' own association measurements with their labels
+  reproduces their estimates and association records bit for bit (7,777
+  rows, gnn and jpda, 0.14–0.15 s per frame, no solve; an oracle retrack of
+  the detected link reports 0.02 s per frame). Without labels (truth-gate
+  labels) the same truth-blind rows give the live track errors with gnn
+  and nn (1.07 m median, 86 taken, 0 misassociated, 232 missed by the
+  truth-gate labels) and jpda (1.11 m); the four monostatic links alone
+  (1,907 rows) start one track at frame 13 and hold it at 1.39 m median
+  (12 taken, 68 missed, ANEES 182 against 1.12–5.79). An observations-only
+  replay of the separate dataset layout of these runs reproduces every
+  association record (#29).
+- The null-thickness warning (#33) on that demo: a paths run names
+  `ground_28ghz, metal` (the UAV mesh is in the scene), a sensing run with
+  comm paths only `ground_28ghz` (its echo and comm solves hide the UAV).
+- Cost of the v0.1.17 options on that demo (wall time of the POST with the
+  result stored, median of up to four runs, RTX 4070 SUPER): +0.17 s per
+  frame (+18 %, 1.11 against 0.94 s) without clutter removal (gnn over
+  about 408 map peaks per frame) and +0.07 s (+7 %, 1.10 against 1.03 s)
+  with `mean_subtract` (about 390 peaks), results 28–30 % larger (9.1
+  against 7.1 MB and 8.6 against 6.7 MB: the association records); the
+  three deterministic solvers +6–11 % per frame (oracle 1.09 against
+  1.03 s, gnn 1.22 against 1.10 s) and +42 MiB whole-GPU peak (2,127
+  against 2,085 MiB, `nvidia-smi` sampled every 0.2 s).
+
 ## [0.1.16] - 2026-10-14
 
 Track B: signal-level drone-echo detection (P0). Every new option is off by

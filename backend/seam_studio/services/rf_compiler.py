@@ -33,6 +33,11 @@ from seam_studio.schemas.validation import ValidationReport
 from seam_studio.services import mesh_tools
 
 MESH_DIR_REL = "rf/meshes"
+# Emitter revision stamped into the compile manifest: projection_is_stale
+# recompiles a projection written by another revision once (the fingerprint
+# covers bindings, not what the compiler writes for them). 2 (v0.1.17, #33):
+# static ITU groups carry their library slab thickness.
+COMPILER_VERSION = 2
 SCENE_XML_REL = "rf/generated_scene.xml"
 MANIFEST_REL = "rf/compile_manifest.json"
 OBJECT_MAP_REL = "mapping/object_map.json"
@@ -121,10 +126,20 @@ def rf_fingerprint(scene: Scene, library: RFMaterialLibrary) -> str:
     return "sha256:" + hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
-def projection_is_stale(
+# Why a projection is stale (projection_stale_reason). The backend words its
+# recompile warning from this; only STALE_COMPILER has its own wording, the
+# others keep the v0.1.16 message.
+STALE_MANIFEST = "manifest"  # missing / unreadable manifest
+STALE_BINDINGS = "bindings"  # fingerprint missing or changed
+STALE_COMPILER = "compiler"  # written by another compiler revision
+STALE_VISUAL = "visual"  # visual asset files changed since the compile
+
+
+def projection_stale_reason(
     project_dir: Path, scene: Scene, library: RFMaterialLibrary
-) -> bool:
-    """True when rf/generated_scene.xml no longer matches the scene's RF state.
+) -> Optional[str]:
+    """Why rf/generated_scene.xml no longer matches the scene's RF state
+    (one of the STALE_* constants), or None when it is current.
 
     Compares the manifest's recorded fingerprint against the current scene;
     a missing/unreadable manifest (older compiles predate the field) counts
@@ -135,19 +150,29 @@ def projection_is_stale(
             (project_dir / MANIFEST_REL).read_text(encoding="utf-8")
         )
     except (OSError, ValueError):
-        return True
+        return STALE_MANIFEST
     recorded = manifest.get("rf_fingerprint")
-    if not recorded:
-        return True
-    if recorded != rf_fingerprint(scene, library):
-        return True
+    if not recorded or recorded != rf_fingerprint(scene, library):
+        return STALE_BINDINGS
     # The fingerprint covers bindings, not the visual files the meshes are
     # extracted from — an out-of-band GLB rewrite must also read as stale.
     # Older manifests lack the stamp; treating that as stale upgrades them
-    # with one recompile, same policy as a missing fingerprint.
-    return manifest.get("visual_asset_stamp") != _visual_asset_stamp(
-        project_dir, scene
-    )
+    # with one recompile, same policy as a missing fingerprint. Checked
+    # before the compiler stamp: STALE_COMPILER promises an unchanged scene.
+    if manifest.get("visual_asset_stamp") != _visual_asset_stamp(project_dir, scene):
+        return STALE_VISUAL
+    # Written by another compiler revision (before v0.1.17: no stamp).
+    if manifest.get("compiler_version") != COMPILER_VERSION:
+        return STALE_COMPILER
+    return None
+
+
+def projection_is_stale(
+    project_dir: Path, scene: Scene, library: RFMaterialLibrary
+) -> bool:
+    """True when rf/generated_scene.xml no longer matches the scene's RF
+    state (see projection_stale_reason)."""
+    return projection_stale_reason(project_dir, scene, library) is not None
 
 
 def compile_project(
@@ -273,6 +298,7 @@ def _warn_itu_name_collisions(
         if p.rf.material_id is not None
     }
     used_ids.update(a.rf_material_id for a in scene.actors if a.rf_material_id)
+    static_ids = _plain_static_material_ids(candidates)
     by_itu: dict[str, list[str]] = {}
     for mat_id in sorted(used_ids):
         material = library.get(mat_id)
@@ -290,7 +316,40 @@ def _warn_itu_name_collisions(
                 "scattering/XPD overrides cannot be distinguished (only one "
                 "value survives). To vary scattering, edit the original "
                 "material or duplicate it as a CONSTANT-model material instead"
+                + _shared_thickness_note(
+                    [i for i in ids if i in static_ids], library
+                )
             )
+
+
+def _plain_static_material_ids(candidates) -> set[str]:
+    """Material ids of the static prims that land in a plain (shared-bsdf)
+    group: an ITU prim forms its own variant group only through a thickness
+    override (_override_plan), and actors always get their own bsdf."""
+    return {
+        p.rf.material_id
+        for p in candidates
+        if p.rf.material_id is not None and p.rf.thickness_m is None
+    }
+
+
+def _shared_thickness_note(ids: list[str], library: RFMaterialLibrary) -> str:
+    """#33: the slab thickness of materials sharing one ITU built-in also
+    collapses. ``ids`` are the plain static groups on that built-in, in group
+    order; the shared bsdf is written for the first one and the backend keeps
+    its thickness, so the XML and the solver agree; say which one when they
+    differ. Actor-only materials are left out (each actor has its own bsdf)."""
+    values = {mat_id: library.get(mat_id).thickness_m for mat_id in ids}
+    if len(set(values.values())) < 2:
+        return ""
+    listed = ", ".join(
+        f"{mat_id}: {'none' if v is None else f'{v:g} m'}" for mat_id, v in values.items()
+    )
+    return (
+        f". Their slab thickness differs too ({listed}); surfaces without a "
+        f"per-prim thickness override all solve with the first one's ({ids[0]}; "
+        "none = Sionna's 0.1 m default)"
+    )
 
 
 def _override_plan(
@@ -633,11 +692,21 @@ def _bsdf_id(material: Optional[RFMaterial], material_id: str) -> str:
 def _emit_bsdf(root: ET.Element, bsdf_id: str, material: Optional[RFMaterial]) -> None:
     """One bsdf element per distinct id.
 
-    ITU-backed materials use a plain diffuse bsdf: Sionna RT's loader converts
-    ids matching (mat-)itu_* into built-in ITU RadioMaterials, and reflectance
-    (the preview color) is visual-only, never RF truth. Their library
-    scattering/XPD travel via the manifest's itu_solver_params instead — the
-    backend applies them onto the loaded materials at solve time.
+    ITU-backed materials: Sionna RT's loader converts every bsdf whose id
+    matches (mat-)itu_* into a built-in ITU RadioMaterial, keeping its
+    ``<string name="type">``, ``<float name="thickness">`` and color child
+    (sionna/rt/scene_utils.py process_xml). A material with a library slab
+    thickness (#33; without it every static ITU surface solved as Sionna's
+    0.1 m default slab) is written as an ``itu-radio-material`` bsdf with
+    that type, thickness and color, the form the actor and override-variant
+    bsdfs already use: Sionna loads it exactly like the diffuse form, and the
+    still-render path (scene_render) rewrites it to a plain diffuse, whereas
+    a thickness float inside a plain ``diffuse`` bsdf makes Mitsuba refuse
+    the scene (unreferenced property). A null thickness keeps the v0.1.16
+    plain diffuse bsdf (Sionna's default slab); its reflectance is the
+    preview color, visual-only. Library scattering/XPD travel via the
+    manifest's itu_solver_params — the backend applies them onto the loaded
+    materials at solve time (and re-applies the thickness).
 
     Everything else must be a "radio-material" plugin carrying its constant
     parameters directly - Sionna 1.x load_scene REJECTS shapes whose bsdf is
@@ -649,12 +718,18 @@ def _emit_bsdf(root: ET.Element, bsdf_id: str, material: Optional[RFMaterial]) -
         and material.model == "itu_frequency_dependent"
         and material.itu_name
     ):
-        bsdf = ET.SubElement(root, "bsdf", {"type": "diffuse", "id": bsdf_id})
+        color = _hex_to_rgb01(material.preview_color)
+        if material.thickness_m is None:
+            bsdf = ET.SubElement(root, "bsdf", {"type": "diffuse", "id": bsdf_id})
+            ET.SubElement(bsdf, "rgb", {"name": "reflectance", "value": color})
+            return
+        bsdf = ET.SubElement(root, "bsdf", {"type": "itu-radio-material", "id": bsdf_id})
+        itu_class = material.itu_name.removeprefix("itu_")
+        ET.SubElement(bsdf, "string", {"name": "type", "value": itu_class})
         ET.SubElement(
-            bsdf,
-            "rgb",
-            {"name": "reflectance", "value": _hex_to_rgb01(material.preview_color)},
+            bsdf, "float", {"name": "thickness", "value": f"{material.thickness_m:g}"}
         )
+        ET.SubElement(bsdf, "rgb", {"name": "color", "value": color})
         return
 
     bsdf = ET.SubElement(root, "bsdf", {"type": "radio-material", "id": bsdf_id})
@@ -861,8 +936,11 @@ def _custom_material(
     }
 
 
-def _itu_solver_params(material: Optional[RFMaterial]) -> Optional[dict]:
-    """Library scattering/XPD for an ITU-backed material.
+def _itu_solver_params(
+    material: Optional[RFMaterial], overrides: Optional[dict[str, float]] = None
+) -> Optional[dict]:
+    """Library scattering/XPD (and slab thickness, #33) for an ITU-backed
+    material; an override variant's thickness_m replaces the library one.
 
     The XML cannot carry these for ITU materials (the diffuse-bsdf path has no
     RF fields and the itu-radio-material plugin only takes thickness), and
@@ -882,6 +960,9 @@ def _itu_solver_params(material: Optional[RFMaterial]) -> Optional[dict]:
         params["scattering_coefficient"] = float(material.scattering_coefficient)
     if material.xpd_coefficient is not None:
         params["xpd_coefficient"] = float(material.xpd_coefficient)
+    thickness = (overrides or {}).get("thickness_m", material.thickness_m)
+    if thickness is not None:
+        params["thickness_m"] = float(thickness)
     return params or None
 
 
@@ -941,7 +1022,7 @@ def _manifest(
                 # Scattering/XPD for ITU-backed groups, applied onto Sionna's
                 # built-in materials at solve time (their upstream defaults
                 # are 0 and the XML cannot carry these values).
-                "itu_solver_params": _itu_solver_params(material),
+                "itu_solver_params": _itu_solver_params(material, group.overrides),
             }
         )
     # Actors: individual shapes the backend moves per frame. Also carry any
@@ -959,6 +1040,9 @@ def _manifest(
                 "rf_material_id": actor.rf_material_id,
                 "itu_name": material.itu_name if material else None,
                 "custom_material": _custom_material(material),
+                # Library slab thickness the actor bsdf carries (#33; null =
+                # Sionna's 0.1 m default, named in the run note).
+                "thickness_m": material.thickness_m if material else None,
                 # Pose the mesh was BAKED at. The fingerprint excludes actor
                 # pose (editor moves must not force recompiles), so solve-time
                 # repositioning measures its delta from this recorded pose.
@@ -974,6 +1058,7 @@ def _manifest(
         )
     return {
         "schema_version": SCHEMA_VERSION,
+        "compiler_version": COMPILER_VERSION,
         "scene_id": scene.scene_id,
         # Staleness stamp: backends recompile when this no longer matches the
         # scene (see rf_fingerprint / projection_is_stale).

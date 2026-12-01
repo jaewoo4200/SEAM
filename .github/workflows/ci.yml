@@ -62,3 +62,6 @@ jobs:
       - name: Typecheck + build
         run: npm run build
         working-directory: frontend
+      - name: Unit tests (node --test)
+        run: npm test
+        working-directory: frontend

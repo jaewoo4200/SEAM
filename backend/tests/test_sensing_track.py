@@ -943,6 +943,12 @@ def test_openapi_pins_scenario_sensing():
         "sensing_rx_ids",
         # v0.1.16 (Track B): OFDM numerology, H0/H1 background, CFAR detection.
         "waveform", "background", "detection",
+        # v0.1.17 (#32(a), #17): RCSSolver determinism, echo-solve seed policy.
+        "rcs_solver", "rcs_seed_policy", "rcs_seed",
+        # v0.1.17 (#25): direct-path / TX-leakage residual.
+        "direct_path",
+        # v0.1.17 (#26): fusion tie-break without a prior.
+        "fusion",
     }
     for name in ("SensingLinkReport", "TargetEstimate", "SensingFrame"):
         assert name in components, name
@@ -1146,6 +1152,11 @@ def test_openapi_pins_tracking_and_sensing_dataset():
     assert set(components["TrackingOptions"]["properties"]) == {
         "enabled", "process_accel_sigma_m_s2", "gate_chi2", "init_from",
         "coast_max_frames", "max_position_std_m", "use_as_prior",
+        # v0.1.17 (#26): truth-free association.
+        "association", "association_gate_chi2", "association_measurements",
+        # v0.1.17 (#27): R inflation, process model, filter, diagnostics.
+        "r_inflation", "process_model", "singer_tau_s", "filter", "iekf_iterations",
+        "diagnostics",
     }
     assert {"track_status", "track_position", "track_updates"} <= set(
         components["TargetEstimate"]["properties"]

@@ -280,6 +280,10 @@ def _persist_result(
         and req is not None
     ):
         result.metadata["request_hash"] = _sha256(req)
+    # A retrack (#28) hashes its source, detections and options.
+    retrack = result.metadata.get("retrack") if kind == "scenario" else None
+    if isinstance(retrack, dict):
+        result.metadata["request_hash"] = _sha256(retrack)
     if config is not None:
         result.metadata.setdefault("config_snapshot", config.model_dump(mode="json"))
     availability.note_auto_fallback(result.warnings, config, backend_name)
@@ -554,9 +558,13 @@ def _prune_refs(
     files; returns (removed ids, kept ids, freed bytes), both id lists
     chronological. Labeled runs are named baselines: never removed and not
     counted in the keep window; ``keep_imported`` (the automatic prune) treats
-    imported AODT results the same way, since they cannot be re-solved. The
-    caller saves the scene."""
+    imported AODT results the same way, since they cannot be re-solved, and
+    retrack results (#28), which are no solves and would otherwise evict the
+    run they were replayed from. The caller saves the scene."""
     from seam_studio.services.aodt_import import BACKEND_NAME as IMPORTED_BACKEND
+    from seam_studio.services.sensing_retrack import RETRACK_BACKEND
+
+    exempt_backends = {IMPORTED_BACKEND, RETRACK_BACKEND}
 
     scope = set(kinds) if kinds is not None else set(RESULT_KINDS)
     removed_ids: list[str] = []
@@ -568,7 +576,7 @@ def _prune_refs(
         if (
             ref.kind not in scope
             or ref.label
-            or (keep_imported and ref.backend == IMPORTED_BACKEND)
+            or (keep_imported and ref.backend in exempt_backends)
         ):
             survivors.append(ref)
             continue
@@ -602,6 +610,23 @@ def _prune_refs(
     scene.result_sets = survivors
     removed_ids.reverse()
     return removed_ids, [ref.result_id for ref in survivors], freed_bytes
+
+
+def _reject_retrack_source(source: ScenarioResultSet) -> None:
+    """400 for a retrack result (#28) as the ensemble source: it carries no
+    echoes, background or solvable backend; name the run it replayed."""
+    from seam_studio.services.sensing_retrack import RETRACK_BACKEND
+
+    if source.backend != RETRACK_BACKEND:
+        return
+    origin = (source.metadata.get("retrack") or {}).get("source_result_id", "unknown")
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            f"{source.result_id} is a retrack of {origin} (fusion + tracking only, no solve, "
+            f"no echoes or background); use {origin} as the ensemble source"
+        ),
+    )
 
 
 @router.post(
@@ -988,6 +1013,7 @@ def simulate_sensing_background_ensemble(
             status_code=404,
             detail=f"not a valid scenario result: {request.source.result_id}",
         )
+    _reject_retrack_source(source)
     # Validation stays outside the guard so a 4xx never announces a solve.
     try:
         setup = prepare_ensemble(

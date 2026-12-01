@@ -132,6 +132,12 @@ export interface SimulationConfig {
   diffraction_lit_region: boolean;
   synthetic_array: boolean;
   seed: number;
+  /** PathSolver(deterministic=True) for paths solves (plain paths, comm
+   *  paths of sensing / ISAC / scenarios): bit-identical path sets across
+   *  runs (v0.1.17, #32(a)); each (rx, tx) block is put in a canonical
+   *  order and path ids renumbered in it. Omitted = false (left out of
+   *  stored configs; normalizeConfig keeps it only while true). */
+  deterministic?: boolean;
   num_samples: number;
   /** PathSolver max_num_paths_per_src: hard cap on paths kept per source.
    *  Radio-map solves ignore it (RadioMapSolver has no such kwarg). */
@@ -1888,6 +1894,110 @@ export interface SensingSimulateRequest {
   samples_per_sp?: number;
   /** RCSSolver depth (counts the scattering event); null = max(1, config). */
   max_depth?: number | null;
+  /** RCSSolver construction (v0.1.17, #32(a)); omitted = the v0.1.16 solver. */
+  rcs_solver?: RCSSolverOptions;
+}
+
+/** sionna.rt.rcs.RCSSolver construction (#32(a)). */
+export interface RCSSolverOptions {
+  /** Deterministic candidate generator: bit-identical echoes across runs. */
+  deterministic?: boolean;
+}
+
+/** Seed of each frame's echo (RCSSolver) solve (#17): fixed = every frame
+ *  with rcs_seed (null = config.seed, v0.1.16); per_frame = a SeedSequence
+ *  draw per frame; per_cpi = per_frame (one CPI per frame). */
+export type RcsSeedPolicy = "fixed" | "per_frame" | "per_cpi";
+export const RCS_SEED_POLICIES: RcsSeedPolicy[] = ["fixed", "per_frame", "per_cpi"];
+
+/** sensing.direct_path (v0.1.17, #25): TX leakage into a co-located RX
+ *  (within 1 m of its TX) and the TX -> bistatic RX direct path in the CFAR
+ *  map, the H0 calibration and the channel export. keep = v0.1.16 (the
+ *  background's LoS as solved; none without a background). */
+export type ColocatedDirectMode = "keep" | "ideal_cancel" | "residual";
+export type BistaticDirectMode = "keep" | "reference_cancel";
+export interface DirectPathOptions {
+  colocated?: {
+    mode?: ColocatedDirectMode;
+    /** Direct-path power + residual_db (residual mode); default -60. */
+    residual_db?: number;
+  };
+  bistatic?: {
+    mode?: BistaticDirectMode;
+    /** Direct-path power + residual_db (reference_cancel); default -40. */
+    residual_db?: number;
+  };
+}
+
+/** metadata.sensing.direct_path (any mode not "keep"). Powers in dB re the
+ *  TX power (10 log10 sum |a|^2) of the first frame with the link. */
+export interface DirectPathSummary {
+  colocated: { mode: ColocatedDirectMode; residual_db: number };
+  bistatic: { mode: BistaticDirectMode; residual_db: number };
+  /** Coupling of a synthesized co-located direct path [dB]. */
+  coupling_db: number;
+  note: string;
+  links: Record<
+    string,
+    {
+      colocated: boolean;
+      mode: ColocatedDirectMode | BistaticDirectMode;
+      residual_db: number;
+      /** background: the solved LoS; synthesized: from the nodes; none. */
+      source: "background" | "synthesized" | "none";
+      direct_power_db_before: number | null;
+      direct_power_db_after: number | null;
+      frames: number;
+    }
+  >;
+}
+
+/** metadata.echo_model / metadata.sensing.echo_model (v0.1.17, #32(c)). */
+export interface EchoModel {
+  legs: string[];
+  rotational_doppler: boolean;
+  note: string;
+}
+
+/** One solver call of metadata.solver_inputs (v0.1.17, #34). */
+export interface SolverInputsSolver {
+  name: string;
+  role: string;
+  kwargs: Record<string, unknown>;
+  deterministic: boolean;
+  seed: number | null;
+  tx_ids: string[];
+  rx_ids: string[];
+  hidden_actors: string[];
+  /** Alternate engine path only: false when per-frame actor_states were
+   *  passed but the worker solved the baked pose (review fix S-11..13). */
+  actor_states_applied?: boolean;
+  [extra: string]: unknown;
+}
+
+/** metadata.solver_inputs (v0.1.17, #34): what every solve was given — the
+ *  RF projection (sha256), the radio materials as applied, solver kwargs,
+ *  arrays, devices, targets and actors; scenarios add per-frame diffs. */
+export interface SolverInputs {
+  version: number;
+  backend: string;
+  frequency_hz: number;
+  projection: {
+    xml_path: string;
+    xml_sha256: string | null;
+    manifest_path: string;
+    manifest_sha256: string | null;
+  } | null;
+  radio_materials: Record<string, Record<string, number | string | null>> | null;
+  solvers: SolverInputsSolver[];
+  arrays: Record<string, unknown>;
+  devices: Record<string, unknown>[];
+  targets: Record<string, unknown>[];
+  actors: Record<string, unknown>[];
+  units: Record<string, string>;
+  frames?: Record<string, unknown>[];
+  frames_truncated?: number;
+  realizations?: Record<string, unknown>[];
 }
 
 // ------------------------------------------- detector models (Phase C)
@@ -1923,6 +2033,51 @@ export interface TrackingOptions {
   max_position_std_m?: number;
   /** Seed the next frame's Gauss-Newton fusion with the predicted position. */
   use_as_prior?: boolean;
+  /** v0.1.17 (#26): oracle = the ray tracer's target / direct labels
+   *  (v0.1.16); nn / gnn / jpda = truth-free association of the unlabelled
+   *  measurements (CFAR: the truth-blind stored detections, per link the
+   *  first max_detections_per_link, at their map peaks; threshold mode: the
+   *  detected link reports) with R from their estimated SNR. Tracks start
+   *  from G link ellipsoids with free measurements: G = 3 (or no 4
+   *  independent range sums) fuses the strongest per link, else 4 anchors
+   *  plus min(2, G - 4) supporting ones, after range and Doppler fit tests. */
+  association?: AssociationMethod;
+  /** Gate on the joint (range sum, Doppler) innovation d^2 (chi-square,
+   *  one dof per component; 9.21 = 2 dof, 99 %); a row without Doppler is
+   *  gated at the same tail probability for its one dof. */
+  association_gate_chi2?: number;
+  /** Innovation components of that gate (either or both). */
+  association_measurements?: AssociationComponent[];
+  /** v0.1.17 (#27): R = r_inflation x the measurement variances. */
+  r_inflation?: number;
+  /** dwna (v0.1.16) or singer (Singer acceleration increments, no
+   *  acceleration state; time constant singer_tau_s). */
+  process_model?: ProcessModel;
+  /** >= SINGER_TAU_MIN_S (1e-3 s; 422 below). */
+  singer_tau_s?: number;
+  /** ekf (v0.1.16), iekf (iekf_iterations linearizations per scalar) or
+   *  ukf (sigma points, alpha 1, beta 2, kappa 0). */
+  filter?: TrackFilter;
+  iekf_iterations?: number;
+  /** Store covariance, innovations, NIS and (evaluation) NEES per frame. */
+  diagnostics?: boolean;
+}
+
+export type AssociationMethod = "oracle" | "nn" | "gnn" | "jpda";
+export const ASSOCIATION_METHODS: AssociationMethod[] = ["oracle", "nn", "gnn", "jpda"];
+export type AssociationComponent = "range" | "doppler";
+export type ProcessModel = "dwna" | "singer";
+export type TrackFilter = "ekf" | "iekf" | "ukf";
+export const TRACK_FILTERS: TrackFilter[] = ["ekf", "iekf", "ukf"];
+export type TieBreak = "highest" | "ground" | "prior";
+
+/** Fusion root tie-break without a prior (v0.1.17, #26). ground: toward
+ *  z = 0 for car / human actors (v0.1.16, uses the actor kind = oracle);
+ *  highest; prior: nearest prior_z_m (truth-free). */
+export interface FusionOptions {
+  tie_break?: TieBreak;
+  /** Altitude [m] of tie_break "prior"; null = 0. */
+  prior_z_m?: number | null;
 }
 
 // ------------------------------- signal-level sensing (Track B, v0.1.16)
@@ -2145,6 +2300,19 @@ export interface ScenarioDetectionSummary {
   detections_total?: number;
   detections_stored?: number;
   frames?: number;
+  /** How SensingFrame.detections was selected (written only by unreleased
+   *  pre-review v0.1.17 builds; current runs omit it for v0.1.16 parity: take
+   *  the cap from options.detection, default 256). Per link
+   *  the first max_detections_per_link stored detections are truth-blind;
+   *  the rest were kept only by a truth-built oracle gate (evaluation only). */
+  stored_selection?: {
+    max_detections_per_link: number;
+    truth_blind: string;
+    gate_forced: string;
+    /** Gate-forced detections stored over the run. */
+    gate_forced_stored: number;
+    helper: string;
+  };
 }
 
 /** metadata.sensing.background (sensing.background enabled). */
@@ -2210,6 +2378,17 @@ export interface SensingTrackOptions {
   background?: BackgroundOptions | null;
   /** null / mode "threshold": v0.1.15 detection (#24). */
   detection?: DetectionOptions | null;
+  /** RCSSolver of the per-frame echo solve (v0.1.17, #32(a)). */
+  rcs_solver?: RCSSolverOptions;
+  /** Echo-solve seed per frame (v0.1.17, #17); comm paths and the
+   *  background keep config.seed. */
+  rcs_seed_policy?: RcsSeedPolicy;
+  /** Base seed of rcs_seed_policy; null = config.seed. */
+  rcs_seed?: number | null;
+  /** Direct path / TX leakage residual (v0.1.17, #25); both "keep" = v0.1.16. */
+  direct_path?: DirectPathOptions;
+  /** Fusion tie-break without a prior (v0.1.17, #26); "ground" = v0.1.16. */
+  fusion?: FusionOptions;
 }
 
 /** cfar_miss: detection.mode "cfar" and no detection inside the oracle gate. */
@@ -2257,6 +2436,55 @@ export type TargetEstimateStatus = "ok" | "insufficient_links" | "diverged";
 /** EKF track state of one target in one frame (tracking enabled). */
 export type TrackStatus = "none" | "init" | "tracking" | "coasting" | "lost";
 
+/** One accepted scalar update of a track (tracking.diagnostics, #27). */
+export interface TrackInnovation {
+  kind: "range" | "doppler";
+  tx_id: string;
+  rx_id: string;
+  /** z - h(x) at the scalar's sequential prior [m or Hz]. */
+  nu: number;
+  /** Innovation variance H P H^T + R (ukf: sigma-point variance + R). */
+  s: number;
+  /** jpda: the measurement's association probability. */
+  beta?: number;
+}
+
+/** One unlabelled measurement of a non-oracle association frame (#26). */
+export interface AssociationMeasurement {
+  index: number;
+  /** cfar: SensingFrame.detections index; threshold: links index; retrack: row. */
+  source_index?: number | null;
+  tx_id: string;
+  rx_id: string;
+  range_sum_m: number;
+  doppler_hz?: number | null;
+  snr_db?: number | null;
+  sigma_range_m: number;
+  sigma_doppler_hz: number;
+  /** Evaluation only: target id, "multipath:<id>", null = false alarm. */
+  origin?: string | null;
+}
+
+export interface AssociationTrack {
+  track_id: string;
+  /** Evaluation only: the target the track reports for (null = false track). */
+  label?: string | null;
+  status: TrackStatus;
+  assigned: number[];
+  beta?: number[];
+  predicted_state?: number[];
+  predicted_covariance?: number[];
+}
+
+/** tracking.association nn / gnn / jpda (v0.1.17, #26). */
+export interface AssociationFrame {
+  method: "nn" | "gnn" | "jpda";
+  measurements: AssociationMeasurement[];
+  tracks: AssociationTrack[];
+  unassigned: number[];
+  initiated: string[];
+}
+
 /** Multistatic position/velocity estimate of one target in one frame. */
 export interface TargetEstimate {
   target_id: string;
@@ -2289,6 +2517,21 @@ export interface TargetEstimate {
   /** Scalar measurements (range, Doppler) accepted / gated out this frame. */
   track_updates?: number | null;
   track_gated?: number | null;
+  /** v0.1.17 (#26), association nn / gnn / jpda: the reported track and,
+   *  scored against the truth (evaluation), its measurements this frame. */
+  track_id?: string;
+  assoc_measurements?: number[];
+  assoc_assigned?: number;
+  assoc_misassociated?: number;
+  assoc_missed?: number;
+  /** v0.1.17 (#27), tracking.diagnostics: 21 upper-triangle entries of the
+   *  6x6 P (row-major), accepted innovations, NIS / dof, NEES (evaluation). */
+  track_covariance?: number[];
+  track_innovation?: TrackInnovation[];
+  track_nis?: number;
+  track_nis_dof?: number;
+  track_nees?: number;
+  track_nees_pos?: number;
 }
 
 /** A TX/RX device as one sensing frame used it. */
@@ -2315,6 +2558,10 @@ export interface SensingFrame {
   /** detection.mode "cfar" (v0.1.16): every link's stored detections, link by
    *  link (tx-major), strongest statistic first. */
   detections?: SensingDetection[] | null;
+  /** Seed of this frame's echo solve (v0.1.17, #17); absent = config.seed. */
+  rcs_seed?: number | null;
+  /** tracking.association nn / gnn / jpda (v0.1.17, #26). */
+  association?: AssociationFrame;
 }
 
 /** Per-target run summary in ScenarioResultSet.metadata.sensing.targets. */
@@ -2344,6 +2591,30 @@ export interface ScenarioSensingTargetSummary {
   frames_improved_over_fusion?: number;
   /** Track state present while the fusion was not ok. */
   frames_track_without_fusion?: number;
+  // association nn / gnn / jpda only (v0.1.17, #26; evaluation).
+  assoc_assigned?: number;
+  assoc_misassociated?: number;
+  assoc_missed?: number;
+  /** Every track labelled with this target, in start order (the reported
+   *  estimate is the labelled track with the most measurements that frame). */
+  track_ids?: string[];
+  /** Frames with more than one live track labelled with this target. */
+  duplicate_track_frames?: number;
+  // tracking.diagnostics only (v0.1.17, #27).
+  nis_frames?: number;
+  mean_nis?: number | null;
+  mean_nis_dof?: number | null;
+  nis_in_95?: number | null;
+  nees_frames?: number;
+  anees?: number | null;
+  nees_in_95?: number | null;
+  /** chi2(dof N_eff) / N_eff, N_eff = nees_n_eff (lag-1 autocorrelation). */
+  anees_interval_95?: [number, number] | null;
+  nees_n_eff?: number | null;
+  anees_pos?: number | null;
+  nees_pos_in_95?: number | null;
+  anees_pos_interval_95?: [number, number] | null;
+  nees_pos_n_eff?: number | null;
 }
 
 /** ScenarioResultSet.metadata.sensing (present only when sensing ran). */
@@ -2396,7 +2667,95 @@ export interface ScenarioSensingSummary {
   sensing_tx_ids?: string[];
   background?: ScenarioBackgroundSummary;
   detection?: ScenarioDetectionSummary;
+  /** v0.1.17: what the echo solve models (#32(c)) and which echo a link
+   *  report describes (#36); absent on older runs. */
+  echo_model?: EchoModel;
+  link_rule?: string;
+  /** rcs_seed_policy not "fixed" (or rcs_seed set) only (#17). */
+  rcs_seed_policy?: {
+    policy: RcsSeedPolicy;
+    base_seed: number;
+    rule: string;
+    note: string;
+  };
+  /** sensing.direct_path with a mode other than "keep" only (#25). */
+  direct_path?: DirectPathSummary;
+  /** association nn / gnn / jpda only (v0.1.17, #26). */
+  association?: {
+    method: AssociationMethod;
+    gate_chi2: number;
+    measurements: AssociationComponent[];
+    tracks_started: number;
+    false_tracks: number;
+    note: string;
+  };
+  /** tracking.diagnostics only (v0.1.17, #27): what the stored fields mean. */
+  diagnostics?: string;
 }
+
+/** One external detection of a stored frame (POST .../retrack, #28). R
+ *  comes from sigma_* when given, else from snr_db (the estimated SNR, never
+ *  the truth); both are then scaled by sqrt(tracking.r_inflation). One row =
+ *  one measurement: CFAR rows must be one per map peak. Bounds: |snr_db| <=
+ *  300, sigma_* <= 1e6, |range_sum_m| <= 1e8, |doppler_hz| <= 1e9 (422). */
+export interface RetrackDetection {
+  frame_index: number;
+  tx_id: string;
+  rx_id: string;
+  range_sum_m: number;
+  doppler_hz?: number | null;
+  snr_db?: number | null;
+  sigma_range_m?: number | null;
+  sigma_doppler_hz?: number | null;
+  /** Replay / evaluation labels (not in the published schema): oracle
+   *  association selects by target_id; nn / gnn / jpda only score with it. */
+  target_id?: string | null;
+  multipath?: boolean;
+}
+
+/** Body of POST /projects/{id}/results/{result_id}/retrack (#28). */
+export interface RetrackRequest {
+  detections: RetrackDetection[];
+  /** null = the source run's tracking options. */
+  tracking?: TrackingOptions | null;
+  /** Overrides tracking.association. */
+  association?: AssociationMethod | null;
+  /** null = the source run's fusion options. */
+  fusion?: FusionOptions | null;
+}
+
+/** ScenarioResultSet.metadata.retrack of a retrack result (#28). */
+export interface RetrackMeta {
+  source_result_id: string;
+  source_backend: string;
+  n_detections: number;
+  detections_sha256: string;
+  association: AssociationMethod;
+  tracking: TrackingOptions;
+  fusion: FusionOptions;
+  /** Fusion of noisy measurements (review fix TR-04): "source" = the source
+   *  run's flag (a noisy / CFAR source, or rows repeating its own stored
+   *  measurements); "rows" = external rows on a noise-free source. */
+  measurement_noise?: boolean;
+  measurement_noise_rule?: "source" | "rows";
+  /** Evaluation labels: "request" = the rows' target_id; "truth_gate" = every
+   *  nn / gnn / jpda row unlabelled, labelled server-side by the truth gate
+   *  (3 sigma_r + one range cell), never read by the filter. */
+  labels?: "request" | "truth_gate";
+  note: string;
+  source_scene_hash?: string;
+}
+
+/** schemas/sensing.py limits of POST .../retrack (review fix TR-03 / TR-09);
+ *  the per-(frame, link) cap is MAX_RETRACK_ROWS_PER_LINK in
+ *  utils/scenarioSensing.ts. */
+export const MAX_RETRACK_DETECTIONS = 100_000;
+export const RETRACK_SNR_DB_LIMIT = 300;
+export const RETRACK_SIGMA_MAX = 1e6;
+export const RETRACK_RANGE_SUM_MAX_M = 1e8;
+export const RETRACK_DOPPLER_MAX_HZ = 1e9;
+/** TrackingOptions.singer_tau_s minimum (schemas/sensing.py SINGER_TAU_MIN_S). */
+export const SINGER_TAU_MIN_S = 1e-3;
 
 // ------------------------------------------------ ISAC beam trade-off (B1)
 
@@ -2737,13 +3096,24 @@ export interface PdCurveResult {
 
 export type SensingDatasetFormat = "npz" | "csv" | "parquet";
 
-/** Frame-level train/val/test split (fractions sum to 1). */
+/** frame: every row of one (result, frame) in one split (v0.1.16);
+ *  result: every frame of a result; trajectory: every result flying one
+ *  target trajectory (v0.1.17, #29). */
+export type SensingDatasetSplitUnit = "frame" | "result" | "trajectory";
+
+/** Train/val/test split over units (fractions sum to 1). */
 export interface SensingDatasetSplit {
   train?: number;
   val?: number;
   test?: number;
   seed?: number;
+  unit?: SensingDatasetSplitUnit;
 }
+
+/** combined: links.* (v0.1.16); separate: observations.* (+ the CFAR
+ *  detections) and truth.*, joined on (result_id, frame_index, tx_id,
+ *  rx_id, row) (v0.1.17, #29). */
+export type SensingDatasetLayout = "combined" | "separate";
 
 /** Body for POST /projects/{pid}/export/sensing-dataset. */
 export interface SensingDatasetExportRequest {
@@ -2763,9 +3133,11 @@ export interface SensingDatasetExportRequest {
   include_channel?: ChannelExportOptions | null;
   /** Also write one row per H0 / H1 background path (background.* tables, #21). */
   include_background_paths?: boolean;
+  layout?: SensingDatasetLayout;
 }
 
-export type ChannelComponent = "echo" | "background_h0" | "background_h1" | "total";
+/** direct (v0.1.17, #25): the map's direct path alone after sensing.direct_path. */
+export type ChannelComponent = "echo" | "background_h0" | "background_h1" | "total" | "direct";
 /** schemas/sensing.py MAX_CHANNEL_EXPORT_ELEMENTS (complex64 elements). */
 export const MAX_CHANNEL_EXPORT_ELEMENTS = 200_000_000;
 

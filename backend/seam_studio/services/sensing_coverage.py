@@ -39,6 +39,7 @@ from seam_studio.schemas.scene import Scene, SceneBounds
 from seam_studio.schemas.sensing import DetectorOptions, SensingCoverageRequest, metadata_dump
 from seam_studio.schemas.simulation import SimulationConfig
 from seam_studio.services import atmosphere
+from seam_studio.services import solver_inputs as si
 from seam_studio.services.channel_npz_export import local_frame_matrix
 from seam_studio.services.detector import (
     NoiseReference,
@@ -527,6 +528,36 @@ def run_sensing_coverage(
         metadata["detector"] = detector_metadata(
             det.model, request.pfa, det.monte_carlo_trials, mc_ref
         )
+    # v0.1.17 (#34): a coverage map solves no paths; its only scene query is
+    # the shadow-ray test (sionna) of every device -> cell leg.
+    metadata["solver_inputs"] = si.block(
+        backend=backend.name,
+        frequency_hz=config.frequency_hz,
+        projection=si.projection_block(project_dir),
+        radio_materials={},
+        solvers=(
+            [si.solver_entry(
+                "segment_los", "coverage_los",
+                {"endpoint_offset_m": 0.01, "actor_meshes": "hidden"},
+                deterministic=True, seed=None,
+                tx_ids=[t.id for t in txs], rx_ids=[r.id for r in rxs],
+                model=OCCLUSION_LOS_MODEL,
+            )]
+            if occluded
+            else []
+        ),
+        arrays={
+            "tx": si.antenna_entry(txs[0].antenna) if txs else None,
+            "rx": si.antenna_entry(rxs[0].antenna) if rxs else None,
+            "array_gain": request.array_gain,
+        },
+        devices=[si.device_entry(d) for d in devices],
+        targets=[{
+            "id": "point_target",
+            "height_m": si.r6(request.height_m),
+            "rcs_model": {"model": "point", "rcs_dbsm": si.r6(rcs_dbsm)},
+        }],
+    )
     if tick is not None:
         tick(1, 1)
     return SensingCoverageResultSet(

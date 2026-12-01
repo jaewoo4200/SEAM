@@ -17,6 +17,9 @@ empirical quantile of the CFAR statistic over the H0 maps of a stored
 sensing_background_ensemble or scenario result (detection.h0_result_id).
 Calibration noise comes from its own stream (H0_NOISE_STREAM), never the
 noise of the run it calibrates.
+
+sensing.direct_path (#25, services/direct_path) treats each link's direct
+path in the run's maps and in the H0 maps of the calibration alike.
 """
 
 import json
@@ -62,6 +65,7 @@ from seam_studio.services.channel_synthesis import (
     training_counts,
     training_rows,
 )
+from seam_studio.services.direct_path import DirectPathModel
 from seam_studio.services.sensing import SensingRequestError
 
 # Total H0 cells one calibration may evaluate.
@@ -77,6 +81,104 @@ FALSE_ALARM_NOTE = (
     "false alarms: detections outside every oracle gate of the link (thermal noise, "
     "clutter and multipath ghosts alike)"
 )
+# Stored-list selection rule (#26/#29 review: the truth-blind subset of
+# SensingFrame.detections), stated by SignalDetector.stored_selection().
+TRUTH_BLIND_HELPER = "seam_studio.services.sensing_detection.truth_blind_detections"
+TRUTH_BLIND_RULE = (
+    "per link, the first max_detections_per_link stored detections (strongest statistic "
+    "first): selected without truth"
+)
+GATE_FORCED_RULE = (
+    "per link, the stored detections after the first max_detections_per_link: kept only "
+    "because they lie inside a truth-built oracle gate (evaluation only, not truth-free)"
+)
+
+
+# ------------------------------------------------------------------ stored lists
+
+
+def truth_blind_indices(
+    detections: Sequence[SensingDetection], max_detections_per_link: int
+) -> list[int]:
+    """Positions (ascending) of the truth-blind subset of one frame's stored
+    detections: per link (tx_id, rx_id), the first ``max_detections_per_link``
+    in stored order. SignalDetector.frame stores each link's strongest
+    ``max_detections_per_link`` cells first and then the cells an oracle gate
+    forced in; this drops the latter."""
+    if max_detections_per_link < 1:
+        raise ValueError(
+            f"max_detections_per_link must be >= 1, got {max_detections_per_link}"
+        )
+    seen: dict[tuple[str, str], int] = defaultdict(int)
+    keep: list[int] = []
+    for i, d in enumerate(detections):
+        key = (d.tx_id, d.rx_id)
+        if seen[key] < max_detections_per_link:
+            keep.append(i)
+        seen[key] += 1
+    return keep
+
+
+def truth_blind_detections(
+    detections: Sequence[SensingDetection], max_detections_per_link: int
+) -> list[SensingDetection]:
+    """The truth-blind subset (truth_blind_indices) of one frame's stored
+    detections, in stored order."""
+    return [detections[i] for i in truth_blind_indices(detections, max_detections_per_link)]
+
+
+def _circular_offsets(radius: int, length: int) -> np.ndarray:
+    """Distinct cell offsets mod ``length`` within circular distance ``radius``."""
+    return np.unique(np.mod(np.arange(-radius, radius + 1), length))
+
+
+def _link_peak_mask(
+    u: np.ndarray, v: np.ndarray, stat: np.ndarray, idx: np.ndarray,
+    radius: int, k_pad: int, n_pad: int,
+) -> np.ndarray:
+    """Local-maximum mask of one link's detections: no other detection within
+    ``radius`` cells (circular, both axes) ranks higher by (statistic, -index)."""
+    n = u.size
+    rank = np.empty(n, dtype=np.int64)
+    rank[np.lexsort((-idx, stat))] = np.arange(n)
+    uu = np.mod(u, k_pad)
+    vv = np.mod(v, n_pad)
+    key = vv * k_pad + uu
+    order = np.argsort(key, kind="stable")
+    cells, start = np.unique(key[order], return_index=True)
+    cell_best = np.maximum.reduceat(rank[order], start)
+    last = cells.size - 1
+    peak = np.ones(n, dtype=bool)
+    for dv in _circular_offsets(radius, n_pad):
+        row = np.mod(vv + dv, n_pad) * k_pad
+        for du in _circular_offsets(radius, k_pad):
+            probe = row + np.mod(uu + du, k_pad)
+            pos = np.minimum(np.searchsorted(cells, probe), last)
+            # Own cell included: its best rank is >= own, so only a stronger one counts.
+            peak &= ~((cells[pos] == probe) & (cell_best[pos] > rank))
+    return peak
+
+
+def local_peak_indices(
+    detections: Sequence[SensingDetection], radius: int, k_pad: int, n_pad: int
+) -> list[int]:
+    """Positions (ascending) of the detections that are local maxima of their
+    link's map: no other detection of the link within ``radius`` cells in
+    delay (mod ``k_pad``) and in Doppler (mod ``n_pad``) has a larger
+    statistic (ties: the earlier one wins). O(D (2r+1)^2 log D) per link."""
+    by_link: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for i, d in enumerate(detections):
+        by_link[(d.tx_id, d.rx_id)].append(i)
+    keep: list[np.ndarray] = []
+    for members in by_link.values():
+        idx = np.asarray(members, dtype=np.int64)
+        u = np.array([detections[i].cell_tau for i in members], dtype=np.int64)
+        v = np.array([detections[i].cell_nu for i in members], dtype=np.int64)
+        stat = np.array([detections[i].statistic for i in members], dtype=np.float64)
+        keep.append(idx[_link_peak_mask(u, v, stat, idx, int(radius), k_pad, n_pad)])
+    if not keep:
+        return []
+    return sorted(int(i) for i in np.concatenate(keep))
 
 
 # ------------------------------------------------------------------ H0 sources
@@ -116,6 +218,9 @@ class H0Group:
     realization: int
     frame_indices: Sequence[int]
     links: list[H0Link]
+    # Node id -> (position, velocity) of the group's frames (the direct-path
+    # geometry, #25); None = the detector's own devices.
+    nodes: Optional[dict[str, tuple[list[float], list[float]]]] = None
 
 
 @dataclass
@@ -209,6 +314,7 @@ def load_h0_source(project_dir: Path, scene: Scene, result_id: str) -> H0Source:
     source = H0Source(result_id=result_id, kind=ref.kind)
     if ref.kind == "sensing_background_ensemble":
         by_index = {r.index: r for r in ens.realizations}
+        ens_nodes = {n.id: (list(n.position), list(n.velocity)) for n in ens.nodes}
         for real in ens.realizations:
             holder = real if real.background_h0 is not None else by_index.get(
                 real.source_realization
@@ -230,6 +336,13 @@ def load_h0_source(project_dir: Path, scene: Scene, result_id: str) -> H0Source:
                     )
                     for link in ens.links
                 ],
+                nodes={
+                    nid: (
+                        [p + o for p, o in zip(pos, real.node_offsets_m.get(nid, [0.0] * 3))],
+                        vel,
+                    )
+                    for nid, (pos, vel) in ens_nodes.items()
+                },
             ))
     else:
         from seam_studio.services.sensing_background import resolve_background
@@ -254,6 +367,11 @@ def load_h0_source(project_dir: Path, scene: Scene, result_id: str) -> H0Source:
                     realization=0,
                     frame_indices=[],
                     links=[H0Link(tx, rx, _link_paths(paths, tx, rx)) for tx, rx in pairs],
+                    nodes=(
+                        {n.id: (list(n.position), list(n.velocity)) for n in frame.sensing.nodes}
+                        if frame.sensing.nodes is not None
+                        else None
+                    ),
                 )
                 source.groups.append(group)
             group.frame_indices.append(i)  # type: ignore[attr-defined]
@@ -283,6 +401,7 @@ class SignalDetector:
         rxs: list[Device],
         project_dir: Path,
         scene: Scene,
+        direct: Optional[DirectPathModel] = None,
     ) -> None:
         det = options.detection
         if det is None or det.mode != "cfar":
@@ -310,6 +429,20 @@ class SignalDetector:
             tx.id: float(numerology.sigma_h2(float(tx.power_dbm), self.nf_db)) for tx in self.txs
         }
         self.tx_power = {tx.id: float(tx.power_dbm) for tx in self.txs}
+        # sensing.direct_path (#25): None while both modes are "keep".
+        self._devices = {d.id: d for d in [*self.txs, *self.rxs]}
+        if direct is None and options.direct_path.active():
+            direct = DirectPathModel(
+                options.direct_path, config.frequency_hz, self.tx_power, self._devices
+            )
+        self.direct = direct if direct is not None and direct.active else None
+        self._device_nodes = {
+            d.id: (
+                [float(c) for c in d.position],
+                [float(c) for c in (d.velocity_m_s or [0.0, 0.0, 0.0])],
+            )
+            for d in [*self.txs, *self.rxs]
+        }
         self.gate = det.oracle_gate_cells * zp
         self._notch_rows = layout.notch_rows
         self._train_rows = layout.train_rows
@@ -325,6 +458,8 @@ class SignalDetector:
 
         self._bg_ref: Optional[list[RayPath]] = None
         self._bg_h: dict[tuple[str, str], np.ndarray] = {}
+        # Direct-path maps: per link (background list, node signature, H, record).
+        self._dp_h: dict[tuple[str, str], tuple] = {}
         self.frames = 0
         self.cell_fa = self.cell_trials = 0
         # Per map: false-alarm cells and tested cells (overdispersion of the
@@ -334,6 +469,8 @@ class SignalDetector:
         self.map_fa = self.maps = 0
         self.frame_fa = 0
         self.detections_total = self.detections_stored = 0
+        # Stored past the per-link cap because an oracle gate held them.
+        self.detections_gate_forced = 0
 
     # ------------------------------------------------------------ calibration
 
@@ -386,7 +523,8 @@ class SignalDetector:
         for group, links in groups:
             h_bg = {
                 (lk.tx_id, lk.rx_id): synthesize_cfr(
-                    lk.paths, self.f_hz, self.t_s, self.tx_power[lk.tx_id], cfo_hz=lk.cfo_hz
+                    self._h0_paths(group, lk), self.f_hz, self.t_s, self.tx_power[lk.tx_id],
+                    cfo_hz=lk.cfo_hz,
                 )
                 for lk in links
             }
@@ -410,6 +548,11 @@ class SignalDetector:
                 if system:
                     acc.add(np.array([frame_max]))
         threshold = acc.threshold()
+        extra = (
+            {"direct_path": "the H0 maps treat each link's direct path like the run's maps"}
+            if self.direct is not None
+            else {}
+        )
         return threshold, {
             "result_id": source.result_id,
             "kind": source.kind,
@@ -423,9 +566,48 @@ class SignalDetector:
             "links": sorted({f"{lk.tx_id}>{lk.rx_id}" for _, links in groups for lk in links}),
             "uncalibrated_links": missing,
             "noise_key": noise_key("seed", "realization", H0_NOISE_STREAM),
+            **extra,
         }
 
+    def _node(self, nodes: Optional[dict], dev_id: str):
+        if nodes is not None and dev_id in nodes:
+            return nodes[dev_id]
+        return self._device_nodes[dev_id]
+
+    def _h0_paths(self, group: H0Group, lk: H0Link) -> list[RayPath]:
+        """An H0 link's paths with the run's direct-path treatment (#25)."""
+        if self.direct is None:
+            return lk.paths
+        paths, _, _ = self.direct.link(
+            lk.paths, lk.tx_id, lk.rx_id,
+            self._node(group.nodes, lk.tx_id), self._node(group.nodes, lk.rx_id),
+            record=False,
+        )
+        return paths
+
     # ------------------------------------------------------------ per frame
+
+    def _direct_h(
+        self, background: Optional[list[RayPath]], tx_id: str, rx_id: str, nodes: Optional[dict]
+    ) -> np.ndarray:
+        """The link's background channel with its direct path treated (#25),
+        recomputed when the background list or the link's nodes change."""
+        assert self.direct is not None
+        tx, rx = self._node(nodes, tx_id), self._node(nodes, rx_id)
+        sig = (
+            tuple(map(float, tx[0])), tuple(map(float, tx[1])),
+            tuple(map(float, rx[0])), tuple(map(float, rx[1])),
+        )
+        key = (tx_id, rx_id)
+        cached = self._dp_h.get(key)
+        if cached is not None and cached[0] is background and cached[1] == sig:
+            self.direct.observe(tx_id, rx_id, cached[3])
+            return cached[2]
+        own = _link_paths(background, tx_id, rx_id) if background is not None else None
+        paths, _, rec = self.direct.link(own, tx_id, rx_id, tx, rx, devices=self._devices)
+        H = synthesize_cfr(paths, self.f_hz, self.t_s, self.tx_power[tx_id])
+        self._dp_h[key] = (background, sig, H, rec)
+        return H
 
     def _background_h(self, background: Optional[list[RayPath]], tx_id: str, rx_id: str):
         if not background:
@@ -453,7 +635,10 @@ class SignalDetector:
         echoes: list[RayPath],
         background: Optional[list[RayPath]],
         reports: list[SensingLinkReport],
+        nodes: Optional[dict] = None,
     ) -> tuple[list[SensingDetection], list[SensingLinkReport]]:
+        """``nodes``: the frame's node id -> (position, velocity) (the
+        direct-path geometry, #25); None = the detector's devices."""
         reports = list(reports)
         by_link: dict[tuple[str, str], list[int]] = defaultdict(list)
         for j, r in enumerate(reports):
@@ -477,7 +662,11 @@ class SignalDetector:
                 key = (tx.id, rx.id)
                 sigma2 = self.sigma2[tx.id]
                 H = synthesize_cfr(echo_by_link.get(key, []), self.f_hz, self.t_s, self.tx_power[tx.id])
-                h_bg = self._background_h(background, tx.id, rx.id)
+                h_bg = (
+                    self._background_h(background, tx.id, rx.id)
+                    if self.direct is None
+                    else self._direct_h(background, tx.id, rx.id, nodes)
+                )
                 if h_bg is not None:
                     H = H + h_bg
                 Y = H + noise_frame(self.noise_seed, frame_index, tx.id, rx.id, self.shape, sigma2)
@@ -517,6 +706,7 @@ class SignalDetector:
                 cap = self.det.max_detections_per_link
                 keep = list(range(min(cap, r_idx.size)))
                 keep += [i for i in range(cap, r_idx.size) if in_any_gate[i]]
+                self.detections_gate_forced += len(keep) - min(cap, r_idx.size)
                 position = {i: len(stored) + n for n, i in enumerate(keep)}
                 for i in keep:
                     stored.append(self._detection(ddm, res, tx.id, rx.id, int(r_idx[i]), int(u_idx[i])))
@@ -552,6 +742,50 @@ class SignalDetector:
         self.frame_fa += frame_has_fa
         self.detections_stored += len(stored)
         return stored, reports
+
+    def peak_indices(self, detections: list[SensingDetection]) -> list[int]:
+        """The stored detections that are local maxima of their link's map
+        (#26 truth-free association): no other detection of the link within
+        detection.map.zero_pad cells in delay and in Doppler (circular) has a
+        larger statistic (ties: the earlier one). One echo's neighbouring
+        cells above threshold collapse onto its peak (local_peak_indices)."""
+        return local_peak_indices(
+            detections, int(self.det.map.zero_pad), self.k_pad, self.n_pad
+        )
+
+    def gate_origins(
+        self, reports: list[SensingLinkReport], detections: list[SensingDetection]
+    ) -> dict[int, str]:
+        """Evaluation labels of a frame's stored detections (#26): every
+        detection inside a report's oracle gate - the cells the false-alarm
+        count excludes - maps to the report's target ("multipath:<id>" for a
+        multipath echo); direct reports first, then in report order."""
+        dfp = float(self.num.pilot_spacing_hz)
+        tp = float(self.num.pilot_period_s)
+        by_link: dict[tuple[str, str], list[int]] = defaultdict(list)
+        for i, d in enumerate(detections):
+            by_link[(d.tx_id, d.rx_id)].append(i)
+        out: dict[int, str] = {}
+        for direct_pass in (True, False):
+            for r in reports:
+                if r.path_id is None or r.bistatic_range_m is None or r.multipath == direct_pass:
+                    continue
+                idx = [i for i in by_link.get((r.tx_id, r.rx_id), []) if i not in out]
+                if not idx:
+                    continue
+                u_star = (r.bistatic_range_m / SPEED_OF_LIGHT) * self.k_pad * dfp
+                v_star = (r.doppler_hz or 0.0) * self.n_pad * tp
+                in_u = self._circ_mask(
+                    self.k_pad, u_star, np.array([detections[i].cell_tau for i in idx], dtype=float)
+                )
+                in_v = self._circ_mask(
+                    self.n_pad, v_star, np.array([detections[i].cell_nu for i in idx], dtype=float)
+                )
+                label = f"multipath:{r.target_id}" if r.multipath else r.target_id
+                for i, hit in zip(idx, in_u & in_v):
+                    if hit:
+                        out[i] = label
+        return out
 
     def _detection(self, ddm, res, tx_id: str, rx_id: str, r: int, u: int) -> SensingDetection:
         du, dv = interpolate_peak(ddm.P, r, u)
@@ -620,4 +854,18 @@ class SignalDetector:
             "detections_total": self.detections_total,
             "detections_stored": self.detections_stored,
             "frames": self.frames,
+        }
+
+    def stored_selection(self) -> dict:
+        """How SensingFrame.detections was selected and which part of it is
+        truth-blind (truth_blind_detections). Not written into the run's
+        metadata: a v0.1.16-only CFAR request must keep its v0.1.16
+        metadata.sensing.detection (parity), and the cap is already in
+        metadata.sensing.options.detection (default 256 when absent)."""
+        return {
+            "max_detections_per_link": self.det.max_detections_per_link,
+            "truth_blind": TRUTH_BLIND_RULE,
+            "gate_forced": GATE_FORCED_RULE,
+            "gate_forced_stored": self.detections_gate_forced,
+            "helper": TRUTH_BLIND_HELPER,
         }

@@ -31,6 +31,8 @@ from seam_studio.services.measurement_validation import _subsample_evenly
 from seam_studio.services.simulation_backends.base import (
     UNSAVED_RESULT_ID,
     RayTracingBackend,
+    collapse_thickness_notes,
+    repeats_thickness_note,
 )
 from seam_studio.services.trajectory import _aggregate
 
@@ -221,8 +223,11 @@ def build_playback(
 
         # First frame's solver warnings verbatim; later frames contribute only
         # strings not already reported (a per-frame failure must still surface,
-        # but a constant caveat must not repeat 400 times).
+        # but a constant caveat must not repeat 400 times). The #33
+        # null-thickness note, which both solves emit, is kept once per run.
         for w in list(pr.warnings) + list(bf.warnings):
+            if repeats_thickness_note(w, warnings):
+                continue
             if i == 0 or w not in warnings:
                 warnings.append(w)
 
@@ -278,7 +283,7 @@ def build_playback(
         tx_id=tx.id,
         rx_id=rx.id,
         frames=out,
-        warnings=warnings,
+        warnings=collapse_thickness_notes(warnings),
         metadata={
             "frame_count": len(out),
             "use_device_orientation": request.use_device_orientation,

@@ -41,6 +41,7 @@ from seam_studio.schemas.scene import Scene
 from seam_studio.schemas.sensing import (
     BackgroundEnsembleRequest,
     BackgroundOptions,
+    DirectPathOptions,
     EnsemblePerturbation,
 )
 from seam_studio.schemas.simulation import SimulationConfig
@@ -50,6 +51,7 @@ from seam_studio.services.channel_synthesis import (
     noise_key,
     synthesize_cfr,
 )
+from seam_studio.services.direct_path import needs_synthesis, transform_link
 from seam_studio.services.scenario import _frame_scene, _velocities_at
 from seam_studio.services.sensing import (
     COLOCATED_SENSING_RX_M,
@@ -305,6 +307,7 @@ def _solve(
     setup: EnsembleSetup,
     offsets: dict[str, list[float]],
     materials: dict[str, EnsembleMaterialDraw],
+    solver_inputs_out: Optional[list] = None,
 ) -> tuple[list[RayPath], list[str], float, int]:
     devices = {d.id: d for d in scene.devices}
     positions: dict[str, list[float]] = {}
@@ -329,6 +332,7 @@ def _solve(
         actor_states=setup.actor_states,
         actor_velocities=setup.actor_velocities,
         material_scales=scales,
+        solver_inputs_out=solver_inputs_out,
     )
 
 
@@ -361,6 +365,10 @@ def run_background_ensemble(
     seen: set[str] = set()
     realizations: list[BackgroundRealization] = []
     total_solve_s = 0.0
+    # solver_inputs (#34): realization 0 in full, the perturbed solves as
+    # diffs (the radio materials and devices that differ from realization 0).
+    nominal_inputs: Optional[dict] = None
+    realization_inputs: list[dict] = []
     for r in range(n):
         if tick is not None:
             tick(r, n)
@@ -377,15 +385,22 @@ def run_background_ensemble(
                 )
             )
             continue
+        solve_inputs: list[dict] = []
         try:
             paths, solve_warnings, solve_s, dropped = _solve(
-                backend, project_dir, scene, library, setup, offsets, materials
+                backend, project_dir, scene, library, setup, offsets, materials,
+                solver_inputs_out=solve_inputs,
             )
         except BackgroundSolveError as exc:
             # A failed solve would store an empty "H0" that calibrates
             # thresholds on noise alone.
             raise EnsembleError(f"realization {r}: background solve failed: {exc}") from exc
         total_solve_s += solve_s
+        if solve_inputs:
+            if r == 0:
+                nominal_inputs = solve_inputs[0]
+            elif nominal_inputs is not None:
+                realization_inputs.append(_inputs_diff(r, nominal_inputs, solve_inputs[0]))
         if r == 0 and len(paths) * len(solving) > MAX_ENSEMBLE_STORED_PATHS:
             raise EnsembleError(
                 f"{len(paths)} background paths x {len(solving)} solved realizations = "
@@ -409,6 +424,11 @@ def run_background_ensemble(
         )
     if tick is not None:
         tick(n, n)
+    metadata_inputs: dict = {}
+    if nominal_inputs is not None:
+        metadata_inputs["solver_inputs"] = {
+            **nominal_inputs, "realizations": realization_inputs,
+        }
 
     return SensingBackgroundEnsembleResultSet(
         result_id="unsaved",
@@ -440,8 +460,25 @@ def run_background_ensemble(
             "draw_key": draw_key(request.seed),
             "noise_key": noise_key(request.seed, "realization", H0_NOISE_STREAM),
             "n0_note": N0_NOTE,
+            **metadata_inputs,
         },
     )
+
+
+def _inputs_diff(index: int, nominal: dict, solved: dict) -> dict:
+    """A perturbed realization's solver_inputs against realization 0's: the
+    radio materials (as applied) and devices that differ."""
+    nominal_mats = nominal.get("radio_materials") or {}
+    nominal_devs = {d["id"]: d for d in nominal.get("devices") or []}
+    return {
+        "index": index,
+        "radio_materials": {
+            name: vals
+            for name, vals in (solved.get("radio_materials") or {}).items()
+            if nominal_mats.get(name) != vals
+        },
+        "devices": [d for d in solved.get("devices") or [] if nominal_devs.get(d["id"]) != d],
+    }
 
 
 # ------------------------------------------------------------ H0 frames
@@ -497,6 +534,40 @@ def h0_noise(
     )
 
 
+def _direct_treated(
+    ens: SensingBackgroundEnsembleResultSet,
+    rz: BackgroundRealization,
+    paths: list[RayPath],
+    tx_id: str,
+    rx_id: str,
+    options: DirectPathOptions,
+    frequency_hz: Optional[float],
+    tx_power_dbm: float,
+) -> list[RayPath]:
+    nodes = {n.id: n for n in ens.nodes}
+
+    def node(dev_id: str):
+        n = nodes[dev_id]
+        off = rz.node_offsets_m.get(dev_id, [0.0, 0.0, 0.0])
+        return [p + o for p, o in zip(n.position, off)], list(n.velocity)
+
+    tx, rx = node(tx_id), node(rx_id)
+    if frequency_hz is None:
+        frequency_hz = ((ens.metadata.get("solver_inputs") or {}).get("frequency_hz"))
+    if frequency_hz is None and needs_synthesis(paths, tx[0], rx[0], options):
+        # Only a synthesized direct path (a co-located RX without a solved
+        # LoS) depends on the carrier.
+        raise EnsembleError(
+            f"h0_frame: link {tx_id} -> {rx_id} has no solved LoS, so direct_path must "
+            "synthesize one and needs frequency_hz (the ensemble records none: pass it)"
+        )
+    out, _, _ = transform_link(
+        paths, tx_id, rx_id, tx, rx, options,
+        None if frequency_hz is None else float(frequency_hz), tx_power_dbm,
+    )
+    return out
+
+
 def h0_frame(
     ens: SensingBackgroundEnsembleResultSet,
     realization: int,
@@ -507,14 +578,25 @@ def h0_frame(
     tx_power_dbm: float,
     noise_figure_db: float,
     n0_dbm_per_re: Optional[float] = None,
+    *,
+    direct_path: Optional[DirectPathOptions] = None,
+    frequency_hz: Optional[float] = None,
 ) -> np.ndarray:
     """H0 pilot channel Y[n, k] (complex128, [grid_n, grid_k]) of one link:
-    the realization's background plus its noise frame."""
+    the realization's background plus its noise frame. ``direct_path``
+    (#25): the consumer's sensing.direct_path applied to the link's direct
+    path at the realization's node positions; ``frequency_hz`` (None = the
+    ensemble's solver_inputs frequency) places a synthesized one and is
+    required only when the link needs one (needs_synthesis: a co-located RX
+    without a solved LoS)."""
     rz = _check(ens, realization, frame, tx_id, rx_id)
     f_hz, t_s = num.axes("pilot")
     paths = [
         p for p in realization_paths(ens, realization) if p.tx_id == tx_id and p.rx_id == rx_id
     ]
+    if direct_path is not None and direct_path.active():
+        paths = _direct_treated(ens, rz, paths, tx_id, rx_id, direct_path, frequency_hz,
+                                tx_power_dbm)
     h = synthesize_cfr(paths, f_hz, t_s, tx_power_dbm, cfo_hz=rz.cfo_hz.get(rx_id, 0.0))
     sigma2 = num.sigma_h2(tx_power_dbm, noise_figure_db, n0_dbm_per_re)
     return h + noise_frame(

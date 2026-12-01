@@ -21,6 +21,7 @@ from seam_studio.schemas.scene import Actor, Scene
 from seam_studio.schemas.sensing import (
     TR38901_NOMINAL_RCS_DBSM,
     SensingSimulateRequest,
+    metadata_dump,
     resolve_model_type,
     resolve_object_type,
 )
@@ -35,6 +36,36 @@ SENSING_PATH_PREFIX = "sensing_"  # RayPath.path_id prefix
 # co-located sensing receiver, and links between the same two sites are one
 # bistatic ellipsoid (ISAC roles, coverage fusion count, scenario fusion).
 COLOCATED_SENSING_RX_M = 1.0
+
+
+# What an echo solve models (#32(c)); recorded in the metadata of every
+# sensing, ISAC and scenario-sensing result. sionna: sionna.rt.rcs.RCSSolver
+# (sionna/rt/rcs/solver.py: "LoS, specular reflection and refraction";
+# "only the rigid translation of a sensing target is modelled").
+ECHO_MODEL_SIONNA = {
+    "legs": ["los", "specular", "refraction"],
+    "rotational_doppler": False,
+    "note": (
+        "RCSSolver traces LoS, specular reflection and refraction legs only; the "
+        "target is a rigid translating body (no rotational / micro-Doppler)."
+    ),
+}
+ECHO_MODEL_MOCK = {
+    "legs": ["los"],
+    "rotational_doppler": False,
+    "note": (
+        "mock backend: bistatic radar equation over one scattering point per "
+        "target, unobstructed LoS legs only; the target is a rigid translating "
+        "body (no rotational / micro-Doppler)."
+    ),
+}
+
+
+def echo_model(backend_name: str) -> dict:
+    """The echo-leg model of ``backend_name``'s sensing solve (a fresh dict)."""
+    src = ECHO_MODEL_MOCK if backend_name == "mock" else ECHO_MODEL_SIONNA
+    return {"legs": list(src["legs"]), "rotational_doppler": src["rotational_doppler"],
+            "note": src["note"]}
 
 
 class SensingRequestError(ValueError):
@@ -334,11 +365,14 @@ def run_sensing(
     extra_warnings: tuple[str, ...] | list[str] = (),
 ) -> SensingResultSet:
     """Sensing solve (+ optional comm paths) with progress ticks; never persists."""
+    from seam_studio.services import solver_inputs as si
+
     total = 2 if request.include_comm_paths else 1
     if tick is not None:
         tick(0, total)
     comm_paths = []
     comm_warnings: list[str] = []
+    comm_inputs = None
     if request.include_comm_paths:
         # A separate solve (Paths.concat needs identical scene configuration)
         # with the targets standing in for their actors as absorbers, the way
@@ -354,17 +388,36 @@ def run_sensing(
             for i, p in enumerate(comm.paths)
         ]
         comm_warnings = [f"comm paths: {w}" for w in comm.warnings]
+        comm_inputs = comm.metadata.get("solver_inputs")
         if tick is not None:
             tick(1, total)
     result = backend.simulate_sensing(project_dir, scene, library, config, request, targets)
     result.paths = list(result.paths) + comm_paths
-    result.warnings = list(extra_warnings) + list(result.warnings) + comm_warnings
+    from seam_studio.services.simulation_backends.base import (
+        collapse_thickness_notes,
+        repeats_thickness_note,
+    )
+
+    # #33: one null-thickness note per run (the echo solve already named them).
+    # The echo solve hides the targets' meshes, so the comm solve can name
+    # more materials: collapse to one note that names them all.
+    result.warnings = collapse_thickness_notes(
+        list(extra_warnings) + list(result.warnings) + [
+            w for w in comm_warnings if not repeats_thickness_note(w, result.warnings)
+        ]
+    )
     result.metadata["sensing_path_count"] = sum(
         1 for p in result.paths if p.target_id is not None
     )
     if request.include_comm_paths:
         result.metadata["comm_path_count"] = len(comm_paths)
-    result.metadata["sensing_request"] = request.model_dump(mode="json", exclude={"config"})
+    # metadata_dump: rcs_solver (v0.1.17) at its default keeps the v0.1.16
+    # sensing_request and request_hash.
+    result.metadata["sensing_request"] = metadata_dump(request, exclude=("config",))
+    merged = si.merge([result.metadata.get("solver_inputs"), comm_inputs])
+    if merged is not None:
+        result.metadata["solver_inputs"] = merged
+    result.metadata.setdefault("echo_model", echo_model(backend.name))
     if tick is not None:
         tick(total, total)
     return result

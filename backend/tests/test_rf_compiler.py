@@ -11,7 +11,7 @@ import trimesh
 from seam_studio.schemas.materials import RFMaterialLibrary
 from seam_studio.schemas.scene import MeshRef, Prim, RFBinding, Scene
 from seam_studio.services import mesh_tools, project_store
-from seam_studio.services.rf_compiler import compile_project
+from seam_studio.services.rf_compiler import COMPILER_VERSION, compile_project
 
 from .conftest import requires_sionna
 
@@ -154,14 +154,16 @@ def test_manifest_and_mappings(project: Path, library: RFMaterialLibrary) -> Non
         assert group["custom_material"] is None
         assert group["face_count"] > 0
     # ITU-backed groups carry the library scattering/XPD for the backend's
-    # solve-time overlay (the XML cannot represent them for ITU materials).
+    # solve-time overlay (the XML cannot represent them for ITU materials),
+    # and since v0.1.17 the library slab thickness (#33).
     by_id = {g["rf_material_id"]: g for g in manifest["groups"]}
     assert by_id["itu_concrete"]["itu_solver_params"] == pytest.approx(
-        {"scattering_coefficient": 0.20, "xpd_coefficient": 0.10}
+        {"scattering_coefficient": 0.20, "xpd_coefficient": 0.10, "thickness_m": 0.30}
     )
     assert by_id["itu_glass"]["itu_solver_params"] == pytest.approx(
-        {"scattering_coefficient": 0.02, "xpd_coefficient": 0.05}
+        {"scattering_coefficient": 0.02, "xpd_coefficient": 0.05, "thickness_m": 0.012}
     )
+    assert manifest["compiler_version"] == COMPILER_VERSION
     assert UNASSIGNED_ID in manifest["skipped_prim_ids"]
 
     object_map = json.loads(
@@ -455,6 +457,10 @@ def test_itu_scattering_reaches_loaded_scene(
 
     # The silent-drop this guards against: Sionna's own default is zero.
     assert value("itu_concrete", "scattering_coefficient") == 0.0
+    # #33: the XML alone already carries the library slab thickness (Sionna's
+    # default would be 0.1 m).
+    assert value("itu_concrete", "thickness") == pytest.approx(0.30, rel=1e-6)
+    assert value("itu_glass", "thickness") == pytest.approx(0.012, rel=1e-6)
 
     SionnaBackend._apply_custom_materials(project, rt_scene, warnings)
 

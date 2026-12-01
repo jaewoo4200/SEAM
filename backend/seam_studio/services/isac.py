@@ -62,12 +62,19 @@ from seam_studio.services.detector import (
     pd_swerling,
     snr_for_pd,
 )
-from seam_studio.services.sensing import COLOCATED_SENSING_RX_M, ResolvedSensingTarget
+from seam_studio.services import solver_inputs as si
+from seam_studio.services.sensing import (
+    COLOCATED_SENSING_RX_M,
+    ResolvedSensingTarget,
+    echo_model,
+)
 from seam_studio.services.numerology import effective_cpi_pulses
 from seam_studio.services.sensing_track import detection_constants
 from seam_studio.services.simulation_backends.base import (
     UNSAVED_RESULT_ID,
     RayTracingBackend,
+    collapse_thickness_notes,
+    repeats_thickness_note,
 )
 from seam_studio.services.simulation_backends.sionna_backend import (
     _steering_from_positions,
@@ -997,6 +1004,7 @@ def run_isac(
     echo_paths = [p for p in echo.paths if p.target_id is not None]
     comm_paths: list[RayPath] = []
     comm_warnings: list[str] = []
+    comm_inputs: Optional[dict] = None
     if ue_ids:
         comm = backend.simulate_paths_with_targets(
             project_dir,
@@ -1012,8 +1020,15 @@ def run_isac(
             for i, p in enumerate(comm.paths)
         ]
         comm_warnings = [f"comm paths: {w}" for w in comm.warnings]
+        comm_inputs = comm.metadata.get("solver_inputs")
 
-    warnings = (
+    # #33: one null-thickness note per run (the echo solve already named them).
+    comm_warnings = [
+        w for w in comm_warnings if not repeats_thickness_note(w, echo.warnings)
+    ]
+    # The echo solve hides the targets' meshes, so the comm solve can name more
+    # materials: keep one note that names them all.
+    warnings = collapse_thickness_notes(
         list(extra_warnings) + numerology_warnings + list(echo.warnings) + comm_warnings
     )
     if any(
@@ -1153,6 +1168,11 @@ def run_isac(
         # Beams enumerate elevation outer, azimuth inner.
         metadata["codebook_shape"] = [len(codebook.el_axis), len(codebook.az_axis)]
     metadata.update(extra_metadata)
+    # v0.1.17: always (#32(c), #34).
+    metadata["echo_model"] = echo.metadata.get("echo_model") or echo_model(backend.name)
+    inputs = si.merge([echo.metadata.get("solver_inputs"), comm_inputs])
+    if inputs is not None:
+        metadata["solver_inputs"] = inputs
     if tick is not None:
         tick(2, 2)
     return ISACResultSet(

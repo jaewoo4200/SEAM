@@ -94,18 +94,62 @@ prim의 `rf` 바인딩에서는 재질을 포크(fork)하지 않고도 재질 �
 
 ## 두께(thickness) 의미
 
-`thickness_m`은 표면을 단일 층 슬래브(slab)로 모델링해 투과 손실을 계산할
-때 쓰는 슬래브 두께입니다:
+`thickness_m`은 Sionna 단일 층 슬래브(slab) 모델(ITU-R P.2040-4 식 43–44)의
+슬래브 두께 `d`입니다. 표면을 **투과**할 때의 손실뿐 아니라 **반사 계수**도
+정합니다. 슬래브 내부 다중 반사가 앞면 Fresnel 항에 더해지므로, 0.30 m와
+0.10 m 콘크리트 슬래브는 반사도 다릅니다(3.5 GHz 수직 입사에서 |R|²
+−8.09 dB 대 −7.49 dB).
 
+- **컴파일된 모든 재질은 두께를 지닌 채 솔버에 들어갑니다**(v0.1.17, #33).
+  상수 재질은 `radio-material` bsdf에, 액터와 prim별 ITU 변형은
+  `itu-radio-material` bsdf에 두께를 싣습니다. 라이브러리 두께가 있는 정적 ITU
+  그룹도 `itu-radio-material` bsdf로 씁니다(id `mat-itu_<type>`, `type` 문자열,
+  `thickness` float, `color`). 두께가 `null`인 그룹은 v0.1.16의 일반 `diffuse`
+  bsdf 그대로입니다. Sionna는 두 형식을 똑같이 로드하고, 정지 렌더
+  (`POST /api/projects/{id}/render`)도 둘 다 로드합니다. 정지 렌더는 이런 정적
+  `mat-itu_<type>` bsdf를 v0.1.16이 `diffuse` 형식을 그리던 것처럼 미리보기
+  `color`로 그리고, 액터(`mat-actor-*`)와 prim별 오버라이드 변형 bsdf는 v0.1.16처럼
+  중립 회색으로 둡니다. 컴파일 매니페스트에도
+  같은 값이 들어가고(`itu_solver_params.thickness_m`, 액터는
+  `actors[].thickness_m`), 백엔드는 솔브 때 로드된 재질에 이를 다시 설정합니다.
+  v0.1.17 이전에는 라이브러리 값과 상관없이 모든 정적 ITU 표면이 Sionna 기본
+  0.1 m 슬래브로 풀렸습니다. 컴파일러 스탬프(`rf/compile_manifest.json`의
+  `compiler_version` 2) 덕분에 그런 투영은 한 번 재컴파일되고, 그때 경고
+  `rf projection was written by an older SEAM compiler (v0.1.17 adds the ITU
+  slab thickness); recompiled once, scene unchanged`가 나옵니다. 이 경고는 재질
+  바인딩과 시각 파일이 둘 다 투영과 그대로 맞을 때만 나옵니다. 어느 한쪽도
+  바뀌었으면 재컴파일은 그 원인에 대한 v0.1.16 메시지를 냅니다.
+- **두께가 `null`인 재질**(기본 라이브러리의 금속, 지면, 아스팔트와 다른
+  지면 계열)은 Sionna 기본 슬래브 `DEFAULT_THICKNESS` = 0.1 m를 씁니다.
+  반공간(half-space)이 아닙니다. Sionna 실행(paths, 센싱, ISAC, comm 경로 유무와
+  상관없이 시나리오, 플레이백, 대체 엔진 모두)은 경고
+  `rf: material <ids> has no thickness; solver default 0.1 m used`를 하나만 내고,
+  여기에 그 실행의 어느 솔브에서든 해당된 정적 그룹과 액터 재질(예: 기본 car나
+  UAV의 `metal`)을 모두, 곧 솔브들의 합집합을 적습니다. 센싱 타깃의 메시를 숨기는
+  솔브(RCS 모델이 메시를 대신하는 에코, 배경, comm-with-targets 솔브)는 그 타깃만
+  쓰는 재질을 빼므로, 같은 장면에서 센싱 실행이 paths 실행보다 적은 재질을 적을 수
+  있습니다. 보이는 액터나 정적 그룹이 아직 쓰는 재질은 적힙니다. 슬래브를
+  정하려면 재질(또는 prim별 오버라이드)에 두께를 넣으세요.
+- **ITU 내장 재질 하나를 공유하는 재질**(`itu_name`이 같은 라이브러리 재질
+  둘): XML과 솔버 모두 컴파일된 그룹 순서(그룹 id 순)에서 (prim별 두께
+  오버라이드가 없는) 첫 정적 그룹의 두께를 쓰고, 정적 그룹들의 두께가 다르면
+  실행 경고가 두 값을 밝힙니다. 액터 재질은 내장 재질을 공유하는 재질 목록에는
+  나오지만 두께를 정하지도, 두께 비교에 들어가지도 않습니다. 산란과 XPD는
+  v0.1.16의 규칙과 경고 그대로입니다.
 - **투과성(transmissive) 재질**(유리, 벽돌, 콘크리트, 목재, 식생)은 재질
   기본값이든 prim별 오버라이드든 *어딘가에는* 두께가 있어야 합니다. 투과성
   재질에 끝내 두께가 어디에도 없으면 검증이 `MISSING_THICKNESS` 경고를
-  냅니다(오류가 아니라 경고입니다: 컴파일은 그대로 진행되고 백엔드가 자체
-  폴백 동작을 적용합니다).
-- **비투과성(non-transmissive) 재질**(금속, 지면, 아스팔트)은 반사성
-  반공간(half-space)으로 취급하며, 두께는 의미가 없으니 `null`로 둡니다.
+  냅니다(오류가 아니라 경고입니다: 컴파일은 그대로 진행되고 솔브는 위의
+  0.1 m 기본값을 씁니다).
 - 식생은 거친 유효 매질(effective-medium)입니다. 1.0 m 기본 두께는 단단한
   벽이 아니라 잎이 우거진 부피를 통과하는 전파를 대신 나타낸 값입니다.
+- paths, 센싱, 시나리오, ISAC, 센싱 커버리지, H0 앙상블 실행이 실제로 쓴 값은
+  결과에 남습니다. `metadata.solver_inputs.radio_materials`에 로드된 모든 재질의
+  εr, σ, 산란·XPD 계수, 두께가 솔브 주파수에서 적용된 그대로 들어갑니다
+  ([센싱 가이드](guides/sensing.ko.md#솔버-결정론-rcs-seed-solver-inputs-v0117) 참고).
+  무선 맵(커버리지), 메시 무선 맵, 궤적, 채널, 플레이백, 재추적 결과에는 이
+  블록이 없고, 대체 엔진의 paths 실행은 `radio_materials: null`을 기록합니다
+  (워커가 자기 환경에서 재질을 적용하고 되돌려 보고하지 않습니다).
 
 ## 재질 편집
 

@@ -226,7 +226,11 @@ Studio builds on the same Sionna RT engine and adds:
   follows the pilot grid and the CPI), H0/H1 background paths, slow-time
   channel export, delay-Doppler CFAR with achieved P_FA, and an H0
   calibration ensemble with seeded material / position / CFO perturbations.
-  All off by default. See [docs/guides/sensing.md](docs/guides/sensing.md).
+  v0.1.17 adds truth-free track association (NN / GNN / JPDA), EKF
+  consistency diagnostics (NIS / NEES), a retrack route for external
+  detections, a direct-path / self-interference residual model,
+  deterministic solvers and a leak-proof dataset split with separate
+  observation and truth files. All off by default. See [docs/guides/sensing.md](docs/guides/sensing.md).
 - **AI model picker** — models loaded in LM Studio / Ollama are auto-discovered
   and switchable in the UI; the responding model is recorded in provenance.
 
@@ -372,7 +376,7 @@ If you use SEAM Studio in your research, please cite it
              Mapping for Wireless Digital Twins},
   url     = {https://github.com/jaewoo4200/SEAM},
   doi     = {10.5281/zenodo.23207109},
-  version = {0.1.16},
+  version = {0.1.17},
   year    = {2026}
 }
 ```

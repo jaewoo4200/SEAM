@@ -307,6 +307,23 @@ POST /api/projects/{project_id}/export/channel-npz
 - [15분 튜토리얼](../../TUTORIAL.ko.md) — 데이터셋 생성을 포함한 첫 세션
   전체 흐름.
 - [레이더 센싱](sensing.ko.md) — 센싱 데이터셋 내보내기(§10)와 AODT 내보내기의
-  sensing 소스.
+  sensing 소스. 요약하면:
+  - 분할 단위는 `frame`(기본), `result`, `trajectory`입니다. 궤적 키에서 멈춰 있는 동반
+    타깃은 정지 타깃으로 들어가고, 재추적 결과는 그 재추적 사슬이 시작된 솔브 실행
+    (`metadata.retrack.root_result_id`)과 같은 단위를 씁니다. 중간 재추적이 지워졌거나
+    내보내지지 않아도 같습니다.
+  - `manifest.json`은 다른 zip 항목마다 sha256, 크기, 역할(`meta`, `combined`,
+    `observation`, `truth`)을 적습니다.
+  - `layout: "separate"`는 `observations.*`(측정값은 `detected`가 아니면 NaN),
+    `observations_detections.*`(참값 무관 저장 CFAR 검출만. 규칙은 매니페스트의
+    `detections`. `detection_index`는 프레임의 참값 무관 부분집합 안에서 그 행의 순위라
+    파일이 오라클 게이트에 좌우되지 않음), `truth.*`, `truth_summary.json`(참값으로 채점한 실행 통계, 라벨 균형,
+    결과별로 빠진 게이트 강제 검출 수)을 씁니다. 이 매니페스트에는 실행 옵션과 레이더
+    상수만 남습니다. 관측 행은 여전히 링크 레이아웃을 따르고, `detected`는 오라클
+    측정 모델에서 옵니다.
+  - README는 레이아웃과 분할 단위를 따르고, 빠른 시작 예제는 관측 열
+    `measured_range_m` / `measured_doppler_hz`로 학습합니다.
+  - 채널 텐서(`include_channel`)의 합성 직접 경로는 장면 장치의 소자 이득을 싣고,
+    재추적 결과는 거절합니다.
 - [재생 대시보드](playback_dashboard.ko.md) — GT 대 DT 재생 팩, AODT 내보내기의
   `playback` 소스.

@@ -18,7 +18,7 @@ import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Literal, Optional
+from typing import Literal, Optional, Sequence
 
 from seam_studio.schemas.devices import Antenna, Device
 from seam_studio.schemas.materials import RFMaterialLibrary
@@ -35,12 +35,14 @@ from seam_studio.schemas.scene import Scene
 from seam_studio.schemas.sensing import SensingSimulateRequest
 from seam_studio.schemas.simulation import BeamformingRequest, SimulationConfig
 from seam_studio.services import atmosphere
+from seam_studio.services import solver_inputs as si
 from seam_studio.services.sensing import (
     SENSING_PATH_PREFIX,
     SENSING_TARGET_PREFIX,
     ResolvedSensingTarget,
     actor_velocities_t0,
     dbsm_to_m2,
+    echo_model,
     target_summary,
     with_rider_velocities,
 )
@@ -50,6 +52,7 @@ from .base import (
     BackendUnavailableError,
     RayTracingBackend,
     geometric_departure_arrival_deg,
+    null_thickness_note,
 )
 
 # paths.objects sentinel for "no interaction at this depth" (uint32 max).
@@ -449,6 +452,222 @@ def _array_key(antenna: Antenna) -> tuple:
     )
 
 
+def _resolved_pattern(antenna: Antenna) -> tuple[str, str]:
+    """(pattern, polarization) _make_planar_array builds for ``antenna``,
+    its unknown-value fallbacks applied (solver_inputs arrays)."""
+    pattern = antenna.pattern if antenna.pattern in _VALID_PATTERNS else "iso"
+    polarization = (
+        antenna.polarization if antenna.polarization in _VALID_POLARIZATIONS else "V"
+    )
+    return pattern, polarization
+
+
+# _ensure_projection: a projection that is current in every binding but was
+# written by an older compiler revision (rf_compiler.COMPILER_VERSION)
+# recompiles once after an upgrade; nothing in the scene changed.
+RECOMPILE_COMPILER_NOTE = (
+    "rf projection was written by an older SEAM compiler (v0.1.17 adds the ITU "
+    "slab thickness); recompiled once, scene unchanged"
+)
+
+
+def _canonical_echo_order(paths: list[RayPath]) -> list[RayPath]:
+    """Deterministic echo solves (#32(a)): RCSSolver(deterministic=True)
+    returns bit-identical echoes but not always in the same order (measured
+    on isac_drone_fr1: one frame in ten runs listed the same 40 echoes in
+    another order, which moved path_id and the last bits of the CFAR map).
+    Sort each (rx, tx) block by the path's values and renumber the
+    sensing_NNNN ids, so two deterministic runs serialize identically. The
+    block order (rx, then tx) is the conversion's."""
+    blocks: dict[tuple[str, str], list[RayPath]] = {}
+    for p in paths:
+        blocks.setdefault((p.rx_id, p.tx_id), []).append(p)
+
+    def key(p: RayPath) -> tuple:
+        return (
+            p.delay_ns, p.path_gain_db, p.phase_rad,
+            p.doppler_hz if p.doppler_hz is not None else 0.0,
+            tuple(i.type for i in p.interactions),
+            tuple(c for v in p.vertices for c in v),
+            p.target_id or "",
+        )
+
+    out: list[RayPath] = []
+    for block in blocks.values():
+        out.extend(sorted(block, key=key))
+    for n, p in enumerate(out, start=1):
+        p.path_id = f"{SENSING_PATH_PREFIX}{n:04d}"
+    return out
+
+
+def _path_sort_key(p: RayPath, doppler: float) -> tuple:
+    """Value key of one path inside its (rx, tx) block: everything a path
+    serializes, so two value-identical solves sort identically."""
+    return (
+        p.delay_ns, p.path_gain_db, p.phase_rad, doppler,
+        tuple(i.type for i in p.interactions),
+        tuple(c for v in p.vertices for c in v),
+        tuple(i.prim_id or "" for i in p.interactions),
+        tuple(i.rf_material_id or "" for i in p.interactions),
+    )
+
+
+def _canonical_path_order(
+    paths: list[RayPath], doppler_hz: Optional[list[float]]
+) -> tuple[list[RayPath], Optional[list[float]]]:
+    """Deterministic paths solves (#32(a)): PathSolver(deterministic=True)
+    returns the same path set, but Sionna numbers each link's paths with GPU
+    atomics (Paths.__init__ dr.scatter_inc), so with more than about a warp
+    of paths per link the order and path_id change run to run. Sort each
+    (rx, tx) block by the path values, renumber path_NNNN and permute the
+    aligned per-path Doppler list with the paths. Block order (rx, then tx)
+    is the conversion's. The inputs are not mutated."""
+    dops = doppler_hz if doppler_hz is not None and len(doppler_hz) == len(paths) else None
+    blocks: dict[tuple[str, str], list[int]] = {}
+    for i, p in enumerate(paths):
+        blocks.setdefault((p.rx_id, p.tx_id), []).append(i)
+    order: list[int] = []
+    for idx in blocks.values():
+        order.extend(sorted(
+            idx, key=lambda i: _path_sort_key(paths[i], dops[i] if dops else 0.0)
+        ))
+    out = [
+        paths[i].model_copy(update={"path_id": f"path_{n:04d}"})
+        for n, i in enumerate(order, start=1)
+    ]
+    return out, ([dops[i] for i in order] if dops is not None else None)
+
+
+def _ordered_paths(
+    paths: list[RayPath], doppler_hz: Optional[list[float]], *, deterministic: bool
+) -> tuple[list[RayPath], Optional[list[float]]]:
+    """The canonical order for a deterministic paths solve; any other solve
+    keeps the conversion order untouched (v0.1.16 output byte for byte)."""
+    if not deterministic:
+        return paths, doppler_hz
+    return _canonical_path_order(paths, doppler_hz)
+
+
+def _applied_radio_materials(rt_scene, np) -> dict:
+    """Every loaded radio material as the solver sees it now (after the
+    frequency update, the manifest overlay and any perturbation), sensing
+    target absorbers excluded (solver_inputs, #34)."""
+    out: dict[str, dict] = {}
+    for name, mat in rt_scene.radio_materials.items():
+        if str(name).startswith(SENSING_TARGET_PREFIX):
+            continue
+
+        def value(attr: str, mat=mat):
+            v = getattr(mat, attr, None)
+            if v is None:
+                return None
+            try:
+                return si.sig9(float(np.asarray(v).reshape(-1)[0]))
+            except Exception:  # noqa: BLE001 - a manifest must never fail a solve
+                return None
+
+        entry = {
+            "eps_r": value("relative_permittivity"),
+            "sigma": value("conductivity"),
+            "scattering_coefficient": value("scattering_coefficient"),
+            "xpd_coefficient": value("xpd_coefficient"),
+            "thickness_m": value("thickness"),
+        }
+        itu_type = getattr(mat, "_itu_type", None)
+        if itu_type:
+            entry["itu_type"] = str(itu_type)
+        out[str(name)] = entry
+    return dict(sorted(out.items()))
+
+
+def _group_thickness(entry: dict) -> Optional[float]:
+    """Library slab thickness [m] of a compile-manifest group (constant:
+    custom_material.thickness_m; ITU: itu_solver_params.thickness_m, or the
+    override variant's thickness_m), None when the library has none."""
+    custom = entry.get("custom_material")
+    if isinstance(custom, dict):
+        return custom.get("thickness_m")
+    overrides = entry.get("overrides") or {}
+    if overrides.get("thickness_m") is not None:
+        return overrides["thickness_m"]
+    params = entry.get("itu_solver_params")
+    return params.get("thickness_m") if isinstance(params, dict) else None
+
+
+def _shared_itu_target(entry: dict) -> Optional[str]:
+    """The ITU built-in a plain (no override) ITU group shares with every
+    other library material on the same itu_name; None for any other group."""
+    if isinstance(entry.get("custom_material"), dict) or entry.get("overrides"):
+        return None
+    itu_name = entry.get("itu_name")
+    return str(itu_name) if itu_name else None
+
+
+def _null_thickness_ids(
+    manifest: dict, hidden_actor_ids: Sequence[str] = ()
+) -> list[str]:
+    """Material ids that solve on Sionna's 0.1 m default slab (#33): static
+    groups whose effective thickness is null (plain groups sharing an ITU
+    built-in take the first group's, as the shared XML bsdf does) and actors
+    whose library material has a null thickness. Actors in
+    ``hidden_actor_ids`` (sensing targets: their mesh is taken out of the
+    solve, the RCS model stands in) are not reported."""
+    hidden = set(hidden_actor_ids)
+    out: set[str] = set()
+    first_shared: dict[str, Optional[float]] = {}
+    for entry in manifest.get("groups", []):
+        if not isinstance(entry, dict):
+            continue
+        mat_id = entry.get("group_id") or entry.get("rf_material_id")
+        if not mat_id:
+            continue
+        thickness = _group_thickness(entry)
+        target = _shared_itu_target(entry)
+        if target is not None:
+            thickness = first_shared.setdefault(target, thickness)
+        if thickness is None:
+            out.add(str(mat_id))
+    for actor in manifest.get("actors", []):
+        # Manifests written before the actor thickness_m key say nothing.
+        if not isinstance(actor, dict) or actor.get("actor_id") in hidden:
+            continue
+        if "thickness_m" in actor and actor["thickness_m"] is None:
+            out.add(str(actor.get("rf_material_id") or actor.get("actor_id")))
+    return sorted(out)
+
+
+def _fmt_thickness(value) -> str:
+    return "none (0.1 m default)" if value is None else f"{float(value):g} m"
+
+
+def _shared_itu_clashes(
+    target: str, first: tuple[str, dict], later: tuple[str, dict]
+) -> list[str]:
+    """Warnings for a later library material on an ITU built-in an earlier
+    one already bound: scattering/XPD (the last one wins, v0.1.16 wording)
+    and slab thickness (the first one's is kept, as in the XML), each named
+    for what actually disagrees."""
+    (first_id, first_params), (later_id, later_params) = first, later
+
+    def sx(params: dict) -> dict:
+        return {k: v for k, v in params.items() if k != "thickness_m"}
+
+    out: list[str] = []
+    if sx(first_params) != sx(later_params):
+        out.append(
+            f"materials sharing ITU built-in {target!r} disagree on scattering/XPD "
+            f"({sx(first_params)} vs {sx(later_params)}); the last one wins"
+        )
+    a, b = first_params.get("thickness_m"), later_params.get("thickness_m")
+    if a != b:
+        out.append(
+            f"materials sharing ITU built-in {target!r} disagree on slab thickness "
+            f"({first_id}: {_fmt_thickness(a)} vs {later_id}: {_fmt_thickness(b)}); "
+            f"the XML and the solver both use {first_id}'s"
+        )
+    return out
+
+
 def _apply_arrays(
     rt_scene,
     txs: list[Device],
@@ -522,6 +741,47 @@ def _baked_actor_poses(project_dir: Path) -> dict:
             [float(v) for v in entry.get("baked_orientation_deg") or (0.0, 0.0, 0.0)],
         )
     return poses
+
+
+def _baked_actor_states(project_dir: Path, scene: Scene) -> list[SimpleNamespace]:
+    """Every scene actor at the pose its RF mesh was baked at (the engine
+    worker loads the XML as is), in actor_entries' state form."""
+    baked = _baked_actor_poses(project_dir)
+    return [
+        SimpleNamespace(id=a.id, position=baked[a.id][0], orientation_deg=baked[a.id][1])
+        for a in scene.actors if a.id in baked
+    ]
+
+
+def _manifest_null_thickness_ids(manifest_path: Path) -> list[str]:
+    """_null_thickness_ids of a compile manifest file ([] when unreadable:
+    the solve reports the read failure elsewhere)."""
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return _null_thickness_ids(manifest) if isinstance(manifest, dict) else []
+
+
+def _engine_solver_kwargs(result: dict, job: dict, config: SimulationConfig) -> dict:
+    """The PathSolver kwargs the engine worker passed (its result's
+    ``solver_kwargs``, filtered to what that sionna-rt release accepts);
+    the job's request when the worker did not report them."""
+    reported = result.get("solver_kwargs")
+    if isinstance(reported, dict):
+        return dict(reported)
+    flags = job["flags"]
+    return {
+        "max_depth": config.max_depth, "los": flags["los"],
+        "specular_reflection": flags["reflection"],
+        "diffuse_reflection": flags["scattering"],
+        "refraction": flags["refraction"], "diffraction": flags["diffraction"],
+        "edge_diffraction": flags["edge_diffraction"],
+        "diffraction_lit_region": flags["diffraction_lit_region"],
+        "synthetic_array": config.synthetic_array, "seed": config.seed,
+        "samples_per_src": config.num_samples or 1_000_000,
+        "max_num_paths_per_src": config.max_num_paths_per_src,
+    }
 
 
 def apply_actor_states(
@@ -677,11 +937,15 @@ class SionnaBackend(RayTracingBackend):
         manifest's rf_fingerprint detects that and recompiles here (the mtime
         change then invalidates the scene cache automatically).
         """
-        from seam_studio.services.rf_compiler import projection_is_stale
+        from seam_studio.services.rf_compiler import (
+            STALE_COMPILER,
+            projection_stale_reason,
+        )
 
         xml_path = project_dir / "rf" / "generated_scene.xml"
         missing = not xml_path.is_file()
-        stale = False if missing else projection_is_stale(project_dir, scene, library)
+        reason = None if missing else projection_stale_reason(project_dir, scene, library)
+        stale = reason is not None
         if missing or stale:
             compile_result = self.compile(project_dir, scene, library)
             if not compile_result.ok or not xml_path.is_file():
@@ -692,11 +956,14 @@ class SionnaBackend(RayTracingBackend):
                     + "; ".join(compile_result.errors or ["unknown compile error"])
                 )
             warnings.extend(compile_result.warnings)
-            warnings.append(
-                "rf projection was missing; compiled on demand"
-                if missing
-                else "rf projection was stale (material assignments changed); recompiled"
-            )
+            if missing:
+                warnings.append("rf projection was missing; compiled on demand")
+            elif reason == STALE_COMPILER:
+                warnings.append(RECOMPILE_COMPILER_NOTE)
+            else:
+                warnings.append(
+                    "rf projection was stale (material assignments changed); recompiled"
+                )
         return xml_path
 
     def capabilities(self) -> dict:
@@ -752,10 +1019,12 @@ class SionnaBackend(RayTracingBackend):
         *,
         sensing_targets: Optional[list[ResolvedSensingTarget]] = None,
         target_mode: Literal["absorber", "removed"] = "absorber",
-        deterministic: bool = False,
+        deterministic: Optional[bool] = None,
         material_scales: Optional[dict[str, tuple[float, float]]] = None,
         max_paths_per_link: Optional[int] = None,
     ) -> PathResultSet:
+        """PathSolver solve. ``deterministic`` None = config.deterministic
+        (#32(a)); the sensing background passes its own flag."""
         try:
             # Alternate engine venvs (config.engine) run through the subprocess
             # worker; the builtin engine solves in-process.
@@ -816,7 +1085,7 @@ class SionnaBackend(RayTracingBackend):
         (the subprocess worker cannot place targets); like every plain solve
         it applies the t = 0 actor velocities unless a scenario frame passes
         its own ``actor_states``, so both halves of a sensing result match."""
-        return self.simulate_paths(
+        result = self.simulate_paths(
             project_dir,
             scene,
             library,
@@ -825,6 +1094,8 @@ class SionnaBackend(RayTracingBackend):
             actor_velocities=actor_velocities,
             sensing_targets=targets,
         )
+        si.set_role(result.metadata, "comm_with_targets")
+        return result
 
     def simulate_background(
         self,
@@ -866,6 +1137,13 @@ class SionnaBackend(RayTracingBackend):
             w.startswith("sionna backend failed") for w in result.warnings
         ):
             result.metadata["solve_failed"] = True
+        si.set_role(
+            result.metadata, f"background_{hypothesis}",
+            material_scales=(
+                {k: [float(v[0]), float(v[1])] for k, v in sorted(material_scales.items())}
+                if material_scales else None
+            ),
+        )
         return result
 
     def radio_material_names(
@@ -971,6 +1249,8 @@ class SionnaBackend(RayTracingBackend):
             "num_samples": config.num_samples,
             "max_num_paths_per_src": config.max_num_paths_per_src,
             "synthetic_array": config.synthetic_array,
+            # Only sent when set: older workers ignore unknown job keys anyway.
+            **({"deterministic": True} if config.deterministic else {}),
             "flags": {
                 "los": config.los, "reflection": config.reflection,
                 "scattering": config.scattering, "refraction": config.refraction,
@@ -990,7 +1270,38 @@ class SionnaBackend(RayTracingBackend):
         job["absorption_db_per_km"] = absorption_alpha
         result = engine_registry.run_paths_job(engine, job)
         warnings.extend(result.get("warnings", []))
-        paths = [RayPath(**p) for p in result.get("paths", [])]
+        no_thickness = _manifest_null_thickness_ids(manifest_path)
+        if no_thickness:
+            warnings.append(null_thickness_note(no_thickness))
+        # The worker reports the mode it built (an older sionna-rt without
+        # the flag falls back to the default solver): order and provenance
+        # follow what was applied, not what was asked.
+        applied_deterministic = bool(result.get("deterministic", False))
+        paths, _ = _ordered_paths(
+            [RayPath(**p) for p in result.get("paths", [])], None,
+            deterministic=applied_deterministic,
+        )
+        inputs = si.block(
+            backend=self.name,
+            frequency_hz=config.frequency_hz,
+            projection=si.projection_block(project_dir),
+            # Applied inside the engine worker's own venv; not read back.
+            radio_materials=None,
+            solvers=[si.solver_entry(
+                "PathSolver", "paths",
+                _engine_solver_kwargs(result, job, config),
+                deterministic=applied_deterministic, seed=config.seed,
+                tx_ids=[d.id for d in txs], rx_ids=[d.id for d in rxs],
+                engine=engine.id, engine_version=result.get("engine_version"),
+                actor_states_applied=False if actor_states else None,
+            )],
+            arrays=si.arrays_block(txs, rxs, _resolved_pattern),
+            # The job carries no device velocity and the worker solves actors
+            # at their baked poses: record exactly that.
+            devices=[si.device_entry(d.model_copy(update={"velocity_m_s": None}))
+                     for d in [*txs, *rxs]],
+            actors=si.actor_entries(scene, _baked_actor_states(project_dir, scene)),
+        )
         return PathResultSet(
             result_id=UNSAVED_RESULT_ID,
             backend=self.name,
@@ -1002,6 +1313,7 @@ class SionnaBackend(RayTracingBackend):
                 "num_tx": len(txs), "num_rx": len(rxs),
                 "engine": engine.id,
                 "engine_version": result.get("engine_version"),
+                "solver_inputs": inputs,
             },
         )
 
@@ -1016,12 +1328,14 @@ class SionnaBackend(RayTracingBackend):
         *,
         sensing_targets: Optional[list[ResolvedSensingTarget]] = None,
         target_mode: Literal["absorber", "removed"] = "absorber",
-        deterministic: bool = False,
+        deterministic: Optional[bool] = None,
         material_scales: Optional[dict[str, tuple[float, float]]] = None,
         max_paths_per_link: Optional[int] = None,
     ) -> PathResultSet:
         import numpy as np
 
+        if deterministic is None:
+            deterministic = bool(config.deterministic)
         warnings: list[str] = self._frequency_warnings(scene, library, config)
 
         # Pin the Dr.Jit/Mitsuba compute variant (CUDA->LLVM) before importing
@@ -1066,7 +1380,10 @@ class SionnaBackend(RayTracingBackend):
         _apply_arrays(rt_scene, txs, rxs, warnings)
         any_velocity = self._add_devices(rt_scene, txs, rxs)
 
-        self._apply_custom_materials(project_dir, rt_scene, warnings)
+        self._apply_custom_materials(
+            project_dir, rt_scene, warnings,
+            hidden_actor_ids=[t.actor_id for t in sensing_targets or []],
+        )
         if self._place_actors(
             project_dir, scene, rt_scene, warnings, actor_states, actor_velocities
         ):
@@ -1122,8 +1439,7 @@ class SionnaBackend(RayTracingBackend):
             # Full solver passthrough: every SimulationConfig interaction/
             # mechanics flag maps to the matching PathSolver kwarg (verified
             # against sionna-rt 2.0.1 PathSolver.__call__).
-            solved = solver(
-                rt_scene,
+            solver_kwargs = dict(
                 max_depth=config.max_depth,
                 los=config.los,
                 specular_reflection=config.reflection,
@@ -1137,6 +1453,31 @@ class SionnaBackend(RayTracingBackend):
                 samples_per_src=config.num_samples or 1_000_000,
                 max_num_paths_per_src=config.max_num_paths_per_src,
             )
+            # What the solver is given, read back after every overlay (#34).
+            hidden = [t.actor_id for t in sensing_targets or []]
+            inputs = si.block(
+                backend=self.name,
+                frequency_hz=config.frequency_hz,
+                projection=si.projection_block(project_dir),
+                radio_materials=_applied_radio_materials(rt_scene, np),
+                solvers=[si.solver_entry(
+                    "PathSolver",
+                    "paths" if not sensing_targets else f"paths_targets_{target_mode}",
+                    solver_kwargs,
+                    deterministic=deterministic,
+                    seed=config.seed,
+                    tx_ids=[d.id for d in txs],
+                    rx_ids=[d.id for d in rxs],
+                    hidden_actors=hidden,
+                    target_mode=target_mode if sensing_targets else None,
+                    max_paths_per_link=max_paths_per_link,
+                )],
+                arrays=si.arrays_block(txs, rxs, _resolved_pattern),
+                devices=[si.device_entry(d) for d in [*txs, *rxs]],
+                targets=[si.target_entry(t) for t in sensing_targets or []],
+                actors=si.actor_entries(scene, actor_states, actor_velocities),
+            )
+            solved = solver(rt_scene, **solver_kwargs)
 
             absorption_alpha, absorption_warning = atmosphere.absorption_db_per_km(config)
             if absorption_warning:
@@ -1147,6 +1488,7 @@ class SionnaBackend(RayTracingBackend):
                 config.frequency_hz, absorption_alpha,
                 max_paths_per_link=max_paths_per_link, stats=convert_stats,
             )
+            paths, doppler_hz = _ordered_paths(paths, doppler_hz, deterministic=deterministic)
         finally:
             if sensing_targets:
                 _reset_sensing_targets(rt_scene)
@@ -1166,6 +1508,7 @@ class SionnaBackend(RayTracingBackend):
             metadata["doppler_hz"] = doppler_hz
         if max_paths_per_link is not None:
             metadata["background_dropped_paths"] = convert_stats.get("dropped", 0)
+        metadata["solver_inputs"] = inputs
         return PathResultSet(
             result_id=UNSAVED_RESULT_ID,
             backend=self.name,
@@ -1219,8 +1562,19 @@ class SionnaBackend(RayTracingBackend):
                     "frequency_hz": config.frequency_hz,
                     "engine": "sionna",
                     "solver": "RCSSolver",
+                    **self._sensing_solver_flags(config, request),
                 },
             )
+
+    @staticmethod
+    def _sensing_solver_flags(config: SimulationConfig, request: SensingSimulateRequest) -> dict:
+        """Sensing metadata of every sensing result: the echo-leg model
+        (#32(c)) and the RCSSolver / PathSolver determinism (#32(a))."""
+        return {
+            "echo_model": echo_model("sionna"),
+            "rcs_solver": {"deterministic": bool(request.rcs_solver.deterministic)},
+            "path_solver": {"deterministic": bool(config.deterministic)},
+        }
 
     def _simulate_sensing_impl(
         self,
@@ -1303,12 +1657,16 @@ class SionnaBackend(RayTracingBackend):
                     "frequency_hz": config.frequency_hz,
                     "engine": "sionna",
                     "solver": "RCSSolver",
+                    **self._sensing_solver_flags(config, request),
                 },
             )
 
         _apply_arrays(rt_scene, txs, rxs, warnings)
         self._add_devices(rt_scene, txs, rxs)
-        self._apply_custom_materials(project_dir, rt_scene, warnings)
+        self._apply_custom_materials(
+            project_dir, rt_scene, warnings,
+            hidden_actor_ids=[t.actor_id for t in targets],
+        )
         # Non-target actor meshes stay in the scene and move as at t = 0 (or
         # as in the scenario frame); without this they would keep whatever
         # pose/velocity the cache last held.
@@ -1346,11 +1704,13 @@ class SionnaBackend(RayTracingBackend):
                     for i in range(lcs.shape[1])
                 ]
 
-            # deterministic=False (float32, GPU): identical inputs can differ by
-            # ~1e-6 dB on strong paths and ~0.1 dB near beam nulls, and path
-            # order / path_id can change between runs.
-            solved = RCSSolver(deterministic=False)(
-                rt_scene,
+            # deterministic=False (float32, GPU; the default): identical
+            # inputs can differ by ~1e-6 dB on strong paths and ~0.1 dB near
+            # beam nulls, and path order / path_id can change between runs.
+            # sensing.rcs_solver.deterministic (#32(a)) switches to Sionna's
+            # deterministic candidate generator.
+            rcs_deterministic = bool(request.rcs_solver.deterministic)
+            rcs_kwargs = dict(
                 max_depth=int(depth),
                 buffer_size_per_sp=int(config.max_num_paths_per_src),
                 samples_per_sp=int(request.samples_per_sp),
@@ -1360,6 +1720,23 @@ class SionnaBackend(RayTracingBackend):
                 refraction=bool(config.refraction),
                 seed=int(config.seed),
             )
+            inputs = si.block(
+                backend=self.name,
+                frequency_hz=config.frequency_hz,
+                projection=si.projection_block(project_dir),
+                radio_materials=_applied_radio_materials(rt_scene, np),
+                solvers=[si.solver_entry(
+                    "RCSSolver", "echo", rcs_kwargs,
+                    deterministic=rcs_deterministic, seed=int(config.seed),
+                    tx_ids=[d.id for d in txs], rx_ids=[d.id for d in rxs],
+                    hidden_actors=[t.actor_id for t in targets],
+                )],
+                arrays=si.arrays_block(txs, rxs, _resolved_pattern),
+                devices=[si.device_entry(d) for d in [*txs, *rxs]],
+                targets=[si.target_entry(t) for t in targets],
+                actors=si.actor_entries(scene, actor_states, actor_velocities),
+            )
+            solved = RCSSolver(deterministic=rcs_deterministic)(rt_scene, **rcs_kwargs)
 
             absorption_alpha, absorption_warning = atmosphere.absorption_db_per_km(config)
             if absorption_warning:
@@ -1369,6 +1746,8 @@ class SionnaBackend(RayTracingBackend):
                 config.frequency_hz, absorption_alpha,
                 sensing_actor_ids=sensing_actor_ids,
             )
+            if rcs_deterministic:
+                paths = _canonical_echo_order(paths)
         finally:
             _reset_sensing_targets(rt_scene)
 
@@ -1396,6 +1775,8 @@ class SionnaBackend(RayTracingBackend):
                 "sionna_rt_version": rt_version,
                 "max_depth": int(depth),
                 "samples_per_sp": request.samples_per_sp,
+                **self._sensing_solver_flags(config, request),
+                "solver_inputs": inputs,
             },
         )
 
@@ -1888,7 +2269,12 @@ class SionnaBackend(RayTracingBackend):
         return bool(actor_velocities)
 
     @staticmethod
-    def _apply_custom_materials(project_dir: Path, rt_scene, warnings: list[str]) -> None:
+    def _apply_custom_materials(
+        project_dir: Path,
+        rt_scene,
+        warnings: list[str],
+        hidden_actor_ids: Sequence[str] = (),
+    ) -> None:
         """Push library material parameters onto loaded RadioMaterials.
 
         The compiler writes rf/compile_manifest.json describing the material
@@ -1900,6 +2286,16 @@ class SionnaBackend(RayTracingBackend):
         without this pass they silently never reached the solver (with
         SimulationConfig.scattering=True every ITU surface scattered nothing,
         erasing all material contrast in the diffuse component).
+
+        The library slab thickness (``itu_solver_params.thickness_m``, #33)
+        is set here too (the compiler also writes it into the XML since
+        v0.1.17). Library materials sharing one ITU built-in keep the first
+        group's thickness, the one the shared XML bsdf carries, and a
+        warning names the clash. A static group or actor whose library
+        thickness is null keeps Sionna's DEFAULT_THICKNESS (0.1 m); one
+        note (base.null_thickness_note) names those materials, leaving out
+        ``hidden_actor_ids`` (the solve's sensing targets, whose mesh is
+        removed).
         """
         manifest_path = project_dir / "rf" / "compile_manifest.json"
         if not manifest_path.is_file():
@@ -1918,7 +2314,9 @@ class SionnaBackend(RayTracingBackend):
         # Two library ids can bind one shared ITU built-in (e.g. "ground" ->
         # itu_medium_dry_ground): remember what was applied so a disagreement
         # surfaces as a warning instead of silent load-order luck.
-        applied_itu: dict[str, dict] = {}
+        # target -> (first group id, its itu params): the first group's slab
+        # thickness is the one the shared XML bsdf carries (#33).
+        applied_itu: dict[str, tuple[str, dict]] = {}
         for entry in manifest.get("groups", []):
             if not isinstance(entry, dict):
                 continue
@@ -1950,20 +2348,24 @@ class SionnaBackend(RayTracingBackend):
                                 "scene; its scattering/XPD were not applied"
                             )
                             continue
-                        prev = applied_itu.get(target)
-                        if prev is not None and prev != itu_params:
-                            warnings.append(
-                                f"materials sharing ITU built-in {target!r} "
-                                f"disagree on scattering/XPD ({prev} vs "
-                                f"{itu_params}); the last one wins"
-                            )
-                        applied_itu[target] = itu_params
+                        first = applied_itu.get(target)
+                        if first is not None:
+                            warnings.extend(_shared_itu_clashes(
+                                target, first, (str(mat_id), itu_params)
+                            ))
+                        else:
+                            applied_itu[target] = (str(mat_id), itu_params)
+                        # Scattering/XPD: the last group wins (v0.1.16).
                         scattering = itu_params.get("scattering_coefficient")
                         if scattering is not None:
                             rt_mat.scattering_coefficient = float(scattering)
                         xpd = itu_params.get("xpd_coefficient")
                         if xpd is not None:
                             rt_mat.xpd_coefficient = float(xpd)
+                        # Thickness: the first group's, as in the XML.
+                        thickness = itu_params.get("thickness_m")
+                        if first is None and thickness is not None:
+                            rt_mat.thickness = float(thickness)
                     except Exception as exc:  # noqa: BLE001 - per-material best effort
                         warnings.append(
                             f"could not apply ITU scattering/XPD for "
@@ -1998,6 +2400,9 @@ class SionnaBackend(RayTracingBackend):
                         pass
             except Exception as exc:  # noqa: BLE001 - per-material best effort
                 warnings.append(f"could not apply material {mat_id!r}: {exc}")
+        no_thickness = _null_thickness_ids(manifest, hidden_actor_ids)
+        if no_thickness:
+            warnings.append(null_thickness_note(no_thickness))
 
     @staticmethod
     def _convert_paths(

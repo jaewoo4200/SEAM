@@ -85,9 +85,13 @@ def test_constant_materials_emit_radio_material_bsdf(tmp_path: Path):
     assert props["relative_permittivity"] == 5.72
     assert props["conductivity"] == 0.005
 
-    # ITU-backed material: diffuse bsdf whose id resolves to the built-in.
+    # ITU material with a library thickness: itu-radio-material bsdf (S-01),
+    # carrying the library slab thickness Sionna's loader keeps (#33).
     concrete = bsdfs["mat-itu_concrete"]
-    assert concrete.get("type") == "diffuse"
+    assert concrete.get("type") == "itu-radio-material"
+    assert concrete.find("string[@name='type']").get("value") == "concrete"
+    thickness = {f.get("name"): float(f.get("value")) for f in concrete.findall("float")}
+    assert thickness == {"thickness": 0.3}
 
 
 # ------------------------------------------ sionna manifest parameter apply
@@ -98,6 +102,9 @@ class _FakeRadioMaterial:
         self.relative_permittivity = 1.0
         self.conductivity = 0.0
         self.scattering_coefficient = 0.0
+        self.xpd_coefficient = 0.0
+        # sionna.rt.constants.DEFAULT_THICKNESS
+        self.thickness = 0.1
 
 
 class _FakeScene:
@@ -119,7 +126,38 @@ def test_apply_custom_materials_parses_compiler_manifest(tmp_path: Path):
     mat = rt_scene.radio_materials["mat-asphalt_custom"]
     assert mat.relative_permittivity == 5.72
     assert mat.conductivity == 0.005
-    assert warnings == []
+    # The library has no asphalt thickness: Sionna keeps its 0.1 m slab (#33).
+    assert warnings == ["rf: material asphalt_custom has no thickness; solver default 0.1 m used"]
+    assert mat.thickness == 0.1
+
+
+def test_apply_custom_materials_sets_itu_thickness_and_warns_on_null(tmp_path: Path):
+    """#33: the manifest's itu_solver_params.thickness_m lands on the loaded
+    ITU material; a null library thickness (metal, ground) keeps Sionna's
+    0.1 m default and names the group once in a run warning."""
+    library = load_default_library()
+    scene = _scene_with(
+        [
+            _mesh_prim("/buildings/b01/walls", "wall", "itu_concrete"),
+            _mesh_prim("/buildings/b01/glass", "glass", "itu_glass"),
+            _mesh_prim("/roofs/r01", "roof", "metal"),
+            _mesh_prim("/ground", "ground", "ground"),
+        ]
+    )
+    _write_glb(tmp_path, ["wall", "glass", "roof", "ground"])
+    assert rf_compiler.compile_project(tmp_path, scene, library).ok
+
+    rt_scene = _FakeScene(
+        ["mat-itu_concrete", "mat-itu_glass", "mat-itu_metal", "mat-itu_medium_dry_ground"]
+    )
+    warnings: list[str] = []
+    SionnaBackend._apply_custom_materials(tmp_path, rt_scene, warnings)
+    mats = rt_scene.radio_materials
+    assert mats["mat-itu_concrete"].thickness == 0.30
+    assert mats["mat-itu_glass"].thickness == 0.012
+    assert mats["mat-itu_metal"].thickness == 0.1
+    assert mats["mat-itu_medium_dry_ground"].thickness == 0.1
+    assert warnings == ["rf: material ground, metal has no thickness; solver default 0.1 m used"]
 
 
 def test_apply_custom_materials_warns_when_material_missing(tmp_path: Path):

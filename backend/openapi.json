@@ -1297,6 +1297,227 @@
         "title": "AssignmentRule",
         "type": "object"
       },
+      "AssociationFrame": {
+        "additionalProperties": false,
+        "description": "Measurement-to-track association of one frame (tracking.association\nnn / gnn / jpda, v0.1.17, #26).",
+        "properties": {
+          "initiated": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Initiated",
+            "type": "array"
+          },
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/AssociationMeasurement"
+            },
+            "title": "Measurements",
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "nn",
+              "gnn",
+              "jpda"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/AssociationTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "unassigned": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unassigned",
+            "type": "array"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "title": "AssociationFrame",
+        "type": "object"
+      },
+      "AssociationMeasurement": {
+        "additionalProperties": false,
+        "description": "One unlabelled measurement of a non-oracle association frame (#26).",
+        "properties": {
+          "doppler_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doppler Hz"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "range_sum_m": {
+            "title": "Range Sum M",
+            "type": "number"
+          },
+          "rx_id": {
+            "title": "Rx Id",
+            "type": "string"
+          },
+          "sigma_doppler_hz": {
+            "title": "Sigma Doppler Hz",
+            "type": "number"
+          },
+          "sigma_range_m": {
+            "title": "Sigma Range M",
+            "type": "number"
+          },
+          "snr_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snr Db"
+          },
+          "source_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Index"
+          },
+          "tx_id": {
+            "title": "Tx Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "tx_id",
+          "rx_id",
+          "range_sum_m",
+          "sigma_range_m",
+          "sigma_doppler_hz"
+        ],
+        "title": "AssociationMeasurement",
+        "type": "object"
+      },
+      "AssociationTrack": {
+        "additionalProperties": false,
+        "description": "One track of a non-oracle association frame (#26).",
+        "properties": {
+          "assigned": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Assigned",
+            "type": "array"
+          },
+          "beta": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "predicted_covariance": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Covariance"
+          },
+          "predicted_state": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted State"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "init",
+              "tracking",
+              "coasting",
+              "lost"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "track_id": {
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track_id",
+          "status"
+        ],
+        "title": "AssociationTrack",
+        "type": "object"
+      },
       "BackendCapabilities": {
         "additionalProperties": false,
         "properties": {
@@ -2028,6 +2249,30 @@
           "rx_array"
         ],
         "title": "BeamformingResult",
+        "type": "object"
+      },
+      "BistaticDirectPath": {
+        "additionalProperties": false,
+        "description": "TX -> bistatic sensing RX direct path (#25). keep: v0.1.16;\nreference_cancel: the direct path scaled to its power + residual_db\n(free-space LoS synthesized from the nodes when no background was\nsolved).",
+        "properties": {
+          "mode": {
+            "default": "keep",
+            "enum": [
+              "keep",
+              "reference_cancel"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "residual_db": {
+            "default": -40.0,
+            "maximum": 0.0,
+            "minimum": -300.0,
+            "title": "Residual Db",
+            "type": "number"
+          }
+        },
+        "title": "BistaticDirectPath",
         "type": "object"
       },
       "Body_import_project_api_projects_import_post": {
@@ -2821,11 +3066,12 @@
                 "echo",
                 "background_h0",
                 "background_h1",
-                "total"
+                "total",
+                "direct"
               ],
               "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 5,
             "minItems": 1,
             "title": "Components",
             "type": "array"
@@ -3428,6 +3674,31 @@
           "phase_rad"
         ],
         "title": "CirTap",
+        "type": "object"
+      },
+      "ColocatedDirectPath": {
+        "additionalProperties": false,
+        "description": "TX leakage into a sensing RX within COLOCATED_SENSING_RX_M (1 m) of\nits TX (#25). keep: the v0.1.16 map (the background's LoS path as solved;\nno direct path without a background) - as solved: an RX at the TX position\nhas no traced LoS (no leakage), one 1 um to 1 m away the full free-space\nleakage; ideal_cancel: no direct path; residual: the\ndirect path scaled to its power + residual_db (a fixed -30 dB coupling\nwhen no LoS was solved).",
+        "properties": {
+          "mode": {
+            "default": "keep",
+            "enum": [
+              "keep",
+              "ideal_cancel",
+              "residual"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "residual_db": {
+            "default": -60.0,
+            "maximum": 0.0,
+            "minimum": -300.0,
+            "title": "Residual Db",
+            "type": "number"
+          }
+        },
+        "title": "ColocatedDirectPath",
         "type": "object"
       },
       "CompileResult": {
@@ -4191,6 +4462,20 @@
         "title": "DeviceState",
         "type": "object"
       },
+      "DirectPathOptions": {
+        "additionalProperties": false,
+        "description": "Direct-path / self-interference residual of the delay-Doppler map,\nthe H0 calibration and the channel export (#25, services/direct_path).",
+        "properties": {
+          "bistatic": {
+            "$ref": "#/components/schemas/BistaticDirectPath"
+          },
+          "colocated": {
+            "$ref": "#/components/schemas/ColocatedDirectPath"
+          }
+        },
+        "title": "DirectPathOptions",
+        "type": "object"
+      },
       "DisambiguationCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -4569,6 +4854,37 @@
           "provider"
         ],
         "title": "ExplainValidationResponse",
+        "type": "object"
+      },
+      "FusionOptions": {
+        "additionalProperties": false,
+        "description": "Which equally good Gauss-Newton root the fusion reports when there is\nno prior (track prediction or last fix): exactly three links have mirror\nroots, and noisy ranges tie roots within the range noise (#26).",
+        "properties": {
+          "prior_z_m": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": -10000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Z M"
+          },
+          "tie_break": {
+            "default": "ground",
+            "enum": [
+              "highest",
+              "ground",
+              "prior"
+            ],
+            "title": "Tie Break",
+            "type": "string"
+          }
+        },
+        "title": "FusionOptions",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -8447,6 +8763,19 @@
         "title": "ProviderModels",
         "type": "object"
       },
+      "RCSSolverOptions": {
+        "additionalProperties": false,
+        "description": "sionna.rt.rcs.RCSSolver construction (#32(a)).",
+        "properties": {
+          "deterministic": {
+            "default": false,
+            "title": "Deterministic",
+            "type": "boolean"
+          }
+        },
+        "title": "RCSSolverOptions",
+        "type": "object"
+      },
       "RFBinding": {
         "additionalProperties": false,
         "description": "RF side of the dual binding, with mandatory provenance tracking.",
@@ -9363,6 +9692,147 @@
           }
         },
         "title": "ResultsPruneRequest",
+        "type": "object"
+      },
+      "RetrackDetection": {
+        "additionalProperties": false,
+        "description": "One external detection of a stored scenario frame (#28): a range sum\nand Doppler on one TX -> sensing-RX link. R comes from sigma_* when\ngiven, else from snr_db (the detector's estimated SNR) by the\nmeasurement-noise rule (cell / sqrt(2 SNR)); never from the truth. Both\nare then scaled by sqrt(tracking.r_inflation), and an omitted\n``tracking`` reuses the source run's r_inflation (stored association\nmeasurements already carry inflated sigmas: re-feed them with\nr_inflation 1). Each row is one measurement: rows are not\npeak-consolidated, so CFAR rows must be one per map peak (as\nassociation.measurements), not the cell-level SensingFrame.detections.",
+        "properties": {
+          "doppler_hz": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": -1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doppler Hz"
+          },
+          "frame_index": {
+            "minimum": 0.0,
+            "title": "Frame Index",
+            "type": "integer"
+          },
+          "range_sum_m": {
+            "maximum": 100000000.0,
+            "minimum": -100000000.0,
+            "title": "Range Sum M",
+            "type": "number"
+          },
+          "rx_id": {
+            "title": "Rx Id",
+            "type": "string"
+          },
+          "sigma_doppler_hz": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigma Doppler Hz"
+          },
+          "sigma_range_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigma Range M"
+          },
+          "snr_db": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": -300.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snr Db"
+          },
+          "tx_id": {
+            "title": "Tx Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "frame_index",
+          "tx_id",
+          "rx_id",
+          "range_sum_m"
+        ],
+        "title": "RetrackDetection",
+        "type": "object"
+      },
+      "RetrackRequest": {
+        "additionalProperties": false,
+        "description": "Body for POST /projects/{id}/results/{result_id}/retrack (#28): rerun\nthe fusion + tracker (no solve) on a stored scenario result's frames\nwith external detections; stored as a new scenario result.",
+        "properties": {
+          "association": {
+            "anyOf": [
+              {
+                "enum": [
+                  "oracle",
+                  "nn",
+                  "gnn",
+                  "jpda"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Association"
+          },
+          "detections": {
+            "items": {
+              "$ref": "#/components/schemas/RetrackDetection"
+            },
+            "maxItems": 100000,
+            "title": "Detections",
+            "type": "array"
+          },
+          "fusion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FusionOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackingOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "detections"
+        ],
+        "title": "RetrackRequest",
         "type": "object"
       },
       "RuleGenerationRequest": {
@@ -10728,6 +11198,15 @@
             "title": "Include Echo Paths",
             "type": "boolean"
           },
+          "layout": {
+            "default": "combined",
+            "enum": [
+              "combined",
+              "separate"
+            ],
+            "title": "Layout",
+            "type": "string"
+          },
           "result_ids": {
             "anyOf": [
               {
@@ -10870,7 +11349,7 @@
       },
       "SensingDatasetSplit": {
         "additionalProperties": false,
-        "description": "Frame-level train/val/test split: every row of one (result, frame)\nlands in the same split.",
+        "description": "Train/val/test split over units: every row of one unit lands in the\nsame split. frame: one (result, frame); result: every frame of one\nresult; trajectory: every result flying the same target trajectory\n(v0.1.17, #29; services/sensing_dataset_export.split_unit_keys).",
         "properties": {
           "seed": {
             "default": 0,
@@ -10891,6 +11370,16 @@
             "minimum": 0.0,
             "title": "Train",
             "type": "number"
+          },
+          "unit": {
+            "default": "frame",
+            "enum": [
+              "frame",
+              "result",
+              "trajectory"
+            ],
+            "title": "Unit",
+            "type": "string"
           },
           "val": {
             "default": 0.1,
@@ -10977,6 +11466,16 @@
       "SensingFrame": {
         "additionalProperties": false,
         "properties": {
+          "association": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssociationFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "background_h0": {
             "anyOf": [
               {
@@ -11063,6 +11562,17 @@
               }
             ],
             "title": "Nodes"
+          },
+          "rcs_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rcs Seed"
           }
         },
         "title": "SensingFrame",
@@ -11398,6 +11908,9 @@
             ],
             "title": "Max Depth"
           },
+          "rcs_solver": {
+            "$ref": "#/components/schemas/RCSSolverOptions"
+          },
           "rx_ids": {
             "anyOf": [
               {
@@ -11729,10 +12242,16 @@
           "detector": {
             "$ref": "#/components/schemas/DetectorOptions"
           },
+          "direct_path": {
+            "$ref": "#/components/schemas/DirectPathOptions"
+          },
           "enabled": {
             "default": false,
             "title": "Enabled",
             "type": "boolean"
+          },
+          "fusion": {
+            "$ref": "#/components/schemas/FusionOptions"
           },
           "include_comm_paths": {
             "default": false,
@@ -11787,6 +12306,32 @@
               }
             ],
             "title": "Pfa"
+          },
+          "rcs_seed": {
+            "anyOf": [
+              {
+                "maximum": 4294967295.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rcs Seed"
+          },
+          "rcs_seed_policy": {
+            "default": "fixed",
+            "enum": [
+              "fixed",
+              "per_frame",
+              "per_cpi"
+            ],
+            "title": "Rcs Seed Policy",
+            "type": "string"
+          },
+          "rcs_solver": {
+            "$ref": "#/components/schemas/RCSSolverOptions"
           },
           "samples_per_sp": {
             "default": 1000000,
@@ -12186,6 +12731,11 @@
             "exclusiveMinimum": 0.0,
             "title": "Bandwidth Hz",
             "type": "number"
+          },
+          "deterministic": {
+            "default": false,
+            "title": "Deterministic",
+            "type": "boolean"
           },
           "diffraction": {
             "default": false,
@@ -12672,6 +13222,56 @@
         "additionalProperties": false,
         "description": "Multistatic position/velocity estimate of one target in one frame.",
         "properties": {
+          "assoc_assigned": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assoc Assigned"
+          },
+          "assoc_measurements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assoc Measurements"
+          },
+          "assoc_misassociated": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assoc Misassociated"
+          },
+          "assoc_missed": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assoc Missed"
+          },
           "gdop": {
             "anyOf": [
               {
@@ -12768,6 +13368,20 @@
             "title": "Target Id",
             "type": "string"
           },
+          "track_covariance": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Covariance"
+          },
           "track_gated": {
             "anyOf": [
               {
@@ -12779,6 +13393,76 @@
               }
             ],
             "title": "Track Gated"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          },
+          "track_innovation": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TrackInnovation"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Innovation"
+          },
+          "track_nees": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Nees"
+          },
+          "track_nees_pos": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Nees Pos"
+          },
+          "track_nis": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Nis"
+          },
+          "track_nis_dof": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Nis Dof"
           },
           "track_position": {
             "anyOf": [
@@ -12921,10 +13605,91 @@
         "title": "TargetEstimate",
         "type": "object"
       },
+      "TrackInnovation": {
+        "additionalProperties": false,
+        "description": "One scalar measurement update a track accepted in one frame\n(sensing.tracking.diagnostics, v0.1.17, #27).",
+        "properties": {
+          "beta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta"
+          },
+          "kind": {
+            "enum": [
+              "range",
+              "doppler"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "nu": {
+            "title": "Nu",
+            "type": "number"
+          },
+          "rx_id": {
+            "title": "Rx Id",
+            "type": "string"
+          },
+          "s": {
+            "title": "S",
+            "type": "number"
+          },
+          "tx_id": {
+            "title": "Tx Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "tx_id",
+          "rx_id",
+          "nu",
+          "s"
+        ],
+        "title": "TrackInnovation",
+        "type": "object"
+      },
       "TrackingOptions": {
         "additionalProperties": false,
         "description": "Constant-velocity EKF over the scenario frames (services/sensing_track).",
         "properties": {
+          "association": {
+            "default": "oracle",
+            "enum": [
+              "oracle",
+              "nn",
+              "gnn",
+              "jpda"
+            ],
+            "title": "Association",
+            "type": "string"
+          },
+          "association_gate_chi2": {
+            "default": 9.21,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Association Gate Chi2",
+            "type": "number"
+          },
+          "association_measurements": {
+            "items": {
+              "enum": [
+                "range",
+                "doppler"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Association Measurements",
+            "type": "array"
+          },
           "coast_max_frames": {
             "default": 10,
             "maximum": 10000.0,
@@ -12932,10 +13697,25 @@
             "title": "Coast Max Frames",
             "type": "integer"
           },
+          "diagnostics": {
+            "default": false,
+            "title": "Diagnostics",
+            "type": "boolean"
+          },
           "enabled": {
             "default": false,
             "title": "Enabled",
             "type": "boolean"
+          },
+          "filter": {
+            "default": "ekf",
+            "enum": [
+              "ekf",
+              "iekf",
+              "ukf"
+            ],
+            "title": "Filter",
+            "type": "string"
           },
           "gate_chi2": {
             "default": 16.0,
@@ -12943,6 +13723,13 @@
             "maximum": 1000000.0,
             "title": "Gate Chi2",
             "type": "number"
+          },
+          "iekf_iterations": {
+            "default": 3,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Iekf Iterations",
+            "type": "integer"
           },
           "init_from": {
             "const": "fusion",
@@ -12961,6 +13748,29 @@
             "exclusiveMinimum": 0.0,
             "maximum": 1000.0,
             "title": "Process Accel Sigma M S2",
+            "type": "number"
+          },
+          "process_model": {
+            "default": "dwna",
+            "enum": [
+              "dwna",
+              "singer"
+            ],
+            "title": "Process Model",
+            "type": "string"
+          },
+          "r_inflation": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "R Inflation",
+            "type": "number"
+          },
+          "singer_tau_s": {
+            "default": 2.0,
+            "maximum": 1000000.0,
+            "minimum": 0.001,
+            "title": "Singer Tau S",
             "type": "number"
           },
           "use_as_prior": {
@@ -14032,7 +14842,7 @@
   "info": {
     "description": "Unified RF-visual scene authoring, RF material assignment, Sionna RT projection compilation, and simulation result APIs.",
     "title": "SEAM Studio",
-    "version": "0.1.16"
+    "version": "0.1.17"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -17234,6 +18044,68 @@
         "summary": "Label Result",
         "tags": [
           "simulate"
+        ]
+      }
+    },
+    "/api/projects/{project_id}/results/{result_id}/retrack": {
+      "post": {
+        "description": "Rerun the fusion + tracker of a stored scenario result (no solve) on\nexternal detections (#28): each row a range sum / Doppler / estimated SNR\non one TX -> sensing-RX link of one stored frame. Node states, constants\nand options come from the source run (``tracking`` / ``association`` /\n``fusion`` override them), the truth only scores; R comes from the rows'\nsigma_* or snr_db. Stored as a new scenario result (backend \"retrack\",\nmetadata.retrack); 400 for a source without sensing frames or a row\nnaming an unknown frame, link or target.",
+        "operationId": "retrack_result_api_projects__project_id__results__result_id__retrack_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioResultSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retrack Result",
+        "tags": [
+          "scenario"
         ]
       }
     },

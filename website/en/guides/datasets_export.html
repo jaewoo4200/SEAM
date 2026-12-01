@@ -460,7 +460,32 @@ footer{border-top:1px solid var(--line)}
       <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">15-minute tutorial</a> — the full first-session loop,
         including dataset generation.</li>
       <li><a href="sensing.html">Radar sensing</a> — the sensing dataset export (§10) and the
-        sensing source of the AODT export.</li>
+        sensing source of the AODT export. In short:
+        <ul>
+          <li>split units <code>frame</code> (default), <code>result</code> and <code>trajectory</code>; a parked
+            co-target counts as static in the trajectory key, and a retrack result
+            shares the unit of the solved run its chain of retracks started from
+            (<code>metadata.retrack.root_result_id</code>), also when an intermediate retrack
+            is deleted or not exported;</li>
+          <li><code>manifest.json</code> lists every other zip entry with its sha256, size and
+            role (<code>meta</code>, <code>combined</code>, <code>observation</code>, <code>truth</code>);</li>
+          <li><code>layout: "separate"</code> writes <code>observations.*</code> (measured values NaN
+            unless <code>detected</code>), <code>observations_detections.*</code> (only the truth-blind
+            stored CFAR detections, the rule in the manifest's <code>detections</code>;
+            <code>detection_index</code> is the row's rank in the frame's truth-blind subset,
+            so the file does not depend on the oracle gate),
+            <code>truth.*</code> and <code>truth_summary.json</code> (the truth-scored run statistics,
+            the label balance and the per-result count of gate-forced detections
+            left out); its manifest keeps only the run options and radar
+            constants. The observation rows still follow the links layout, and
+            <code>detected</code> comes from the oracle measurement model;</li>
+          <li>the README follows the layout and the split unit, and its quick-start
+            example trains on the observation columns <code>measured_range_m</code> /
+            <code>measured_doppler_hz</code>;</li>
+          <li>the channel tensors (<code>include_channel</code>) carry a synthesized direct path
+            with the scene devices' element gains, and refuse a retrack result.</li>
+        </ul>
+      </li>
       <li><a href="playback_dashboard.html">Playback dashboard</a> — GT-vs-DT playback packs, the
         <code>playback</code> source of the AODT export.</li>
     </ul>

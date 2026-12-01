@@ -648,6 +648,13 @@ function PathsSection() {
         disabled={disabled}
         onChange={(v) => patch({ synthetic_array: v })}
       />
+      {/* PathSolver(deterministic=True): bit-identical paths across runs (#32(a)). */}
+      <Check
+        label="Deterministic"
+        checked={config.deterministic ?? false}
+        disabled={disabled}
+        onChange={(v) => patch({ deterministic: v })}
+      />
       <div className="solver-subhead">Mechanisms</div>
       <Mechanisms config={config} patch={patch} disabled={disabled} />
     </Section>
