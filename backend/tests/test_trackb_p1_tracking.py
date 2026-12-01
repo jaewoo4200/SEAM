@@ -807,3 +807,38 @@ def test_frame_rays_of_a_retrack_equal_its_source(client):
     assert source["warnings"] == [] and any(source["paths"])
     assert replay["paths"] == source["paths"]
     assert any("Reconstructed rays" in w for w in replay["warnings"])
+
+
+def test_frame_rays_of_a_sionna_retrack_solve_without_symlinks(client, monkeypatch):
+    # A retrack of a Sionna run re-solves through the Sionna workspace: on a
+    # plain Windows account that answered 500 (symlink privilege). The
+    # stand-in keeps Sionna's on-disk contract and the mock's rays.
+    from seam_studio.api import frame_rays as frame_rays_api
+    from seam_studio.api.deps import get_store
+
+    from .test_frame_rays_workspace import _SionnaStandIn, _tree
+
+    payload = {"config": MOCK_CFG, "num_frames": 3, "dt_s": 0.5, "include_paths": True,
+               "sensing": {"enabled": True, **THRESHOLD}}
+    run = client.post(f"/api/projects/{PID}/simulate/scenario", json=payload).json()
+    retrack = _retrack(client, run["result_id"], detections=_rows_from_links(run)).json()
+    store = get_store()
+    project_dir = store.resolve(PID)
+    ref = next(r for r in store.load_scene(PID).result_sets
+               if r.result_id == retrack["result_id"])
+    raw = json.loads((project_dir / ref.uri).read_text(encoding="utf-8"))
+    raw["metadata"]["config_snapshot"]["backend"] = "sionna"
+    (project_dir / ref.uri).write_text(json.dumps(raw), encoding="utf-8")
+    before = _tree(project_dir)
+    backend = _SionnaStandIn()
+    monkeypatch.setattr(frame_rays_api, "resolve_backend", lambda config: backend)
+
+    resp = client.post(f"/api/projects/{PID}/results/scenario/{retrack['result_id']}/frame-rays",
+                       json={"max_returned_paths_per_tx": 3})
+
+    assert resp.status_code == 200, resp.text
+    source = client.post(f"/api/projects/{PID}/results/scenario/{run['result_id']}/frame-rays",
+                         json={"max_returned_paths_per_tx": 3}).json()
+    assert resp.json()["paths"] == source["paths"]
+    assert len(backend.dirs) == 3 and not any(d.exists() for d in backend.dirs)
+    assert _tree(project_dir) == before
