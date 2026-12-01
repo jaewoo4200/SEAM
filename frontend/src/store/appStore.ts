@@ -68,6 +68,7 @@ import type {
 } from "../types/api";
 import { trajectorySteps } from "../trajectoryUtils";
 import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
+import type { UndoOffer } from "../utils/toastView";
 import type { HistoryDirection } from "../utils/historyNotice";
 import { modeShowsInspector } from "../utils/sceneShortcuts";
 import {
@@ -112,13 +113,6 @@ let historyStepPending = false;
 
 export type Mode = "visual" | "rf" | "validation" | "ai" | "results";
 
-/** A button on the notice toast; see `noticeAction`. */
-export interface NoticeAction {
-  label: string;
-  run: () => void;
-  /** The notice text this action belongs to. */
-  forNotice: string;
-}
 
 /** Undo / redo depth shown by the client; matches the backend ring bound. */
 const HISTORY_DEPTH_CAP = 20;
@@ -521,10 +515,11 @@ interface AppState {
   busy: string | null;
   error: string | null;
   notice: string | null;
-  /** Optional button on the current notice (e.g. "Undo" after a deletion).
-   *  Bound to the notice text it was set with: the toast shows it only while
-   *  `notice` still equals `forNotice`, so a later notice never inherits it. */
-  noticeAction: NoticeAction | null;
+  /** "Removed <id>" with an Undo button after a deletion. Its own slot, so
+   *  the notice of a later action (an Auto recompute) cannot replace it; the
+   *  toast shows it for 5 s (utils/toastView.ts). A later scene save or an
+   *  undo / redo withdraws it, since its Undo would then undo something else. */
+  undoOffer: UndoOffer | null;
   /** Undo steps the backend history holds that change authored content
    *  (GET /scene/history `depth`). Gates the Undo control; 0 disables it. */
   undoDepth: number;
@@ -877,6 +872,7 @@ interface AppState {
 
   dismissError: () => void;
   dismissNotice: () => void;
+  dismissUndoOffer: () => void;
   /** Surface a transient toast (the top status line). For components that do
    *  their own api calls and want the shared notice affordance. */
   notify: (message: string) => void;
@@ -1086,7 +1082,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     // An undo / redo waits for every scene save already sent (historyStep).
     pendingSceneSaves = Promise.all([pendingSceneSaves, request.catch(() => undefined)]);
     const saved = await request;
-    set({ undoDepth: Math.min(get().undoDepth + 1, HISTORY_DEPTH_CAP), redoDepth: 0 });
+    set({
+      undoDepth: Math.min(get().undoDepth + 1, HISTORY_DEPTH_CAP),
+      redoDepth: 0,
+      undoOffer: null,
+    });
     void syncUndoDepth(pid);
     return saved;
   }
@@ -1103,6 +1103,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       // A step is itself a scene change: stale result badges must show it.
       sceneEpoch: get().sceneEpoch + 1,
       notice: historyStepNotice(direction, step.change),
+      undoOffer: null,
       ...(selectedDeviceId && !scene.devices.some((d) => d.id === selectedDeviceId)
         ? { selectedDeviceId: null }
         : {}),
@@ -1177,8 +1178,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   function noticeRemoved(id: string): void {
     const text = `Removed ${id}`;
     set({
-      notice: text,
-      noticeAction: { label: "Undo", run: () => void get().undo(), forNotice: text },
+      undoOffer: { text, label: "Undo", run: () => void get().undo() },
     });
   }
 
@@ -1616,7 +1616,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     busy: null,
     error: null,
     notice: null,
-    noticeAction: null,
+    undoOffer: null,
     undoDepth: 0,
     redoDepth: 0,
     solveProgress: null,
@@ -1701,7 +1701,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           // scene reload (split) or reopen while Ctrl+Z still worked.
           undoDepth: 0,
           redoDepth: 0,
-          noticeAction: null,
+          undoOffer: null,
           solveProgress: null,
           highlightedWaypoint: null,
           selection: [],
@@ -4127,7 +4127,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     captureAgentViews: (meshName) => (agentCapture ? agentCapture(meshName) : []),
 
     dismissError: () => set({ error: null }),
-    dismissNotice: () => set({ notice: null, noticeAction: null }),
+    dismissNotice: () => set({ notice: null }),
+    dismissUndoOffer: () => set({ undoOffer: null }),
     notify: (message) => set({ notice: message }),
     notifyError: (message) => set({ error: message }),
     withBusy: async <T>(label: string, fn: () => Promise<T>): Promise<T> => {

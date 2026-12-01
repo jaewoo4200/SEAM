@@ -18,6 +18,10 @@ import {
   deleteKeyTarget,
   historyShortcut,
 } from "./utils/sceneShortcuts";
+import { visibleToast } from "./utils/toastView";
+
+/** How long a success notice and the deletion's Undo offer stay up. */
+const NOTICE_TIMEOUT_MS = 5000;
 
 // Guard against React 18 StrictMode double-mount kicking off two boots.
 let booted = false;
@@ -40,7 +44,8 @@ export default function App() {
   const dismissError = useAppStore((s) => s.dismissError);
   const dismissNotice = useAppStore((s) => s.dismissNotice);
   const setImportOpen = useAppStore((s) => s.setImportOpen);
-  const noticeAction = useAppStore((s) => s.noticeAction);
+  const undoOffer = useAppStore((s) => s.undoOffer);
+  const dismissUndoOffer = useAppStore((s) => s.dismissUndoOffer);
   const undo = useAppStore((s) => s.undo);
   const redo = useAppStore((s) => s.redo);
   const undoDepth = useAppStore((s) => s.undoDepth);
@@ -69,9 +74,16 @@ export default function App() {
   // Success notices auto-dismiss; errors stay until acted on (store contract).
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => dismissNotice(), 5000);
+    const t = setTimeout(() => dismissNotice(), NOTICE_TIMEOUT_MS);
     return () => clearTimeout(t);
   }, [notice, dismissNotice]);
+  // The deletion's Undo offer has its own timer: later notices do not reset it.
+  useEffect(() => {
+    if (!undoOffer) return;
+    const t = setTimeout(() => dismissUndoOffer(), NOTICE_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [undoOffer, dismissUndoOffer]);
+  const toast = visibleToast({ error, notice, undoOffer });
 
   // Global keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y)
   // redo, Delete removes the selected device or actor. The rules live in
@@ -212,21 +224,30 @@ export default function App() {
           )}
         </div>
       )}
-      {(error || notice) && (
-        <div className={"toast " + (error ? "toast-error" : "toast-notice")}>
-          <span>{error ?? notice}</span>
-          {!error && noticeAction && noticeAction.forNotice === notice && (
+      {toast && (
+        <div className={"toast " + (toast.kind === "error" ? "toast-error" : "toast-notice")}>
+          <span>{toast.text}</span>
+          {toast.action && (
             <button
               className="toast-action"
               onClick={() => {
-                dismissNotice();
-                noticeAction.run();
+                dismissUndoOffer();
+                toast.action?.run();
               }}
             >
-              {noticeAction.label}
+              {toast.action.label}
             </button>
           )}
-          <button onClick={error ? dismissError : dismissNotice} title="Dismiss">
+          <button
+            onClick={
+              toast.kind === "error"
+                ? dismissError
+                : toast.kind === "offer"
+                  ? dismissUndoOffer
+                  : dismissNotice
+            }
+            title="Dismiss"
+          >
             ×
           </button>
         </div>

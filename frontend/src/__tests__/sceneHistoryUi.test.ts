@@ -15,6 +15,7 @@ import {
 } from "../utils/sceneShortcuts";
 import type { DeleteKeyInput, KeyTargetLike } from "../utils/sceneShortcuts";
 import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
+import { visibleToast } from "../utils/toastView";
 import type { EntityChange, SceneChangeSummary } from "../types/api";
 
 // ------------------------------------------------------------ fixtures
@@ -244,4 +245,24 @@ test("a held Ctrl+Z (key auto-repeat) steps once, not once per repeat", () => {
   assert.equal(historyShortcut({ ...base, repeat: false }), "undo");
   assert.equal(historyShortcut({ ...base, repeat: true }), null);
   assert.equal(historyShortcut({ ...base, shiftKey: true, repeat: true }), null);
+});
+
+const offer = { text: "Removed rx_002", label: "Undo", run: () => undefined };
+
+test("the deletion's Undo offer outlives a later notice such as an auto solve", () => {
+  const view = visibleToast({ error: null, notice: "Simulated 12 path(s)", undoOffer: offer });
+  assert.deepEqual(
+    view && { kind: view.kind, text: view.text, label: view.action?.label },
+    { kind: "offer", text: "Removed rx_002", label: "Undo" },
+  );
+});
+
+test("a plain notice carries no action and an error hides the offer", () => {
+  const plain = visibleToast({ error: null, notice: "Simulated 12 path(s)", undoOffer: null });
+  const failed = visibleToast({ error: "solve failed", notice: null, undoOffer: offer });
+  assert.equal(plain?.kind, "notice");
+  assert.equal(plain?.action, null);
+  assert.equal(failed?.kind, "error");
+  assert.equal(failed?.action, null);
+  assert.equal(visibleToast({ error: null, notice: null, undoOffer: null }), null);
 });
