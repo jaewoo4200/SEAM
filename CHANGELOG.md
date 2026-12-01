@@ -9,6 +9,33 @@ described in the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Undo no longer removes devices or empties the scene. Every solve, prune,
+  label and the first save of a template or imported project used to record
+  an undo step, so Undo first did nothing visible, then removed devices added
+  earlier, and finally restored the empty scaffold of the project. Undo now
+  steps only through authored edits (devices, actors, prims, configs,
+  environment, name, coordinates, assets), keeps the current result list, and
+  skips steps of older history rings that differ only in results. A new
+  project from the demo template starts with nothing to undo. The empty
+  scaffold of a template or imported project is never an undo target.
+- Undo can be undone: the scene an undo replaces goes onto a redo stack
+  (`<project>/redo/`, bounded like `history/`). Before, undo deleted what it
+  used.
+- Scene revisions only grow (`max(on-disk, request) + 1`), and `PUT /scene`
+  checks the revision under the store's scene lock. A stale tab could
+  overwrite an undo before, because the undo reused a revision number.
+
+### Added
+
+- `POST /api/projects/{id}/scene/undo` and `POST /api/projects/{id}/scene/redo`
+  return `{scene, change, undo_depth, redo_depth}`. `change` lists the
+  authored difference by id (devices, actors, prims: `added`, `removed`,
+  `changed`, capped at 20 ids, with full `*_count` totals) and
+  `fields_changed` for other scene fields. `GET /scene/history` adds
+  `redo_depth`. `POST /scene/restore` keeps its Scene response.
+
 ## [0.1.17] - 2026-12-01
 
 ### Added
