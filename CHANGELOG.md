@@ -34,7 +34,19 @@ described in the GitHub release notes.
   focus, never while a dialog is open, and the notice offers Undo.
 - The Undo button and Ctrl/Cmd+Z use the new undo route and the notice
   names what changed ("Undo: restored rx_002", "Undo: changed car_001").
-  An empty history is a notice, not an error.
+  An empty history is a notice, not an error. Holding Ctrl/Cmd+Z or
+  double-clicking Undo steps once, and a step waits for scene saves still
+  in flight. The Undo offer after a deletion stays for 5 s even when an Auto
+  recompute runs.
+- A solve finishing while you edit no longer drops the edit. The result
+  reference write of every solve (and prune, label) read the scene outside
+  the scene lock and wrote it back later, so a device added or an undo made
+  in between was overwritten.
+- A corrupt scene file recovers to the last scene the server wrote
+  (`<project>/recovery/scene.last-good.json`, refreshed on every save), then
+  to the undo history as before.
+- Redo refuses to run over an edit made meanwhile by an older SEAM version,
+  which does not know `redo/`.
 
 ### Added
 
