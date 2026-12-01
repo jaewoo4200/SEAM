@@ -842,3 +842,30 @@ def test_frame_rays_of_a_sionna_retrack_solve_without_symlinks(client, monkeypat
     assert resp.json()["paths"] == source["paths"]
     assert len(backend.dirs) == 3 and not any(d.exists() for d in backend.dirs)
     assert _tree(project_dir) == before
+
+
+def test_retrack_of_a_routed_run_keeps_its_receiver_route(client):
+    # PR #4 x #28: the GUI scenario form takes its RX route from
+    # metadata.trajectory_result_id; a retrack of a routed run must keep it,
+    # or a re-run from the loaded retrack solves with the RX fixed.
+    x, y, z = TRPS["trp6"]
+    route = client.post(f"/api/projects/{PID}/simulate/trajectory", json={
+        "config": MOCK_CFG, "ue_id": "trp6_rx", "start_m": [x, y, z],
+        "end_m": [x + 4.0, y, z], "num_points": 2, "dt_s": 0.5,
+    })
+    assert route.status_code == 200, route.text
+    route_id = route.json()["result_id"]
+    payload = {"config": MOCK_CFG, "num_frames": 3, "dt_s": 0.5, "include_paths": False,
+               "trajectory_result_id": route_id, "sensing": {"enabled": True, **THRESHOLD}}
+    run = client.post(f"/api/projects/{PID}/simulate/scenario", json=payload)
+    assert run.status_code == 200, run.text
+    run = run.json()
+    assert run["metadata"]["trajectory_result_id"] == route_id
+
+    retrack = _retrack(client, run["result_id"], detections=_rows_from_links(run))
+
+    assert retrack.status_code == 200, retrack.text
+    assert retrack.json()["metadata"]["trajectory_result_id"] == route_id
+    plain = _run(client, THRESHOLD, num_frames=3)
+    again = _retrack(client, plain["result_id"], detections=_rows_from_links(plain)).json()
+    assert "trajectory_result_id" not in again["metadata"]

@@ -506,7 +506,8 @@ def _result(setup: RetrackSetup, tracker: SensingTracker, frames: list[ScenarioF
     src_meta = source.metadata
     metadata: dict = {
         key: src_meta[key]
-        for key in ("frequency_hz", "num_frames", "dt_s", "num_actors")
+        for key in ("frequency_hz", "num_frames", "dt_s", "num_actors",
+                    "trajectory_result_id")
         if key in src_meta
     }
     metadata["engine"] = RETRACK_BACKEND
