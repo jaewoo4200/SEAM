@@ -2160,6 +2160,18 @@ class SensingTracker:
             nodes[dev.id] = ([float(c) for c in pos], [float(c) for c in vel])
         return nodes
 
+    def _frame_devices(
+        self, device_orientations: Optional[dict[str, list[float]]]
+    ) -> Optional[dict[str, Device]]:
+        """The run's devices whose orientation this frame overrides."""
+        if not device_orientations:
+            return None
+        return {
+            d.id: d.model_copy(update={"orientation_deg": list(device_orientations[d.id])})
+            for d in [*self.txs, *self.rxs]
+            if d.id in device_orientations
+        }
+
     def frame(
         self,
         frame_index: int,
@@ -2242,9 +2254,12 @@ class SensingTracker:
         map_bg = bg.h1 if bg is not None and bg.h1 is not None else (
             bg.h0 if bg is not None else None
         )
+        # The routed orientation (PR #4) also sets the synthesized direct
+        # path's element gains (#25); None without a route (v0.1.17).
+        frame_devices = self._frame_devices(device_orientations)
         if self._detector is not None:
             detections, links = self._detector.frame(
-                frame_index, echo_paths, map_bg, links, nodes=nodes
+                frame_index, echo_paths, map_bg, links, nodes=nodes, devices=frame_devices
             )
         elif self._direct is not None:
             # No map: the direct path only feeds the summary (and the export).
@@ -2255,7 +2270,8 @@ class SensingTracker:
                         if map_bg is not None
                         else None
                     )
-                    self._direct.link(own, tx.id, rx.id, nodes[tx.id], nodes[rx.id])
+                    self._direct.link(own, tx.id, rx.id, nodes[tx.id], nodes[rx.id],
+                                      devices=frame_devices)
         if self.options.pfa is not None:
             links = [
                 with_link_pd(r, self._pd_options, frame_index, k) for k, r in enumerate(links)

@@ -300,6 +300,39 @@ def test_in_run_cfar_map_synthesizes_the_direct_path_with_element_gains():
         iso + _expected_antenna_db(tx, rx), abs=1e-6)
 
 
+@pytest.mark.parametrize("detection", [{"mode": "cfar"}, None], ids=["cfar", "no-map"])
+def test_synthesized_direct_path_uses_the_routed_receiver_orientation(detection):
+    # PR #4 x #25: a routed RX turns to the route's orientation in the echo
+    # solves; the synthesized direct path must use the same pose. Authored
+    # facing away (yaw 0), the route turns it to face the TX (yaw 180).
+    from seam_studio.schemas.results import TrajectorySample
+    from seam_studio.services.scenario import ReceiverTrack
+
+    tx, rx = _panel("tx_a", "tx", 0.0, 0.0), _panel("rx_bi", "rx", 300.0, 0.0)
+    routed = rx.model_copy(update={"orientation_deg": [180.0, 0.0, 0.0]})
+    scene = Scene(scene_id="dp", devices=[tx, rx], actors=[_uav()])
+    sensing = {
+        "enabled": True, "waveform": GRID_S, "sensing_rx_ids": ["rx_bi"],
+        "direct_path": {"bistatic": {"mode": "reference_cancel", "residual_db": -40.0}},
+    }
+    if detection is not None:
+        sensing["detection"] = detection
+    request = ScenarioSimulateRequest(num_frames=1, dt_s=0.5, include_paths=False,
+                                      trajectory_result_id="route", sensing=sensing)
+    track = ReceiverTrack(samples=[TrajectorySample(
+        time_s=0.0, ue_id="rx_bi", position=rx.position, orientation_deg=[180.0, 0.0, 0.0],
+    )], times=[0.0])
+    # Act
+    run = run_scenario(MockBackend(), Path("."), scene, load_default_library(),
+                       SimulationConfig(**MOCK_CFG), request, rx_tracks={"rx_bi": track})
+    # Assert
+    link = run.metadata["sensing"]["direct_path"]["links"]["tx_a>rx_bi"]
+    iso = -20 * math.log10(4 * math.pi * 300.0 * MOCK_CFG["frequency_hz"] / SPEED_OF_LIGHT)
+    assert _expected_antenna_db(tx, routed) - _expected_antenna_db(tx, rx) > 10.0
+    assert link["direct_power_db_before"] == pytest.approx(
+        iso + _expected_antenna_db(tx, routed), abs=1e-6)
+
+
 # ------------------------------------------------------------ DD-05 h0_frame carrier
 
 

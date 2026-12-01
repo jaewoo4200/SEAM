@@ -588,15 +588,20 @@ class SignalDetector:
     # ------------------------------------------------------------ per frame
 
     def _direct_h(
-        self, background: Optional[list[RayPath]], tx_id: str, rx_id: str, nodes: Optional[dict]
+        self, background: Optional[list[RayPath]], tx_id: str, rx_id: str, nodes: Optional[dict],
+        devices: Optional[dict[str, Device]] = None,
     ) -> np.ndarray:
         """The link's background channel with its direct path treated (#25),
-        recomputed when the background list or the link's nodes change."""
+        recomputed when the background list, the link's nodes or the
+        orientations of its devices change. ``devices``: the frame's devices
+        that differ from the authored ones (a routed RX's orientation)."""
         assert self.direct is not None
         tx, rx = self._node(nodes, tx_id), self._node(nodes, rx_id)
+        pair = {**self._devices, **(devices or {})}
         sig = (
             tuple(map(float, tx[0])), tuple(map(float, tx[1])),
             tuple(map(float, rx[0])), tuple(map(float, rx[1])),
+            *(tuple(pair[d].orientation_deg) if d in pair else None for d in (tx_id, rx_id)),
         )
         key = (tx_id, rx_id)
         cached = self._dp_h.get(key)
@@ -604,7 +609,7 @@ class SignalDetector:
             self.direct.observe(tx_id, rx_id, cached[3])
             return cached[2]
         own = _link_paths(background, tx_id, rx_id) if background is not None else None
-        paths, _, rec = self.direct.link(own, tx_id, rx_id, tx, rx, devices=self._devices)
+        paths, _, rec = self.direct.link(own, tx_id, rx_id, tx, rx, devices=pair)
         H = synthesize_cfr(paths, self.f_hz, self.t_s, self.tx_power[tx_id])
         self._dp_h[key] = (background, sig, H, rec)
         return H
@@ -636,9 +641,12 @@ class SignalDetector:
         background: Optional[list[RayPath]],
         reports: list[SensingLinkReport],
         nodes: Optional[dict] = None,
+        devices: Optional[dict[str, Device]] = None,
     ) -> tuple[list[SensingDetection], list[SensingLinkReport]]:
         """``nodes``: the frame's node id -> (position, velocity) (the
-        direct-path geometry, #25); None = the detector's devices."""
+        direct-path geometry, #25); None = the detector's devices.
+        ``devices``: frame devices replacing the authored ones (PR #4 routed
+        RX orientation) for the direct path's element gains."""
         reports = list(reports)
         by_link: dict[tuple[str, str], list[int]] = defaultdict(list)
         for j, r in enumerate(reports):
@@ -665,7 +673,7 @@ class SignalDetector:
                 h_bg = (
                     self._background_h(background, tx.id, rx.id)
                     if self.direct is None
-                    else self._direct_h(background, tx.id, rx.id, nodes)
+                    else self._direct_h(background, tx.id, rx.id, nodes, devices)
                 )
                 if h_bg is not None:
                     H = H + h_bg
