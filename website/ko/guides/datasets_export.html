@@ -449,7 +449,27 @@ footer{border-top:1px solid var(--line)}
       <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.ko.md">15분 튜토리얼</a> — 데이터셋 생성을 포함한 첫 세션
         전체 흐름.</li>
       <li><a href="sensing.html">레이더 센싱</a> — 센싱 데이터셋 내보내기(§10)와 AODT 내보내기의
-        sensing 소스.</li>
+        sensing 소스. 요약하면:
+        <ul>
+          <li>분할 단위는 <code>frame</code>(기본), <code>result</code>, <code>trajectory</code>입니다. 궤적 키에서 멈춰 있는 동반
+            타깃은 정지 타깃으로 들어가고, 재추적 결과는 그 재추적 사슬이 시작된 솔브 실행
+            (<code>metadata.retrack.root_result_id</code>)과 같은 단위를 씁니다. 중간 재추적이 지워졌거나
+            내보내지지 않아도 같습니다.</li>
+          <li><code>manifest.json</code>은 다른 zip 항목마다 sha256, 크기, 역할(<code>meta</code>, <code>combined</code>,
+            <code>observation</code>, <code>truth</code>)을 적습니다.</li>
+          <li><code>layout: "separate"</code>는 <code>observations.*</code>(측정값은 <code>detected</code>가 아니면 NaN),
+            <code>observations_detections.*</code>(참값 무관 저장 CFAR 검출만. 규칙은 매니페스트의
+            <code>detections</code>. <code>detection_index</code>는 프레임의 참값 무관 부분집합 안에서 그 행의 순위라
+            파일이 오라클 게이트에 좌우되지 않음), <code>truth.*</code>, <code>truth_summary.json</code>(참값으로 채점한 실행 통계, 라벨 균형,
+            결과별로 빠진 게이트 강제 검출 수)을 씁니다. 이 매니페스트에는 실행 옵션과 레이더
+            상수만 남습니다. 관측 행은 여전히 링크 레이아웃을 따르고, <code>detected</code>는 오라클
+            측정 모델에서 옵니다.</li>
+          <li>README는 레이아웃과 분할 단위를 따르고, 빠른 시작 예제는 관측 열
+            <code>measured_range_m</code> / <code>measured_doppler_hz</code>로 학습합니다.</li>
+          <li>채널 텐서(<code>include_channel</code>)의 합성 직접 경로는 장면 장치의 소자 이득을 싣고,
+            재추적 결과는 거절합니다.</li>
+        </ul>
+      </li>
       <li><a href="playback_dashboard.html">재생 대시보드</a> — GT 대 DT 재생 팩, AODT 내보내기의
         <code>playback</code> 소스.</li>
     </ul>

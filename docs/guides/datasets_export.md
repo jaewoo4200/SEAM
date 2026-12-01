@@ -317,6 +317,28 @@ has its own camera button that saves the POV frame as a full-resolution PNG.
 - [15-minute tutorial](../../TUTORIAL.md) — the full first-session loop,
   including dataset generation.
 - [Radar sensing](sensing.md) — the sensing dataset export (§10) and the
-  sensing source of the AODT export.
+  sensing source of the AODT export. In short:
+  - split units `frame` (default), `result` and `trajectory`; a parked
+    co-target counts as static in the trajectory key, and a retrack result
+    shares the unit of the solved run its chain of retracks started from
+    (`metadata.retrack.root_result_id`), also when an intermediate retrack
+    is deleted or not exported;
+  - `manifest.json` lists every other zip entry with its sha256, size and
+    role (`meta`, `combined`, `observation`, `truth`);
+  - `layout: "separate"` writes `observations.*` (measured values NaN
+    unless `detected`), `observations_detections.*` (only the truth-blind
+    stored CFAR detections, the rule in the manifest's `detections`;
+    `detection_index` is the row's rank in the frame's truth-blind subset,
+    so the file does not depend on the oracle gate),
+    `truth.*` and `truth_summary.json` (the truth-scored run statistics,
+    the label balance and the per-result count of gate-forced detections
+    left out); its manifest keeps only the run options and radar
+    constants. The observation rows still follow the links layout, and
+    `detected` comes from the oracle measurement model;
+  - the README follows the layout and the split unit, and its quick-start
+    example trains on the observation columns `measured_range_m` /
+    `measured_doppler_hz`;
+  - the channel tensors (`include_channel`) carry a synthesized direct path
+    with the scene devices' element gains, and refuse a retrack result.
 - [Playback dashboard](playback_dashboard.md) — GT-vs-DT playback packs, the
   `playback` source of the AODT export.

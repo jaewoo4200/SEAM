@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Optional
 
 from seam_studio.services import solve_ctx
+from seam_studio.services import solver_inputs as si
 from seam_studio.schemas.actors import (
     ActorState,
     ScenarioDeviceState,
@@ -43,7 +44,11 @@ from seam_studio.schemas.materials import RFMaterialLibrary
 from seam_studio.schemas.results import RayPath, TrajectoryResultSet, TrajectorySample
 from seam_studio.schemas.scene import Actor, Scene
 from seam_studio.schemas.simulation import SimulationConfig
-from seam_studio.services.simulation_backends.base import RayTracingBackend
+from seam_studio.services.simulation_backends.base import (
+    RayTracingBackend,
+    collapse_thickness_notes,
+    repeats_thickness_note,
+)
 from seam_studio.services.simulation_backends.sionna_backend import noise_floor_dbm
 
 
@@ -444,6 +449,29 @@ def _solve_frame_paths(
     return backend.simulate_paths(project_dir, frame_scene, library, config)
 
 
+def _moved_device(
+    dev, device_positions: dict, device_velocities: dict,
+    device_orientations: Optional[dict] = None,
+):
+    """``dev`` at its frame position / velocity (riders move with their actor)
+    and, for a receiver routed by a trajectory, its frame orientation."""
+    orientations = device_orientations or {}
+    if (
+        dev.id not in device_positions
+        and dev.id not in device_velocities
+        and dev.id not in orientations
+    ):
+        return dev
+    update: dict = {}
+    if dev.id in device_positions:
+        update["position"] = [float(c) for c in device_positions[dev.id]]
+    if dev.id in device_velocities:
+        update["velocity_m_s"] = [float(c) for c in device_velocities[dev.id]]
+    if dev.id in orientations:
+        update["orientation_deg"] = [float(c) for c in orientations[dev.id]]
+    return dev.model_copy(update=update)
+
+
 def _merge_sensing_warnings(
     warnings: list[str], sensing_warnings: list[str], frame_index: int, seen: set[str]
 ) -> None:
@@ -453,6 +481,11 @@ def _merge_sensing_warnings(
         if w in seen:
             continue
         seen.add(w)
+        # #33: the null-thickness note names materials, not solves; the echo,
+        # comm-with-targets and background solves repeat the frame-0 comm
+        # solve's note under their prefixes, so keep one per run.
+        if repeats_thickness_note(w, warnings):
+            continue
         warnings.append(
             f"sensing: {w}" if frame_index == 0 else f"sensing frame {frame_index}: {w}"
         )
@@ -525,6 +558,10 @@ def run_scenario(
     frames: list[ScenarioFrame] = []
     frame_doppler_spread: list[Optional[float]] = []
     seen_sensing_warnings: set[str] = set()
+    # solver_inputs (#34): frame 0's comm-path solve, then per frame the
+    # device / target states (diffed into metadata["solver_inputs"]["frames"]).
+    paths_inputs: Optional[dict] = None
+    frame_states = si.FrameDiffer()
     for i in range(request.num_frames):
         solve_ctx.tick(i, request.num_frames)
         t = i * request.dt_s
@@ -552,6 +589,7 @@ def run_scenario(
         )
         if i == 0:
             warnings.extend(result.warnings)
+            paths_inputs = result.metadata.get("solver_inputs")
         # Per-frame Doppler spread [Hz]: power-weighted std of per-path Doppler
         # across every path in the frame (backend supplies doppler_hz aligned to
         # result.paths). None when nothing moves or the backend has no Doppler.
@@ -577,6 +615,20 @@ def run_scenario(
                 device_orientations=device_orientations,
             )
             _merge_sensing_warnings(warnings, sensing_warnings, i, seen_sensing_warnings)
+        # Every selected device in frame 0; later only those riding an actor
+        # (the others cannot move).
+        frame_states.add(
+            i, t,
+            [
+                si.device_entry(
+                    _moved_device(d, device_positions, device_velocities, device_orientations)
+                )
+                for d in [*txs, *rxs]
+                if i == 0 or d.id in device_positions or d.id in device_velocities
+                or d.id in device_orientations
+            ],
+            list(tracker.last_targets) if tracker is not None else [],
+        )
         frames.append(
             ScenarioFrame(
                 time_s=t,
@@ -609,12 +661,18 @@ def run_scenario(
     if tracker is not None:
         metadata["sensing"] = tracker.summary(frames)
         warnings.extend(tracker.run_warnings())
+    inputs = si.merge([paths_inputs, tracker.solver_inputs() if tracker is not None else None])
+    if inputs is not None:
+        inputs["frames"] = frame_states.frames
+        if frame_states.cut:
+            inputs["frames_truncated"] = frame_states.cut
+        metadata["solver_inputs"] = inputs
 
     return ScenarioResultSet(
         result_id="unsaved",
         backend=backend.name,
         simulation_config_id=config.id,
         frames=frames,
-        warnings=warnings,
+        warnings=collapse_thickness_notes(warnings),
         metadata=metadata,
     )

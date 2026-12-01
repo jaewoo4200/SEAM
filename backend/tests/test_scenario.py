@@ -583,3 +583,39 @@ def test_uav_actor_defaults_and_altitude() -> None:
     )
     # Per-waypoint z is preserved verbatim — climbing/descending flight paths.
     assert [wp[2] for wp in flying.trajectory.waypoints] == [30.0, 40.0, 35.0]
+
+
+def test_routed_receiver_orientation_reaches_solver_inputs_frames(tmp_path):
+    # Trial merge of PR #4 with v0.1.17: metadata.solver_inputs.frames must
+    # record the routed receiver's per-frame orientation the solve used.
+    from seam_studio.schemas.results import TrajectoryResultSet, TrajectorySample
+    from seam_studio.services.scenario import receiver_tracks
+
+    scene = _scene_with_actor()
+    route = TrajectoryResultSet(
+        result_id="route", backend="mock", simulation_config_id="c", ue_id="rx_001",
+        samples=[
+            TrajectorySample(time_s=0.0, ue_id="rx_001", position=[8, 0, 1.5],
+                             orientation_deg=[0, 0, 0]),
+            TrajectorySample(time_s=1.0, ue_id="rx_001", position=[8, 4, 1.5],
+                             orientation_deg=[90, 0, 0]),
+        ],
+    )
+    config = SimulationConfig(backend="mock")
+    result = run_scenario(
+        MockBackend(), tmp_path, scene, RFMaterialLibrary(), config,
+        ScenarioSimulateRequest(num_frames=3, dt_s=0.5, trajectory_result_id="route"),
+        rx_tracks=receiver_tracks(scene, route),
+    )
+    recorded = {
+        frame["frame_index"]: dev["orientation"]
+        for frame in result.metadata["solver_inputs"]["frames"]
+        for dev in frame.get("devices", [])
+        if dev["id"] == "rx_001"
+    }
+    used = [
+        next(d.orientation_deg for d in f.device_states if d.id == "rx_001")
+        for f in result.frames
+    ]
+    assert used == [[0.0, 0.0, 0.0], [90.0, 0.0, 0.0], [90.0, 0.0, 0.0]]
+    assert recorded == {0: [0.0, 0.0, 0.0], 1: [90.0, 0.0, 0.0], 2: [90.0, 0.0, 0.0]}

@@ -28,11 +28,13 @@ from seam_studio.schemas.scene import Prim, Scene
 from seam_studio.schemas.sensing import SensingSimulateRequest
 from seam_studio.schemas.simulation import BeamformingRequest, SimulationConfig
 from seam_studio.services import atmosphere
+from seam_studio.services import solver_inputs as si
 from seam_studio.services.sensing import (
     SENSING_PATH_PREFIX,
     ResolvedSensingTarget,
     actor_velocities_t0,
     bistatic_radar_gain_db,
+    echo_model,
     target_summary,
     with_rider_velocities,
 )
@@ -314,7 +316,43 @@ class MockBackend(RayTracingBackend):
                 "num_tx": len(txs),
                 "num_rx": len(rxs),
                 "engine": ENGINE,
+                "solver_inputs": self._solver_inputs(
+                    project_dir, scene, library, config, txs, rxs,
+                    si.solver_entry(
+                        "MockPaths", "paths",
+                        {"los": config.los, "reflection": config.reflection,
+                         "max_depth": config.max_depth},
+                        deterministic=True, seed=None,
+                        tx_ids=[d.id for d in txs], rx_ids=[d.id for d in rxs],
+                        engine=ENGINE,
+                    ),
+                ),
             },
+        )
+
+    def _solver_inputs(
+        self,
+        project_dir: Path,
+        scene: Scene,
+        library: RFMaterialLibrary,
+        config: SimulationConfig,
+        txs: list[Device],
+        rxs: list[Device],
+        solver: dict,
+        targets: Optional[list[ResolvedSensingTarget]] = None,
+    ) -> dict:
+        """metadata["solver_inputs"] (#34): the mock solves the scene and
+        library directly (the projection is recorded when one exists) and
+        traces no actor geometry (no actors entry)."""
+        return si.block(
+            backend=self.name,
+            frequency_hz=config.frequency_hz,
+            projection=si.projection_block(project_dir),
+            radio_materials=si.library_materials(scene, library),
+            solvers=[solver],
+            arrays=si.arrays_block(txs, rxs),
+            devices=[si.device_entry(d) for d in [*txs, *rxs]],
+            targets=[si.target_entry(t) for t in targets or []],
         )
 
     def _los_path(
@@ -508,6 +546,18 @@ class MockBackend(RayTracingBackend):
         result.paths = paths
         result.warnings = list(result.warnings) + warnings
         result.metadata["doppler_hz"] = doppler
+        # Keep solver_inputs the last key, as on every other result.
+        inputs = result.metadata.pop("solver_inputs", None)
+        if inputs is not None:
+            inputs["targets"] = [si.target_entry(t) for t in targets] if hypothesis == "h1" else []
+            result.metadata["solver_inputs"] = inputs
+        si.set_role(
+            result.metadata, f"background_{hypothesis}",
+            material_scales=(
+                {k: [float(v[0]), float(v[1])] for k, v in sorted(material_scales.items())}
+                if material_scales else None
+            ),
+        )
         return result
 
     # ------------------------------------------------------------ sensing
@@ -586,6 +636,22 @@ class MockBackend(RayTracingBackend):
                 "num_targets": len(targets),
                 "engine": ENGINE,
                 "sensing_model": "bistatic-radar-equation",
+                # The mock is deterministic whatever is asked; the request's
+                # flags are recorded as on Sionna (#32(a), #32(c)).
+                "echo_model": echo_model(self.name),
+                "rcs_solver": {"deterministic": bool(request.rcs_solver.deterministic)},
+                "path_solver": {"deterministic": bool(config.deterministic)},
+                "solver_inputs": self._solver_inputs(
+                    project_dir, scene, library, config, txs, rxs,
+                    si.solver_entry(
+                        "MockRadarEquation", "echo", {"los": config.los},
+                        deterministic=True, seed=int(config.seed),
+                        tx_ids=[d.id for d in txs], rx_ids=[d.id for d in rxs],
+                        engine=ENGINE,
+                        requested_deterministic=bool(request.rcs_solver.deterministic),
+                    ),
+                    targets,
+                ),
             },
         )
 

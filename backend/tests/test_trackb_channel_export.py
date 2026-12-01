@@ -115,12 +115,16 @@ def test_default_export_is_the_v0115_one(client):
     assert body["channel_elements"] == 0
     zf = _zip(client, body)
     manifest = json.loads(zf.read("manifest.json"))
-    assert list(manifest) == V0115_MANIFEST_KEYS and manifest["schema_version"] == 1
+    # v0.1.17 (#29): + the sha256 / size / role of every other entry.
+    assert list(manifest) == V0115_MANIFEST_KEYS + ["files"] and manifest["schema_version"] == 1
+    assert list(manifest["files"]) == body["files"][1:]
     assert [c["name"] for c in manifest["columns"]["echoes"]] == V0115_ECHO_COLUMNS
     assert list(_npz(zf, "echoes.npz").files) == V0115_ECHO_COLUMNS
     assert set(manifest["conventions"]) == {
         "frame", "angles", "azimuth", "elevation", "arrival", "doppler", "snr_db", "missing",
         "association",
+        # v0.1.17 (#36): always.
+        "link_rule",
     }
     reason = next(c for c in manifest["columns"]["links"] if c["name"] == "reason")
     assert reason["description"] == "detected / no_echo / below_threshold / mti_rejected"
@@ -131,7 +135,7 @@ def test_default_export_is_the_v0115_one(client):
     _trackb_run(client)
     body = _export(client).json()
     manifest = json.loads(_zip(client, body).read("manifest.json"))
-    assert list(manifest) == V0115_MANIFEST_KEYS and manifest["schema_version"] == 1
+    assert list(manifest) == V0115_MANIFEST_KEYS + ["files"] and manifest["schema_version"] == 1
     assert "oracle gate" in manifest["conventions"]["detection"]
     reason = next(c for c in manifest["columns"]["links"] if c["name"] == "reason")
     assert reason["description"].endswith("/ cfar_miss")

@@ -33,6 +33,79 @@ if TYPE_CHECKING:
 # canonical "<backend>_<kind>_<nnn>" id when the result is stored.
 UNSAVED_RESULT_ID = "unsaved"
 
+# #33: a solve whose projection binds materials with a null library slab
+# thickness names them in one note. Every Sionna solve of a run (comm,
+# echo, background, beamforming) emits the same note, so run services keep
+# one per run (repeats_thickness_note). The text is the contract the docs
+# quote.
+_THICKNESS_NOTE_HEAD = "rf: material "
+_THICKNESS_NOTE_TAIL = " has no thickness; solver default 0.1 m used"
+
+
+def null_thickness_note(material_ids) -> str:
+    """The #33 run note for these material ids (sorted, deduplicated)."""
+    return f"{_THICKNESS_NOTE_HEAD}{', '.join(sorted(set(material_ids)))}{_THICKNESS_NOTE_TAIL}"
+
+
+def _thickness_note_core(warning: str) -> Optional[str]:
+    """The note itself inside a warning that may carry relay prefixes
+    ("comm paths: ", "background: ", "sensing: ", ...), else None."""
+    if not warning.endswith(_THICKNESS_NOTE_TAIL):
+        return None
+    start = warning.find(_THICKNESS_NOTE_HEAD)
+    return warning[start:] if start >= 0 else None
+
+
+def _thickness_note_ids(warning: str) -> Optional[frozenset[str]]:
+    """The material ids a #33 note names (any prefix), else None."""
+    core = _thickness_note_core(warning)
+    if core is None:
+        return None
+    body = core[len(_THICKNESS_NOTE_HEAD):len(core) - len(_THICKNESS_NOTE_TAIL)]
+    return frozenset(part.strip() for part in body.split(",") if part.strip())
+
+
+def repeats_thickness_note(warning: str, reported) -> bool:
+    """True when ``warning`` is a #33 note (any prefix) and the notes already
+    in ``reported`` (any prefix) name every one of its materials.
+
+    The solves of one run need not name the same list: an echo or background
+    solve hides the sensing targets' meshes and so leaves out a material only
+    they use. A note naming a subset of what was reported is a repeat."""
+    ids = _thickness_note_ids(warning)
+    if ids is None:
+        return False
+    named: set[str] = set()
+    for other in reported:
+        named |= _thickness_note_ids(other) or frozenset()
+    return bool(named) and ids <= named
+
+
+def collapse_thickness_notes(warnings) -> list[str]:
+    """One #33 note per run, naming every material any solve of the run named.
+
+    The first note keeps its place and prefix and gets the union of the ids;
+    later notes are dropped. Other warnings keep their order. Returns a new
+    list."""
+    kept: list[str] = []
+    named: set[str] = set()
+    first: Optional[int] = None
+    for warning in warnings:
+        ids = _thickness_note_ids(warning)
+        if ids is None:
+            kept.append(warning)
+            continue
+        named |= ids
+        if first is None:
+            first = len(kept)
+            kept.append(warning)
+    if first is None:
+        return kept
+    head = kept[first]
+    prefix = head[:head.find(_THICKNESS_NOTE_HEAD)]
+    kept[first] = prefix + null_thickness_note(named)
+    return kept
+
 
 def _direction_angles_deg(dx: float, dy: float, dz: float) -> Optional[list[float]]:
     """[azimuth_deg, elevation_deg] of a direction vector (Z-up), or None."""
@@ -177,7 +250,11 @@ class RayTracingBackend(abc.ABC):
         ``actor_states`` set = scenario frame mode: the caller owns every
         actor pose/velocity (absent = at rest) and has already moved the
         devices in ``scene``; None = the t = 0 snapshot."""
-        return self.simulate_paths(project_dir, scene, library, config)
+        from seam_studio.services.solver_inputs import set_role
+
+        result = self.simulate_paths(project_dir, scene, library, config)
+        set_role(result.metadata, "comm_with_targets")
+        return result
 
     def simulate_background(
         self,
@@ -215,6 +292,9 @@ class RayTracingBackend(abc.ABC):
                 f"the {self.name} backend cannot perturb radio materials; "
                 "material_scales ignored"
             ]
+        from seam_studio.services.solver_inputs import set_role
+
+        set_role(result.metadata, f"background_{hypothesis}")
         return result
 
     def radio_material_names(

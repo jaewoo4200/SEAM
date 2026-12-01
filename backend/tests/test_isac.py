@@ -740,11 +740,16 @@ _NEW_TX_FIELDS = (
     "elevations_deg", "comm_beam_elevation_deg", "sensing_beam_elevation_deg",
     "elevation_gap_deg", "ue_interference_sensing_dbm",
 )
+# Provenance keys every ISAC result carries since v0.1.17 (#32(c), #34).
+_V0117_METADATA_KEYS = ("echo_model", "solver_inputs")
 
 
 def _v0112_shape(result) -> dict:
-    """The result dump without the Phase C fields (asserted None)."""
+    """The result dump without the Phase C fields (asserted None) and the
+    v0.1.17 provenance metadata (asserted present)."""
     d = result.model_dump(mode="json")
+    for k in _V0117_METADATA_KEYS:
+        assert d["metadata"].pop(k) is not None, k
     for tx in d["txs"]:
         for k in _NEW_TX_FIELDS:
             assert tx.pop(k) is None, k

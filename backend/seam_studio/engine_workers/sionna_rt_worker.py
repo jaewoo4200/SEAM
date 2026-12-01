@@ -192,6 +192,22 @@ def _solver_kwargs(solver, job, warnings: list) -> dict:
     return kwargs
 
 
+def _path_solver(rt, job: dict, warnings: list) -> tuple:
+    """(PathSolver, deterministic flag it was built with). A job asking for
+    SimulationConfig.deterministic (v0.1.17) on a release whose PathSolver
+    has no such constructor flag keeps the default solver and says so."""
+    if not job.get("deterministic"):
+        return rt.PathSolver(), False
+    try:
+        return rt.PathSolver(deterministic=True), True
+    except TypeError:
+        warnings.append(
+            "engine worker: this sionna-rt PathSolver has no deterministic flag; "
+            "solved with its default"
+        )
+        return rt.PathSolver(), False
+
+
 def run(job: dict) -> dict:
     import numpy as np
 
@@ -238,8 +254,12 @@ def run(job: dict) -> dict:
         objid_to_material[int(obj.object_id)] = mat_id
     material_to_prims = job.get("material_to_prims", {})
 
-    solver = rt.PathSolver()
-    solved = solver(scene, **_solver_kwargs(solver, job, warnings))
+    solver, deterministic = _path_solver(rt, job, warnings)
+    solver_kwargs = _solver_kwargs(solver, job, warnings)
+    solved = solver(scene, **solver_kwargs)
+    # What this release was actually given (#34 solver_inputs records these,
+    # not the job's request).
+    applied = {"deterministic": deterministic, "solver_kwargs": solver_kwargs}
 
     def to_np(x):
         return np.asarray(x.numpy() if hasattr(x, "numpy") else x)
@@ -268,7 +288,7 @@ def run(job: dict) -> dict:
             if not squeeze:
                 warnings.append(f"engine worker: unexpected coefficient shape {a.shape}")
                 return {"ok": True, "engine_version": version, "paths": [],
-                        "warnings": warnings, "error": None}
+                        "warnings": warnings, "error": None, **applied}
             a = a.squeeze(axis=squeeze[0])
 
     vertices = to_np(solved.vertices) if hasattr(solved, "vertices") else None
@@ -366,7 +386,7 @@ def run(job: dict) -> dict:
                     "interactions": interactions,
                 })
     return {"ok": True, "engine_version": version, "paths": paths,
-            "warnings": warnings, "error": None}
+            "warnings": warnings, "error": None, **applied}
 
 
 def main() -> int:

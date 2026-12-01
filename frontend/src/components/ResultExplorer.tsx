@@ -22,18 +22,23 @@ import { UE_COLORS, samplesForUe, trajectorySteps, trajectoryUeIds } from "../tr
 import type { AbBaseline, ColorBy } from "../store/appStore";
 import type {
   AchievedPfa,
+  AssociationMethod,
   BackgroundMode,
   BeamformingResult,
+  BistaticDirectMode,
   ChannelAnalysisResult,
+  ColocatedDirectMode,
   DatasetInfo,
   DatasetGenerateRequest,
   DatasetSampling,
   LinkMetrics,
   PathResultSet,
   PathType,
+  ProcessModel,
   RadioMapResultSet,
   RadioMapSweepResult,
   RayPath,
+  RcsSeedPolicy,
   ResultSetRef,
   RFMaterialLibrary,
   ScenarioResultSet,
@@ -43,13 +48,23 @@ import type {
   SensingLinkReport,
   SensingResultSet,
   TargetEstimate,
+  TieBreak,
+  TrackFilter,
+  TrackingOptions,
   TrackStatus,
   TrajectoryResultSet,
   UERoute,
   Vec3,
 } from "../types/api";
 import { dopplerColor, sensingDopplerRange } from "../utils/dopplerColor";
-import { formatSensingChip, scenarioSensingSummary } from "../utils/scenarioSensing";
+import { ASSOCIATION_METHODS, TRACK_FILTERS } from "../types/api";
+import {
+  formatSensingChip,
+  planRetrack,
+  retrackFusion,
+  retrackMeta,
+  scenarioSensingSummary,
+} from "../utils/scenarioSensing";
 import { WAVEFORM_PRESETS, previewNumerology, type WaveformPresetId } from "../sensingDefaults";
 
 const SELECTED_COLOR = SELECTED_PATH_COLOR;
@@ -1308,6 +1323,7 @@ function ScenarioSensingSummaryTable({ summary }: { summary: ScenarioSensingSumm
           </table>
         </div>
       )}
+      {tracked && <TrackingExtrasLine summary={summary} />}
       {summary.sensing_rx_ids && summary.sensing_rx_ids.length > 0 && (
         <div
           className="results-meta"
@@ -1335,6 +1351,25 @@ function ScenarioSensingSummaryTable({ summary }: { summary: ScenarioSensingSumm
           {fmtOr(summary.wavelength_m != null ? summary.wavelength_m * 1000 : null, 1, " mm")}
         </span>
       </div>
+      {summary.echo_model && (
+        <div
+          className="results-meta"
+          title={
+            summary.echo_model.note + (summary.link_rule ? `\nLink reports: ${summary.link_rule}.` : "")
+          }
+        >
+          echo legs <span className="mono">{summary.echo_model.legs.join(" / ")}</span>
+          {!summary.echo_model.rotational_doppler && " · rigid body (no micro-Doppler)"}
+          {summary.rcs_seed_policy && (
+            <>
+              {" "}
+              · RCS seed <span className="mono">{summary.rcs_seed_policy.policy}</span> (base{" "}
+              <span className="mono">{summary.rcs_seed_policy.base_seed}</span>)
+            </>
+          )}
+        </div>
+      )}
+      {summary.direct_path && <DirectPathLine summary={summary.direct_path} />}
       <SignalLevelSummary summary={summary} />
     </>
   );
@@ -1453,6 +1488,36 @@ function SignalLevelSummary({ summary }: { summary: ScenarioSensingSummary }) {
 }
 
 /** Current frame: one line per target plus the collapsible link table. */
+const DIRECT_MODE_LABEL: Record<string, string> = {
+  keep: "kept",
+  ideal_cancel: "cancelled",
+  residual: "residual",
+  reference_cancel: "reference cancel",
+};
+
+/** metadata.sensing.direct_path (#25): the modes and, per link, the direct
+ *  path's power before / after the treatment (dB re the TX power). */
+function DirectPathLine({ summary }: { summary: NonNullable<ScenarioSensingSummary["direct_path"]> }) {
+  const fmt = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)} dB`);
+  const title = [
+    summary.note,
+    ...Object.entries(summary.links).map(
+      ([link, r]) =>
+        `${link} (${r.colocated ? "co-located" : "bistatic"}, ${r.source}): ` +
+        `${fmt(r.direct_power_db_before)} → ${fmt(r.direct_power_db_after)}`,
+    ),
+  ].join("\n");
+  const mode = (m: string, r: number) =>
+    DIRECT_MODE_LABEL[m] + (m === "residual" || m === "reference_cancel" ? ` ${r} dB` : "");
+  return (
+    <div className="results-meta" title={title}>
+      direct path · co-located{" "}
+      <span className="mono">{mode(summary.colocated.mode, summary.colocated.residual_db)}</span> ·
+      bistatic <span className="mono">{mode(summary.bistatic.mode, summary.bistatic.residual_db)}</span>
+    </div>
+  );
+}
+
 function ScenarioSensingReadout({ sensing }: { sensing: SensingFrame }) {
   const multiTarget = new Set(sensing.links.map((l) => l.target_id)).size > 1;
   return (
@@ -1477,6 +1542,11 @@ function ScenarioSensingReadout({ sensing }: { sensing: SensingFrame }) {
         <SensingLinkTable links={sensing.links} showTarget={multiTarget} />
       </Collapsible>
       {sensing.background_meta && <BackgroundFrameLine sensing={sensing} />}
+      {sensing.rcs_seed != null && (
+        <div className="results-meta" title="Seed of this frame's echo (RCS) solve (sensing.rcs_seed_policy)">
+          echo seed <span className="mono">{sensing.rcs_seed}</span>
+        </div>
+      )}
       {sensing.detections != null && (
         <Collapsible title={`CFAR detections (${sensing.detections.length})`}>
           <CfarDetectionTable detections={sensing.detections} links={sensing.links} />
@@ -1577,6 +1647,75 @@ const TRACK_STATUS_TITLE: Record<TrackStatus, string> = {
   lost: "dropped after too many frames without an accepted measurement",
 };
 
+const ASSOCIATION_LABEL: Record<AssociationMethod, string> = {
+  oracle: "Oracle (labels)",
+  nn: "NN",
+  gnn: "GNN",
+  jpda: "JPDA",
+};
+
+/** "N frames (N_eff 12.3 effective)": the ANEES interval is chi-square over
+ *  the effective sample N_eff = N (1 - rho) / (1 + rho) (lag-1 correlation);
+ *  runs stored before nees_n_eff existed show N only. */
+function neesSampleText(frames: number | undefined, nEff: number | null | undefined): string {
+  const n = `${frames ?? "—"} frames`;
+  return nEff != null ? `${n} (N_eff ${fmtOr(nEff, 1)} effective)` : n;
+}
+
+/** Run-level truth-free association (#26) and NIS / NEES consistency (#27)
+ *  of a tracked scenario; nothing for a v0.1.16-style run. */
+function TrackingExtrasLine({ summary }: { summary: ScenarioSensingSummary }) {
+  const assoc = summary.association;
+  const rows = summary.target_ids
+    .map((id) => [id, summary.targets[id]] as const)
+    .filter(([, t]) => t && (t.assoc_assigned != null || t.anees != null));
+  if (!assoc && rows.length === 0) return null;
+  return (
+    <>
+      {assoc && (
+        <div className="results-meta" title={assoc.note}>
+          association <span className="mono">{assoc.method.toUpperCase()}</span> · gate χ²{" "}
+          <span className="mono">{assoc.gate_chi2}</span> ({assoc.measurements.join(" + ")}) ·{" "}
+          {assoc.tracks_started} track(s) started, {assoc.false_tracks} false
+        </div>
+      )}
+      {rows.map(([id, t]) => (
+        <div
+          key={id}
+          className="results-meta"
+          title={
+            t.anees_interval_95
+              ? `ANEES 95 % interval over ${neesSampleText(t.nees_frames, t.nees_n_eff)}: ${fmtOr(t.anees_interval_95[0], 2)}–${fmtOr(t.anees_interval_95[1], 2)} (6 dof); position ${fmtOr(t.anees_pos_interval_95?.[0] ?? null, 2)}–${fmtOr(t.anees_pos_interval_95?.[1] ?? null, 2)} (3 dof${t.nees_pos_n_eff != null ? `, N_eff ${fmtOr(t.nees_pos_n_eff, 1)}` : ""})`
+              : undefined
+          }
+        >
+          <span className="mono">{id}</span>
+          {t.assoc_assigned != null && (
+            <>
+              {" "}
+              · taken {t.assoc_assigned}, misassoc. {t.assoc_misassociated ?? 0}, missed{" "}
+              {t.assoc_missed ?? 0}
+              {(t.duplicate_track_frames ?? 0) > 0 && (
+                <span title="Frames with more than one live track labelled with this target (the reported one has the most measurements that frame)">
+                  , duplicate-track frames {t.duplicate_track_frames}
+                </span>
+              )}
+            </>
+          )}
+          {t.anees != null && (
+            <>
+              {" "}
+              · ANEES {fmtOr(t.anees, 2)} (pos {fmtOr(t.anees_pos ?? null, 2)}) · NEES in 95 %{" "}
+              {fmtPct(t.nees_in_95 ?? 0)} · mean NIS {fmtOr(t.mean_nis ?? null, 1)} /{" "}
+              {fmtOr(t.mean_nis_dof ?? null, 1)} dof
+            </>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** EKF part of a frame's target line: status, filtered error (next to the
  *  fusion error), expected RMS error and accepted / gated measurements. */
 function TrackReadout({ e }: { e: TargetEstimate }) {
@@ -1584,13 +1723,26 @@ function TrackReadout({ e }: { e: TargetEstimate }) {
   const tip =
     `${TRACK_STATUS_TITLE[st] ?? st}` +
     ` · v err ${fmtOr(e.track_velocity_error_m_s, 2, " m/s")}` +
-    ` · ${e.track_updates ?? 0} update(s), ${e.track_gated ?? 0} gated`;
+    ` · ${e.track_updates ?? 0} update(s), ${e.track_gated ?? 0} gated` +
+    (e.track_id != null
+      ? `\n${e.track_id}: ${e.assoc_assigned ?? 0} measurement(s) taken, ` +
+        `${e.assoc_misassociated ?? 0} not this target's, ${e.assoc_missed ?? 0} link(s) missed (truth-scored)`
+      : "") +
+    (e.track_nees != null
+      ? `\nNEES ${fmtOr(e.track_nees, 2)} (6 dof) · position ${fmtOr(e.track_nees_pos, 2)} (3 dof)`
+      : "");
   return (
     <span className={"track-readout track-" + st} title={tip}>
       {" "}
       · EKF {st}
       {e.track_position_error_m != null && <> · err {fmtOr(e.track_position_error_m, 2, " m")}</>}
       {e.track_position_std_m != null && <> (σ {fmtOr(e.track_position_std_m, 2, " m")})</>}
+      {e.track_nis != null && (
+        <> · NIS {fmtOr(e.track_nis, 1)}/{e.track_nis_dof ?? 0}</>
+      )}
+      {e.assoc_misassociated != null && e.assoc_misassociated > 0 && (
+        <> · {e.assoc_misassociated} misassoc.</>
+      )}
     </span>
   );
 }
@@ -1744,6 +1896,13 @@ const BACKGROUND_HINT =
   "target actors, H1 keeps them as absorbers; static nodes solve once and reuse it. " +
   "The CFAR map adds H1 (else H0) to the echoes.";
 
+const DIRECT_PATH_HINT =
+  "Direct path in the CFAR map, the H0 calibration and the channel export (#25). Keep: the " +
+  "background's LoS as solved (v0.1.16): no leakage at an RX on the TX position, the full " +
+  "free-space leakage 1 µm to 1 m away. Ideal cancel removes it; residual / reference " +
+  "cancel leave it at its power + residual dB (a co-located RX without a solved LoS gets a " +
+  "-30 dB coupling; a bistatic RX without any background a free-space LoS)";
+
 const CFAR_HINT =
   "CA-CFAR (guard 1×1, train 8×4) on each link's Hann-windowed delay-Doppler map " +
   "(echo + background + thermal noise per RE); needs a waveform preset. With a " +
@@ -1805,10 +1964,30 @@ export function ScenarioSection() {
   // Demo's 3.5 GHz sensing config detect its drone out of the box.
   const [cpiPulses, setCpiPulses] = useState(4096);
   const [measurementNoise, setMeasurementNoise] = useState(false);
+  // v0.1.17 (#32(a), #17): RCSSolver determinism and the echo-solve seed.
+  const [rcsDeterministic, setRcsDeterministic] = useState(false);
+  const [rcsSeedPolicy, setRcsSeedPolicy] = useState<RcsSeedPolicy>("fixed");
+  // v0.1.17 (#25): direct path / TX leakage in the map; keep = v0.1.16.
+  const [coDirect, setCoDirect] = useState<ColocatedDirectMode>("keep");
+  const [coResidual, setCoResidual] = useState(-60);
+  const [biDirect, setBiDirect] = useState<BistaticDirectMode>("keep");
+  const [biResidual, setBiResidual] = useState(-40);
   const [trackingOn, setTrackingOn] = useState(false);
   const [accelSigma, setAccelSigma] = useState(2);
   const [gateChi2, setGateChi2] = useState(16);
   const [maxStd, setMaxStd] = useState(25);
+  // v0.1.17 (#26, #27): association, filter options, diagnostics, fusion tie-break.
+  const [association, setAssociation] = useState<AssociationMethod>("oracle");
+  const [assocGate, setAssocGate] = useState(9.21);
+  // association_measurements: both components (default, key not sent) or range only.
+  const [assocRangeOnly, setAssocRangeOnly] = useState(false);
+  const [rInflation, setRInflation] = useState(1);
+  const [trackFilter, setTrackFilter] = useState<TrackFilter>("ekf");
+  const [processModel, setProcessModel] = useState<ProcessModel>("dwna");
+  const [singerTau, setSingerTau] = useState(2);
+  const [diagnostics, setDiagnostics] = useState(false);
+  const [tieBreak, setTieBreak] = useState<TieBreak>("ground");
+  const retrackScenario = useAppStore((s) => s.retrackScenario);
   // Explicit radar receivers; empty = Auto (the key is not sent).
   const [sensingRxIds, setSensingRxIds] = useState<string[]>([]);
   // Track B (v0.1.16): waveform numerology, background solve, CFAR detection.
@@ -1875,6 +2054,37 @@ export function ScenarioSection() {
   const pickedRxIds = rxDevices.map((d) => d.id).filter((id) => sensingRxIds.includes(id));
   const autoColocated = autoRx.length > 0 && autoRx.length < rxDevices.length;
 
+  // The tracking block (v0.1.17 keys only when not at their defaults: a
+  // pre-v0.1.17 backend rejects unknown keys).
+  const trackingOptions = (): TrackingOptions => ({
+    enabled: true,
+    process_accel_sigma_m_s2: clampNum(accelSigma, 0.01, 1000, 2),
+    gate_chi2: clampNum(gateChi2, 0.1, 1e6, 16),
+    max_position_std_m: clampNum(maxStd, 0.1, 1e6, 25),
+    ...(association !== "oracle"
+      ? {
+          association,
+          association_gate_chi2: clampNum(assocGate, 0.1, 1e6, 9.21),
+          ...(assocRangeOnly ? { association_measurements: ["range" as const] } : {}),
+        }
+      : {}),
+    ...(rInflation !== 1 ? { r_inflation: clampNum(rInflation, 1e-3, 1e6, 1) } : {}),
+    ...(trackFilter !== "ekf" ? { filter: trackFilter } : {}),
+    ...(processModel !== "dwna"
+      ? { process_model: processModel, singer_tau_s: clampNum(singerTau, 1e-3, 1e6, 2) }
+      : {}),
+    ...(diagnostics ? { diagnostics: true } : {}),
+  });
+  const loadedSensing = scenario?.frames.some((f) => f.sensing != null) ?? false;
+  // Why the loaded run cannot give truth-free retrack rows (null = it can).
+  const retrackBlocked = useMemo(
+    () => (scenario && loadedSensing ? planRetrack(scenario, association).blocked : null),
+    [scenario, loadedSensing, association],
+  );
+  // The form is the authority: its tie-break is always sent (an omitted
+  // fusion would inherit the source run's).
+  const retrack = () => void retrackScenario(trackingOptions(), retrackFusion(tieBreak));
+
   const simulate = () =>
     void simulateScenario({
       num_frames: Math.round(clampNum(numFrames, 1, 500, 20)),
@@ -1895,6 +2105,17 @@ export function ScenarioSection() {
             ...(pickedRxIds.length > 0 ? { sensing_rx_ids: pickedRxIds } : {}),
             // Omitted at their defaults: a pre-v0.1.16 backend rejects unknown keys.
             ...(preset ? { waveform: preset.waveform } : {}),
+            // v0.1.17 keys, likewise omitted at their defaults.
+            ...(rcsDeterministic ? { rcs_solver: { deterministic: true } } : {}),
+            ...(rcsSeedPolicy !== "fixed" ? { rcs_seed_policy: rcsSeedPolicy } : {}),
+            ...(coDirect !== "keep" || biDirect !== "keep"
+              ? {
+                  direct_path: {
+                    colocated: { mode: coDirect, residual_db: clampNum(coResidual, -300, 0, -60) },
+                    bistatic: { mode: biDirect, residual_db: clampNum(biResidual, -300, 0, -40) },
+                  },
+                }
+              : {}),
             ...(effectiveBackground !== "off" ? { background: { mode: effectiveBackground } } : {}),
             ...(cfarActive
               ? {
@@ -1911,16 +2132,8 @@ export function ScenarioSection() {
                 }
               : {}),
             // Key omitted when off: a pre-v0.1.13 backend rejects unknown keys.
-            ...(trackingOn
-              ? {
-                  tracking: {
-                    enabled: true,
-                    process_accel_sigma_m_s2: clampNum(accelSigma, 0.01, 1000, 2),
-                    gate_chi2: clampNum(gateChi2, 0.1, 1e6, 16),
-                    max_position_std_m: clampNum(maxStd, 0.1, 1e6, 25),
-                  },
-                }
-              : {}),
+            ...(trackingOn ? { tracking: trackingOptions() } : {}),
+            ...(tieBreak !== "ground" ? { fusion: { tie_break: tieBreak } } : {}),
           }
         : null,
     });
@@ -2230,6 +2443,55 @@ export function ScenarioSection() {
             </span>
           </label>
           {!sensingAvailable && <p className="hint">{SENSING_TARGETLESS_HINT}.</p>}
+          <label className="solver-field" title={DIRECT_PATH_HINT}>
+            <span className="solver-field-label">Co-located leak</span>
+            <span className="solver-field-input">
+              <select
+                value={coDirect}
+                disabled={disabled}
+                onChange={(e) => setCoDirect(e.target.value as ColocatedDirectMode)}
+              >
+                <option value="keep">Keep (v0.1.16)</option>
+                <option value="ideal_cancel">Ideal cancel</option>
+                <option value="residual">Residual</option>
+              </select>
+              {coDirect === "residual" && (
+                <NumericInput
+                  min={-300}
+                  max={0}
+                  step={1}
+                  value={coResidual}
+                  disabled={disabled}
+                  onChange={setCoResidual}
+                  clamp={(v) => clampNum(v, -300, 0, -60)}
+                />
+              )}
+            </span>
+          </label>
+          <label className="solver-field" title={DIRECT_PATH_HINT}>
+            <span className="solver-field-label">Bistatic direct</span>
+            <span className="solver-field-input">
+              <select
+                value={biDirect}
+                disabled={disabled}
+                onChange={(e) => setBiDirect(e.target.value as BistaticDirectMode)}
+              >
+                <option value="keep">Keep (v0.1.16)</option>
+                <option value="reference_cancel">Reference cancel</option>
+              </select>
+              {biDirect === "reference_cancel" && (
+                <NumericInput
+                  min={-300}
+                  max={0}
+                  step={1}
+                  value={biResidual}
+                  disabled={disabled}
+                  onChange={setBiResidual}
+                  clamp={(v) => clampNum(v, -300, 0, -40)}
+                />
+              )}
+            </span>
+          </label>
           <label
             className={"solver-check" + (cfarActive ? " disabled" : "")}
             title={
@@ -2245,6 +2507,61 @@ export function ScenarioSection() {
               onChange={(e) => setMeasurementNoise(e.target.checked)}
             />
             Measurement noise
+          </label>
+          <label
+            className="solver-check"
+            title={
+              "RCSSolver(deterministic=True): the same frame gives bit-identical echo paths and " +
+              "powers on every run (more GPU memory). Off: the v0.1.16 solver (~1e-6 dB jitter, " +
+              "up to ~0.1 dB near beam nulls)"
+            }
+          >
+            <input
+              type="checkbox"
+              checked={rcsDeterministic}
+              disabled={disabled}
+              onChange={(e) => setRcsDeterministic(e.target.checked)}
+            />
+            Deterministic RCS solver
+          </label>
+          <label
+            className="solver-field"
+            title={
+              "Seed of each frame's echo (RCS) solve. Fixed: config seed every frame (v0.1.16) — a " +
+              "hovering TR 38.901 target with random components shows the same RCS draw every frame. " +
+              "Per frame / per CPI (one CPI per frame): a new SeedSequence draw per frame, recorded " +
+              "per frame. Comm paths and the background keep the config seed."
+            }
+          >
+            <span className="solver-field-label">RCS seed</span>
+            <span className="solver-field-input">
+              <select
+                value={rcsSeedPolicy}
+                disabled={disabled}
+                onChange={(e) => setRcsSeedPolicy(e.target.value as RcsSeedPolicy)}
+              >
+                <option value="fixed">Fixed (v0.1.16)</option>
+                <option value="per_frame">Per frame</option>
+                <option value="per_cpi">Per CPI</option>
+              </select>
+            </span>
+          </label>
+          <label
+            className="solver-field"
+            title="Fusion root tie-break without a prior (every frame's fusion, with or without tracking; Retrack loaded run always sends it). Ground: toward z = 0 for car / human actors (v0.1.16; uses the actor kind, i.e. oracle). Highest / Prior (z = 0): truth-free"
+          >
+            <span className="solver-field-label">Tie-break</span>
+            <span className="solver-field-input">
+              <select
+                value={tieBreak}
+                disabled={disabled}
+                onChange={(e) => setTieBreak(e.target.value as TieBreak)}
+              >
+                <option value="ground">Ground (actor kind)</option>
+                <option value="highest">Highest</option>
+                <option value="prior">Prior z = 0</option>
+              </select>
+            </span>
           </label>
           <label
             className="solver-check"
@@ -2307,15 +2624,170 @@ export function ScenarioSection() {
                   <span className="solver-unit">m</span>
                 </span>
               </label>
+              <label
+                className="solver-field"
+                title={
+                  "Oracle: the ray tracer's target labels pick each target's links (v0.1.16). NN / GNN / JPDA: " +
+                  "truth-free association of the unlabelled measurements (CFAR: per link the first " +
+                  "max_detections_per_link stored cells at their map peaks; threshold mode: the detected links, " +
+                  "whose SNR is the true one), R from their estimated SNR. A track starts from the free " +
+                  "measurements of G link ellipsoids: with G = 3 (or no 4 independent range sums) the fusion of " +
+                  "the strongest measurement per link; else 4 anchor ellipsoids whose root explains min(2, G − 4) " +
+                  "more, after chi-square range and Doppler fit tests"
+                }
+              >
+                <span className="solver-field-label">Association</span>
+                <span className="solver-field-input">
+                  <select
+                    value={association}
+                    disabled={disabled}
+                    onChange={(e) => setAssociation(e.target.value as AssociationMethod)}
+                  >
+                    {ASSOCIATION_METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {ASSOCIATION_LABEL[m]}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              {association !== "oracle" && (
+                <label
+                  className="solver-field"
+                  title="Gate on the innovation d² = νᵀS⁻¹ν of the gate components, χ² with one dof per component (9.21 = 99 % at 2 dof); a row without Doppler is gated at the same tail probability for its one dof"
+                >
+                  <span className="solver-field-label">Assoc. gate χ²</span>
+                  <span className="solver-field-input">
+                    <NumericInput
+                      step={1}
+                      value={assocGate}
+                      disabled={disabled}
+                      onChange={setAssocGate}
+                      clamp={(v) => clampNum(v, 0.1, 1e6, 9.21)}
+                    />
+                  </span>
+                </label>
+              )}
+              {association !== "oracle" && (
+                <label
+                  className="solver-field"
+                  title="Innovation components of the association gate (association_measurements). Range only drops the Doppler from the gate (one dof), a guide recipe for truth-free CFAR runs whose Doppler peaks scatter wide; the filter still updates with both"
+                >
+                  <span className="solver-field-label">Gate on</span>
+                  <span className="solver-field-input">
+                    <select
+                      value={assocRangeOnly ? "range" : "both"}
+                      disabled={disabled}
+                      onChange={(e) => setAssocRangeOnly(e.target.value === "range")}
+                    >
+                      <option value="both">Range + Doppler</option>
+                      <option value="range">Range only</option>
+                    </select>
+                  </span>
+                </label>
+              )}
+              <label
+                className="solver-field"
+                title="R = factor × the measurement variances (cell / √(2 SNR))². CFAR peaks scatter wider than that rule (Grid S Doppler ≈ 5×): ~25 keeps a truth-free CFAR track in its gates on the mock Grid S run; on Sionna NR maps it keeps one track but also takes clutter peaks, and the filter stays inconsistent (see the sensing guide; gating on range only is the other recipe)"
+              >
+                <span className="solver-field-label">R inflation</span>
+                <span className="solver-field-input">
+                  <NumericInput
+                    step={1}
+                    value={rInflation}
+                    disabled={disabled}
+                    onChange={setRInflation}
+                    clamp={(v) => clampNum(v, 1e-3, 1e6, 1)}
+                  />
+                  <span className="solver-unit">×</span>
+                </span>
+              </label>
+              <label
+                className="solver-field"
+                title="EKF: one linearization per scalar (v0.1.16); IEKF: 3 linearizations per scalar (1 = EKF); UKF: sigma points over the 6-D state (α 1, β 2, κ 0)"
+              >
+                <span className="solver-field-label">Filter</span>
+                <span className="solver-field-input">
+                  <select
+                    value={trackFilter}
+                    disabled={disabled}
+                    onChange={(e) => setTrackFilter(e.target.value as TrackFilter)}
+                  >
+                    {TRACK_FILTERS.map((f) => (
+                      <option key={f} value={f}>
+                        {f.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <label
+                className="solver-field"
+                title="DWNA: piecewise-constant white acceleration (v0.1.16). Singer: the position / velocity increments of a Gauss-Markov acceleration with time constant τ (no acceleration state)"
+              >
+                <span className="solver-field-label">Process</span>
+                <span className="solver-field-input">
+                  <select
+                    value={processModel}
+                    disabled={disabled}
+                    onChange={(e) => setProcessModel(e.target.value as ProcessModel)}
+                  >
+                    <option value="dwna">DWNA</option>
+                    <option value="singer">Singer</option>
+                  </select>
+                  {processModel === "singer" && (
+                    <>
+                      <NumericInput
+                        step={0.5}
+                        value={singerTau}
+                        disabled={disabled}
+                        onChange={setSingerTau}
+                        clamp={(v) => clampNum(v, 1e-3, 1e6, 2)}
+                      />
+                      <span className="solver-unit">s τ</span>
+                    </>
+                  )}
+                </span>
+              </label>
+              <label
+                className="solver-check"
+                title="Store each frame's posterior covariance, innovations, NIS and (evaluation, from the truth) NEES, with their run statistics"
+              >
+                <input
+                  type="checkbox"
+                  checked={diagnostics}
+                  disabled={disabled}
+                  onChange={(e) => setDiagnostics(e.target.checked)}
+                />
+                Diagnostics (NIS / NEES)
+              </label>
             </>
           )}
         </>
       )}
       {sensingActive && sensingAvailable && <p className="hint">{SENSING_TRACK_HINT}</p>}
+      {trackingOn && loadedSensing && retrackBlocked !== null && (
+        <p className="hint sensing-miss">
+          Retrack loaded run ({association.toUpperCase()}) is off: {retrackBlocked}.
+        </p>
+      )}
       <div className="panel-actions">
         <button className="primary" disabled={!projectId || disabled} onClick={simulate}>
           Simulate scenario
         </button>
+        {trackingOn && loadedSensing && (
+          <button
+            disabled={!projectId || disabled || retrackBlocked !== null}
+            title={
+              retrackBlocked !== null
+                ? `Retrack with ${association.toUpperCase()} is unavailable for the loaded run: ${retrackBlocked}`
+                : "Rerun only the fusion + tracker of the loaded scenario (no solve) with these tracking options and tie-break; stored as a new run (backend retrack). Oracle replays its labelled link reports; NN / GNN / JPDA send truth-free rows: its stored association measurements, else (CFAR) per link the first max_detections_per_link stored detections at their map peaks with the estimated SNR, else (threshold) its detected links"
+            }
+            onClick={retrack}
+          >
+            Retrack loaded run
+          </button>
+        )}
         {scenario && scenario.frames.length > 0 && (
           <>
             <button
@@ -4424,7 +4896,18 @@ function RunHistorySection() {
   const scenario = useAppStore((s) => s.scenario);
   const scenarioChip = useMemo(() => {
     const sum = scenarioSensingSummary(scenario);
-    return sum && scenario ? { id: scenario.result_id, text: formatSensingChip(sum) } : null;
+    const rt = retrackMeta(scenario);
+    return sum && scenario
+      ? {
+          id: scenario.result_id,
+          text:
+            (rt
+              ? `retrack ← ${rt.source_result_id} (${rt.association}, tie-break ` +
+                `${rt.fusion?.tie_break ?? "ground"}${rt.labels === "truth_gate" ? ", truth-gate labels" : ""}) · `
+              : "") +
+            formatSensingChip(sum),
+        }
+      : null;
   }, [scenario]);
   const sensingCoverage = useAppStore((s) => s.sensingCoverage);
   const coverageChip = useMemo(() => {
@@ -4437,6 +4920,7 @@ function RunHistorySection() {
   }, [sensingCoverage]);
   const runNote = (r: ResultSetRef): string | undefined => {
     if (r.kind === "scenario" && scenarioChip?.id === r.result_id) return scenarioChip.text;
+    if (r.kind === "scenario" && r.backend === "retrack") return "retrack (load for its source)";
     if (r.kind === "sensing_coverage" && coverageChip?.id === r.result_id) return coverageChip.text;
     return undefined;
   };

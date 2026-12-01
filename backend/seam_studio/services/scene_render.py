@@ -45,10 +45,20 @@ RENDER_DIR_REL = "export/renders"
 # </bsdf> collapses independently; DOTALL so nested <float>/<rgb> children
 # (which a diffuse would reject) are dropped.
 _RADIO_BSDF_RE = re.compile(
-    r'<bsdf\s+type="(?:radio-material|itu-radio-material)"([^>]*)>.*?</bsdf>',
+    r'<bsdf\s+type="(?:radio-material|itu-radio-material)"([^>]*)>(.*?)</bsdf>',
     re.DOTALL,
 )
 _ID_RE = re.compile(r'id="([^"]+)"')
+_RGB_TAG_RE = re.compile(r"<rgb\b[^>]*>")
+_VALUE_RE = re.compile(r'value="([^"]+)"')
+# Shared static ITU bsdfs ("mat-itu_concrete"). Since v0.1.17 the ones with a
+# slab thickness are itu-radio-material bsdfs carrying their preview color;
+# until v0.1.16 they were plain diffuse bsdfs that this pass left alone, so
+# their color must survive. Override variants ("...__ovr_<digest>") and actor
+# bsdfs ("mat-actor-<id>") were neutral gray before and stay gray.
+_STATIC_ITU_ID_RE = re.compile(r"^mat-itu_[A-Za-z0-9_]+$")
+_OVERRIDE_MARK = "__ovr_"
+_NEUTRAL_REFLECTANCE = "0.6 0.6 0.62"
 _EMITTER_RE = re.compile(r"<emitter\b", re.IGNORECASE)
 
 # A neutral white ambient so an RF projection (which never carries lights)
@@ -71,20 +81,42 @@ class RenderSceneError(RenderError):
     """The scene could not be compiled/loaded/rendered -> 400."""
 
 
+def _render_reflectance(bsdf_id: str | None, body: str) -> str:
+    """Diffuse reflectance for one neutralized radio bsdf.
+
+    A shared static ITU bsdf keeps the preview color of its ``color`` child;
+    every other radio bsdf (actors, override variants, constant materials)
+    renders in the neutral gray.
+    """
+    if bsdf_id is None or _OVERRIDE_MARK in bsdf_id:
+        return _NEUTRAL_REFLECTANCE
+    if not _STATIC_ITU_ID_RE.match(bsdf_id):
+        return _NEUTRAL_REFLECTANCE
+    for tag in _RGB_TAG_RE.findall(body):
+        if 'name="color"' not in tag:
+            continue
+        value = _VALUE_RE.search(tag)
+        if value:
+            return value.group(1)
+    return _NEUTRAL_REFLECTANCE
+
+
 def _neutralize_radio_materials(xml_text: str) -> str:
-    """Replace RF-only BSDFs with a neutral diffuse so plain Mitsuba can load.
+    """Replace RF-only BSDFs with a plain diffuse so plain Mitsuba can load.
 
     Preserves each BSDF ``id`` so the ``<ref id=... name="bsdf"/>`` on the
     shapes still resolves.
     """
 
     def repl(match: re.Match[str]) -> str:
-        attrs = match.group(1)
+        attrs, body = match.group(1), match.group(2)
         id_match = _ID_RE.search(attrs)
-        id_part = f' id="{id_match.group(1)}"' if id_match else ""
+        bsdf_id = id_match.group(1) if id_match else None
+        id_part = f' id="{bsdf_id}"' if bsdf_id else ""
+        reflectance = _render_reflectance(bsdf_id, body)
         return (
             f'<bsdf type="diffuse"{id_part}>'
-            '<rgb name="reflectance" value="0.6 0.6 0.62"/>'
+            f'<rgb name="reflectance" value="{reflectance}"/>'
             "</bsdf>"
         )
 

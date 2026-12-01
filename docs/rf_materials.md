@@ -95,18 +95,74 @@ the intended behavior once groups can split on parameter sets.
 
 ## Thickness semantics
 
-`thickness_m` is the slab thickness used for transmission loss through a
-surface modeled as a single-layer slab:
+`thickness_m` is the slab thickness `d` of Sionna's single-layer slab model
+(ITU-R P.2040-4 eqs. 43–44). It sets the transmission loss through a
+surface **and** its reflection coefficient: the slab's internal reflections
+add to the front-face Fresnel term, so a 0.30 m and a 0.10 m concrete slab
+reflect differently (|R|² −8.09 dB vs −7.49 dB at 3.5 GHz, normal
+incidence).
 
+- **Every compiled material reaches the solver with its thickness**
+  (v0.1.17, #33). Constant materials carry it in their `radio-material`
+  bsdf, actors and per-prim ITU variants in their `itu-radio-material`
+  bsdf. A static ITU group whose library thickness is set is written as an
+  `itu-radio-material` bsdf too (id `mat-itu_<type>`, with the `type`
+  string, the `thickness` float and the `color`); one with a `null`
+  thickness keeps the v0.1.16 plain `diffuse` bsdf. Sionna loads both
+  forms the same way, and the still render (`POST
+  /api/projects/{id}/render`) loads them too: it draws such a static
+  `mat-itu_<type>` bsdf in its preview `color`, as v0.1.16 drew the
+  `diffuse` form, while actor (`mat-actor-*`) and per-prim override-variant
+  bsdfs stay neutral gray as in v0.1.16. The compile manifest repeats
+  the thickness (`itu_solver_params.thickness_m`; `actors[].thickness_m`
+  for actors) and the backend sets it on the loaded material at solve
+  time. Before v0.1.17 every static ITU surface solved as Sionna's 0.1 m
+  default slab whatever the library said; the compiler stamp
+  (`compiler_version` 2 in `rf/compile_manifest.json`) recompiles such
+  projections once, with the warning `rf projection was written by an
+  older SEAM compiler (v0.1.17 adds the ITU slab thickness); recompiled
+  once, scene unchanged`. That warning appears only when the material
+  bindings and the visual files both still match the projection; when
+  either changed too, the recompile gives the v0.1.16 message for that
+  cause instead.
+- **A `null` thickness** (metal, ground, asphalt and the other ground
+  families in the default library) keeps Sionna's default slab,
+  `DEFAULT_THICKNESS` = 0.1 m — not a half-space. Each Sionna run (paths,
+  sensing, ISAC, scenario with or without comm paths, playback, alternate
+  engines too) reports one warning,
+  `rf: material <ids> has no thickness; solver default 0.1 m used`, that
+  names the static groups and actor materials (e.g. `metal` of the default
+  car or UAV) this applied to in any solve of the run: the union over its
+  solves. A solve that hides the sensing targets' meshes (the echo,
+  background and comm-with-targets solves, where the RCS model stands in
+  for them) leaves out a material only those targets use, so a sensing run
+  can name fewer materials than a paths run on the same scene; a material
+  that a visible actor or a static group still uses is named. Set a
+  thickness on the material (or a per-prim override) to choose the slab.
+- **Materials sharing one ITU built-in** (two library materials with the
+  same `itu_name`): the XML and the solver both take the thickness of the
+  first static group (without a per-prim thickness override) in compiled
+  group order (by group id), and a run warning names the two thicknesses
+  when the static groups' thicknesses differ. Actor materials appear in the
+  warning's list of materials sharing the built-in but never decide or
+  enter the thickness comparison. Scattering and XPD keep the v0.1.16 rule
+  and warning.
 - **Transmissive materials** (glass, brick, concrete, wood, vegetation)
   need a thickness from *somewhere* — the material default or a per-prim
   override. If a transmissive material ends up with no thickness anywhere,
   validation emits a `MISSING_THICKNESS` warning (a warning, not an error:
-  compilation proceeds and the backend applies its own fallback behavior).
-- **Non-transmissive materials** (metal, ground, asphalt) are treated as
-  reflective half-spaces; thickness is meaningless and left `null`.
+  compilation proceeds and the solve uses the 0.1 m default above).
 - Vegetation is a coarse effective-medium: its 1.0 m default thickness
   stands in for propagation through a foliage volume, not a solid wall.
+- What a paths, sensing, scenario, ISAC, sensing-coverage or H0-ensemble
+  run actually used is in its result: `metadata.solver_inputs.
+  radio_materials` lists every loaded material's εr, σ, scattering and XPD
+  coefficients and thickness as applied at the solve frequency (see the
+  [sensing guide](guides/sensing.md#solver-determinism-rcs-seeds-and-solver-inputs-v0117)).
+  Radio-map (coverage), mesh radio-map, trajectory, channel, playback and
+  retrack results carry no such block, and a paths run on an alternate
+  engine records `radio_materials: null` (the worker applies the materials
+  in its own environment and does not report them back).
 
 ## Editing materials
 

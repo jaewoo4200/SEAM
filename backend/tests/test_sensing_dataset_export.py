@@ -9,11 +9,19 @@ import json
 import math
 import sys
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from seam_studio.schemas.actors import ScenarioSimulateRequest
+from seam_studio.schemas.results import PathInteraction
+from seam_studio.schemas.sensing import SensingDatasetExportRequest
+from seam_studio.schemas.simulation import SimulationConfig
 from seam_studio.services import sensing_dataset_export
+from seam_studio.services.project_store import load_default_library
+from seam_studio.services.scenario import run_scenario
+from seam_studio.services.simulation_backends.mock_backend import MockBackend
 from seam_studio.services.sensing_dataset_export import (
     ECHO_COLUMNS,
     LINK_COLUMNS,
@@ -22,6 +30,41 @@ from seam_studio.services.sensing_dataset_export import (
 )
 
 from .test_sensing_track import MOCK_CFG, _ego_radar_scene, _trp_scene, _uav
+
+# #36 links of _MultipathBackend: the direct echo replaced by a weaker wall
+# bounce, a stronger wall bounce next to the direct echo, and no echo.
+MP_ONLY = ("trp1", "trp3_rx")
+MP_STRONGER = ("trp3", "trp4_rx")
+NO_ECHO = ("trp4", "trp6_rx")
+
+
+class _MultipathBackend(MockBackend):
+    """The mock with wall-bounce target echoes on chosen links (the mock
+    itself builds only direct echoes)."""
+
+    def simulate_sensing(self, *args, **kwargs):
+        result = super().simulate_sensing(*args, **kwargs)
+        paths = []
+        for p in result.paths:
+            link = (p.tx_id, p.rx_id)
+            if link == NO_ECHO:
+                continue
+            if link in (MP_ONLY, MP_STRONGER):
+                paths.append(_wall_copy(p, 6.0 if link == MP_STRONGER else -3.0))
+            if link != MP_ONLY:
+                paths.append(p)
+        return result.model_copy(update={"paths": paths})
+
+
+def _wall_copy(p, gain_db: float):
+    bounce = PathInteraction(type="reflection", prim_id="wall", point=[0.0, 0.0, 10.0])
+    return p.model_copy(update={
+        "path_id": p.path_id + "_wall",
+        "interactions": [bounce, *p.interactions],
+        "power_dbm": p.power_dbm + gain_db,
+        "path_gain_db": None if p.path_gain_db is None else p.path_gain_db + gain_db,
+        "delay_ns": p.delay_ns + 100.0,
+    })
 
 PID = "ds_api"
 C = 299_792_458.0
@@ -93,7 +136,8 @@ def test_links_rows_align_with_frames(client):
     assert body["zip_name"].startswith("sensing_dataset_") and body["zip_name"].endswith(".zip")
 
     zf = _zip(client, body)
-    assert zf.namelist() == body["files"]
+    # v0.1.17 (#29): manifest.json is the last entry (it holds the others' sha256).
+    assert sorted(zf.namelist()) == sorted(body["files"]) and zf.namelist()[-1] == "manifest.json"
     path = _project_dir() / body["export_dir"] / body["zip_name"]
     assert path.read_bytes() == client.get(body["download_url"]).content
     assert body["size_bytes"] == path.stat().st_size
@@ -142,8 +186,9 @@ def test_links_rows_align_with_frames(client):
     assert entry["scene_hash"] == result["metadata"]["scene_hash"] == entry["current_scene_hash"]
     assert entry["num_frames"] == 5 and entry["dt_s"] == 0.5 and entry["num_rows"] == 80
     assert [c["name"] for c in manifest["columns"]["links"]] == list(links.files)
+    # v0.1.17 (#29): the roles say what a receiver observes.
     assert {c["role"] for c in manifest["columns"]["links"]} == {
-        "meta", "feature", "label", "estimate", "track"
+        "meta", "observation", "truth", "label", "estimate"
     }
     assert "oracle" in manifest["conventions"]["association"]
     assert "allow_pickle=False" in zf.read("README.txt").decode()
@@ -203,6 +248,8 @@ def test_echoes_table_and_format_parity(client):
     assert int(echoes["reported"].sum()) == sum(
         1 for f in result["frames"] for r in f["sensing"]["links"] if r["path_id"]
     )
+    manifest = json.loads(zf.read("manifest.json"))
+    assert manifest["conventions"]["link_rule"].startswith("link SNR, range-sum and Doppler")
 
     for table, columns in (("links", LINK_COLUMNS), ("echoes", ECHO_COLUMNS)):
         ref = _npz(zf, f"{table}.npz")
@@ -224,6 +271,51 @@ def test_echoes_table_and_format_parity(client):
             else:
                 assert text == [str(v) for v in want.tolist()]
                 assert got_pq.tolist() == want.tolist()
+
+
+def test_link_rows_report_the_link_rule_pick_with_multipath_and_no_echo_links(tmp_path):
+    """#36 through the export: every links row reports the strongest direct
+    echo of its link, else the strongest echo of any kind, and its multipath
+    flag says which; the data holds a multipath-only link, a link whose
+    stronger echo is multipath, and a link without echo."""
+    # Arrange
+    scene = _trp_scene()
+    request = ScenarioSimulateRequest(num_frames=2, dt_s=0.5, include_paths=False,
+                                      sensing={"enabled": True, "cpi_pulses": 4096})
+    result = run_scenario(_MultipathBackend(), Path("."), scene, load_default_library(),
+                          SimulationConfig(**MOCK_CFG), request)
+    result = result.model_copy(update={"result_id": "mp"})
+    # Act
+    out = sensing_dataset_export.export_sensing_dataset(
+        tmp_path, PID, scene, [sensing_dataset_export.DatasetSource(result)],
+        SensingDatasetExportRequest(),
+    )
+    with zipfile.ZipFile(tmp_path / out["export_dir"] / out["zip_name"]) as zf:
+        links = _npz(zf)
+    # Assert
+    seen = set()
+    k = 0
+    for frame in result.frames:
+        for report in frame.sensing.links:
+            mine = [p for p in frame.sensing.echoes
+                    if (p.tx_id, p.rx_id, p.target_id)
+                    == (report.tx_id, report.rx_id, report.target_id)]
+            direct = [p for p in mine if [i.type for i in p.interactions] == ["sensing"]]
+            if mine:
+                pick = max(direct or mine, key=lambda p: p.power_dbm)
+                assert report.path_id == pick.path_id
+                assert bool(links["multipath"][k]) is (not direct)
+                assert links["echo_power_dbm"][k] == pick.power_dbm
+                if not direct:
+                    seen.add("multipath")
+                elif max(mine, key=lambda p: p.power_dbm) is not pick:
+                    seen.add("direct_beats_stronger_multipath")
+            else:
+                assert not links["multipath"][k] and np.isnan(links["echo_power_dbm"][k])
+                seen.add("no_echo")
+            k += 1
+    assert k == len(links["multipath"])
+    assert seen == {"multipath", "direct_beats_stronger_multipath", "no_echo"}
 
 
 # ------------------------------------------------------------ split

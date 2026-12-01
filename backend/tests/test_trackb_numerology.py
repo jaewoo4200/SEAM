@@ -263,7 +263,9 @@ def _scenario(**sensing):
 
 def test_scenario_without_waveform_keeps_the_v0115_shape():
     result = _scenario(cpi_pulses=4096)
-    assert list(result.metadata["sensing"]) == V0115_SENSING_KEYS
+    # v0.1.17 appends the echo-leg model (#32(c)) and the link rule (#36) to
+    # every scenario sensing summary.
+    assert list(result.metadata["sensing"]) == V0115_SENSING_KEYS + ["echo_model", "link_rule"]
     for frame in result.frames:
         dumped = frame.model_dump(mode="json")
         assert set(dumped["sensing"]) == {"echoes", "links", "estimates", "nodes"}

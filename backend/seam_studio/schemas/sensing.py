@@ -5,6 +5,7 @@ import math
 from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from .common import StrictModel, Vec3
 from .simulation import SimulationConfig
@@ -104,6 +105,19 @@ class SensingTargetSpec(StrictModel):
         return self
 
 
+class RCSSolverOptions(StrictModel):
+    """sionna.rt.rcs.RCSSolver construction (#32(a))."""
+
+    # RCSSolver(deterministic=True): bit-identical echo path sets and powers
+    # across runs (SBDeterministicCandidateGenerator, more memory). False is
+    # the v0.1.16 solver (float32 GPU: ~1e-6 dB on strong paths, ~0.1 dB near
+    # beam nulls, path order may change).
+    deterministic: bool = False
+
+
+RcsSeedPolicy = Literal["fixed", "per_frame", "per_cpi"]
+
+
 class SensingSimulateRequest(StrictModel):
     """Body for POST /projects/{id}/simulate/sensing."""
 
@@ -119,6 +133,8 @@ class SensingSimulateRequest(StrictModel):
     samples_per_sp: int = Field(default=1_000_000, ge=1, le=100_000_000)
     # RCSSolver depth (counts the scattering event). None = max(1, config.max_depth).
     max_depth: Optional[int] = Field(default=None, ge=1, le=12)
+    # RCSSolver construction (v0.1.17, #32(a)); the default is the v0.1.16 solver.
+    rcs_solver: RCSSolverOptions = Field(default_factory=RCSSolverOptions)
 
 
 DetectorModel = Literal["swerling0", "swerling1", "swerling3"]
@@ -162,6 +178,18 @@ class DetectorOptions(StrictModel):
         return self
 
 
+AssociationMethod = Literal["oracle", "nn", "gnn", "jpda"]
+ASSOCIATION_METHODS: tuple[str, ...] = ("oracle", "nn", "gnn", "jpda")
+AssociationComponent = Literal["range", "doppler"]
+ASSOCIATION_COMPONENTS: tuple[str, ...] = ("range", "doppler")
+TrackFilter = Literal["ekf", "iekf", "ukf"]
+ProcessModel = Literal["dwna", "singer"]
+
+
+# Floor of singer_tau_s: (dt / tau)^4 of the Singer increments stays finite.
+SINGER_TAU_MIN_S = 1e-3
+
+
 class TrackingOptions(StrictModel):
     """Constant-velocity EKF over the scenario frames (services/sensing_track)."""
 
@@ -178,6 +206,74 @@ class TrackingOptions(StrictModel):
     max_position_std_m: float = Field(default=25.0, gt=0.0)
     # Seed the next frame's Gauss-Newton fusion with the predicted position.
     use_as_prior: bool = True
+    # Measurement-to-track association (v0.1.17, #26). oracle: the ray
+    # tracer's target / direct-echo labels pick each target's links (v0.1.16).
+    # nn / gnn / jpda: unlabelled measurements (the CFAR detections, or the
+    # detected link reports without their labels in threshold mode) are
+    # gated per link on the joint (range sum, Doppler) innovation and
+    # assigned greedily by Mahalanobis distance (nn), by the optimal
+    # assignment (gnn) or probabilistically (jpda); tracks start from
+    # unassociated measurements (strongest per link with 3 ellipsoids, else
+    # 4 anchor ellipsoids plus min(2, G - 4) supporting ones, with range and
+    # Doppler fit tests). R comes from the measurement's estimated SNR only.
+    association: AssociationMethod = "oracle"
+    # Gate on d^2 = nu^T S^-1 nu, S = H P H^T + R: chi-square with one dof per
+    # component of association_measurements (9.21: 2 dof, 99 %).
+    association_gate_chi2: float = Field(default=9.21, gt=0.0, le=1e6)
+    # Innovation components of that gate (either or both; order-free).
+    association_measurements: list[AssociationComponent] = Field(
+        default_factory=lambda: ["range", "doppler"], min_length=1, max_length=2
+    )
+    # R = r_inflation x the measurement variances (#27).
+    r_inflation: float = Field(default=1.0, gt=0.0, le=1e6)
+    # dwna: piecewise-constant white acceleration (v0.1.16). singer: the
+    # increments of a first-order Gauss-Markov (Singer) acceleration with
+    # std process_accel_sigma_m_s2 and time constant singer_tau_s over each
+    # step, on the same 6-D state (no acceleration state).
+    process_model: ProcessModel = "dwna"
+    singer_tau_s: float = Field(default=2.0, ge=SINGER_TAU_MIN_S, le=1e6)
+    # ekf: one linearization per scalar (v0.1.16); iekf: iekf_iterations
+    # linearizations per scalar (1 = ekf); ukf: sigma points over the
+    # 6-D state per scalar (alpha 1, beta 2, kappa 0).
+    filter: TrackFilter = "ekf"
+    iekf_iterations: int = Field(default=3, ge=1, le=50)
+    # Store the posterior covariance, innovations, NIS and (evaluation only,
+    # from the truth) NEES per frame and their run statistics (#27).
+    diagnostics: bool = False
+
+    @field_validator("association_measurements")
+    @classmethod
+    def _components_in_order(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("association_measurements entries must be distinct")
+        # Order-free: ["doppler", "range"] is the default set.
+        return [c for c in ASSOCIATION_COMPONENTS if c in value]
+
+    def non_oracle(self) -> bool:
+        """Truth-free association (nn / gnn / jpda) of an enabled tracker."""
+        return self.enabled and self.association != "oracle"
+
+
+TieBreak = Literal["highest", "ground", "prior"]
+
+
+class FusionOptions(StrictModel):
+    """Which equally good Gauss-Newton root the fusion reports when there is
+    no prior (track prediction or last fix): exactly three links have mirror
+    roots, and noisy ranges tie roots within the range noise (#26)."""
+
+    # ground: toward z = 0 for car / human actors, else the highest root
+    # (v0.1.16) - uses the actor kind, i.e. oracle knowledge; highest: the
+    # highest root; prior: the root closest to prior_z_m (truth-free).
+    tie_break: TieBreak = "ground"
+    # Altitude [m] of tie_break "prior"; None = 0 (the ground).
+    prior_z_m: Optional[float] = Field(default=None, ge=-1e4, le=1e5, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def _prior_z_needs_prior(self) -> "FusionOptions":
+        if self.prior_z_m is not None and self.tie_break != "prior":
+            raise ValueError("fusion.prior_z_m needs fusion.tie_break 'prior'")
+        return self
 
 
 # ------------------------------------------------- Track B (v0.1.16, #21-#24)
@@ -316,6 +412,41 @@ class CfarOptions(StrictModel):
         return self
 
 
+class ColocatedDirectPath(StrictModel):
+    """TX leakage into a sensing RX within COLOCATED_SENSING_RX_M (1 m) of
+    its TX (#25). keep: the v0.1.16 map (the background's LoS path as solved;
+    no direct path without a background) - as solved: an RX at the TX position
+    has no traced LoS (no leakage), one 1 um to 1 m away the full free-space
+    leakage; ideal_cancel: no direct path; residual: the
+    direct path scaled to its power + residual_db (a fixed -30 dB coupling
+    when no LoS was solved)."""
+
+    mode: Literal["keep", "ideal_cancel", "residual"] = "keep"
+    residual_db: float = Field(default=-60.0, ge=-300.0, le=0.0)
+
+
+class BistaticDirectPath(StrictModel):
+    """TX -> bistatic sensing RX direct path (#25). keep: v0.1.16;
+    reference_cancel: the direct path scaled to its power + residual_db
+    (free-space LoS synthesized from the nodes when no background was
+    solved)."""
+
+    mode: Literal["keep", "reference_cancel"] = "keep"
+    residual_db: float = Field(default=-40.0, ge=-300.0, le=0.0)
+
+
+class DirectPathOptions(StrictModel):
+    """Direct-path / self-interference residual of the delay-Doppler map,
+    the H0 calibration and the channel export (#25, services/direct_path)."""
+
+    colocated: ColocatedDirectPath = Field(default_factory=ColocatedDirectPath)
+    bistatic: BistaticDirectPath = Field(default_factory=BistaticDirectPath)
+
+    def active(self) -> bool:
+        """Any mode other than keep (the v0.1.16 map)."""
+        return self.colocated.mode != "keep" or self.bistatic.mode != "keep"
+
+
 class DetectionOptions(StrictModel):
     """Link detection (#24). threshold: snr_db >= threshold_db plus the MTI
     notch (v0.1.15). cfar: CA/OS-CFAR on each link's delay-Doppler map built
@@ -403,6 +534,22 @@ class SensingTrackOptions(StrictModel):
     background: Optional[BackgroundOptions] = None
     # None / mode "threshold": v0.1.15 detection (#24).
     detection: Optional[DetectionOptions] = None
+    # RCSSolver of the per-frame echo solve (v0.1.17, #32(a)).
+    rcs_solver: RCSSolverOptions = Field(default_factory=RCSSolverOptions)
+    # Seed of the per-frame echo solve (#17). fixed: every frame solves with
+    # rcs_seed (None = config.seed), the v0.1.16 behaviour; per_frame: frame
+    # f solves with int(numpy.random.SeedSequence([base, f]).generate_state(1)[0])
+    # (base = rcs_seed, else config.seed), so the TR 38.901 random components
+    # of a hovering target decorrelate frame to frame; per_cpi: per_frame
+    # (one CPI per frame today). Comm paths and the background keep
+    # config.seed (the background cache key is unaffected).
+    rcs_seed_policy: RcsSeedPolicy = "fixed"
+    rcs_seed: Optional[int] = Field(default=None, ge=0, le=2**32 - 1)
+    # Direct path / TX leakage in the map, H0 calibration and channel export
+    # (v0.1.17, #25); both modes "keep" = the v0.1.16 map.
+    direct_path: DirectPathOptions = Field(default_factory=DirectPathOptions)
+    # Fusion tie-break without a prior (v0.1.17, #26); "ground" = v0.1.16.
+    fusion: FusionOptions = Field(default_factory=FusionOptions)
 
     @model_validator(mode="after")
     def _detector_needs_pfa(self) -> "SensingTrackOptions":
@@ -681,13 +828,16 @@ MAX_SENSING_DATASET_ROWS = 500_000
 
 
 class SensingDatasetSplit(StrictModel):
-    """Frame-level train/val/test split: every row of one (result, frame)
-    lands in the same split."""
+    """Train/val/test split over units: every row of one unit lands in the
+    same split. frame: one (result, frame); result: every frame of one
+    result; trajectory: every result flying the same target trajectory
+    (v0.1.17, #29; services/sensing_dataset_export.split_unit_keys)."""
 
     train: float = Field(default=0.8, ge=0.0, le=1.0)
     val: float = Field(default=0.1, ge=0.0, le=1.0)
     test: float = Field(default=0.1, ge=0.0, le=1.0)
     seed: int = Field(default=0, ge=0)
+    unit: Literal["frame", "result", "trajectory"] = "frame"
 
     @model_validator(mode="after")
     def _sums_to_one(self) -> "SensingDatasetSplit":
@@ -696,7 +846,8 @@ class SensingDatasetSplit(StrictModel):
         return self
 
 
-ChannelComponent = Literal["echo", "background_h0", "background_h1", "total"]
+# direct (v0.1.17, #25): the map's direct path alone after sensing.direct_path.
+ChannelComponent = Literal["echo", "background_h0", "background_h1", "total", "direct"]
 # complex64 elements of one channel export (8 bytes each: 1.6 GB).
 MAX_CHANNEL_EXPORT_ELEMENTS = 200_000_000
 
@@ -721,9 +872,10 @@ class ChannelExportOptions(StrictModel):
     # None = the run's sensing.waveform, else Grid S (15.625 kHz, 1280 SC,
     # pilots every 5th subcarrier of every 9th 1/14400 s symbol: K 256, N 16).
     waveform: Optional[WaveformOptions] = None
-    # Deduplicated, order kept. total = echo + background (H1, else H0).
+    # Deduplicated, order kept. total = echo + background (H1, else H0), its
+    # direct path treated per the run's sensing.direct_path (#25).
     components: list[ChannelComponent] = Field(
-        default_factory=lambda: ["echo"], min_length=1, max_length=4
+        default_factory=lambda: ["echo"], min_length=1, max_length=5
     )
     noise: ChannelNoiseOptions = Field(default_factory=ChannelNoiseOptions)
     # Also write H_ls = H_total + noise (the LS pilot estimate); needs noise.
@@ -765,6 +917,11 @@ class SensingDatasetExportRequest(StrictModel):
     include_channel: Optional[ChannelExportOptions] = None
     # Also write one row per H0 / H1 background path (background.* tables, #21).
     include_background_paths: bool = False
+    # combined: one links table (v0.1.16); separate: observations.* (what a
+    # receiver measures, plus the CFAR detections) and truth.* (labels,
+    # solver truth, estimates) joined on (result_id, frame_index, tx_id,
+    # rx_id, row) (v0.1.17, #29).
+    layout: Literal["combined", "separate"] = "combined"
 
     @field_validator("formats", "result_ids")
     @classmethod
@@ -825,34 +982,132 @@ class BackgroundEnsembleRequest(StrictModel):
         return self
 
 
+# Detection rows of one POST .../retrack request (the request models, the
+# rows' hash and the stored association all scale with it).
+MAX_RETRACK_DETECTIONS = 100_000
+# Bounds of a retrack row: |snr_db| keeps 10^(snr/10) finite, the sigma /
+# range / Doppler caps keep their squares finite (far beyond any radar).
+RETRACK_SNR_DB_LIMIT = 300.0
+RETRACK_SIGMA_MAX = 1e6
+RETRACK_RANGE_SUM_MAX_M = 1e8
+RETRACK_DOPPLER_MAX_HZ = 1e9
+
+
+class RetrackDetection(StrictModel):
+    """One external detection of a stored scenario frame (#28): a range sum
+    and Doppler on one TX -> sensing-RX link. R comes from sigma_* when
+    given, else from snr_db (the detector's estimated SNR) by the
+    measurement-noise rule (cell / sqrt(2 SNR)); never from the truth. Both
+    are then scaled by sqrt(tracking.r_inflation), and an omitted
+    ``tracking`` reuses the source run's r_inflation (stored association
+    measurements already carry inflated sigmas: re-feed them with
+    r_inflation 1). Each row is one measurement: rows are not
+    peak-consolidated, so CFAR rows must be one per map peak (as
+    association.measurements), not the cell-level SensingFrame.detections."""
+
+    frame_index: int = Field(ge=0)
+    tx_id: str
+    rx_id: str
+    range_sum_m: float = Field(
+        ge=-RETRACK_RANGE_SUM_MAX_M, le=RETRACK_RANGE_SUM_MAX_M, allow_inf_nan=False
+    )
+    doppler_hz: Optional[float] = Field(
+        default=None, ge=-RETRACK_DOPPLER_MAX_HZ, le=RETRACK_DOPPLER_MAX_HZ, allow_inf_nan=False
+    )
+    snr_db: Optional[float] = Field(
+        default=None, ge=-RETRACK_SNR_DB_LIMIT, le=RETRACK_SNR_DB_LIMIT, allow_inf_nan=False
+    )
+    sigma_range_m: Optional[float] = Field(
+        default=None, gt=0.0, le=RETRACK_SIGMA_MAX, allow_inf_nan=False
+    )
+    sigma_doppler_hz: Optional[float] = Field(
+        default=None, gt=0.0, le=RETRACK_SIGMA_MAX, allow_inf_nan=False
+    )
+    # Replay / evaluation labels, left out of the OpenAPI schema: association
+    # "oracle" selects each target's links by target_id (multipath rows are
+    # counted but not fused, as in the live run); nn / gnn / jpda never read
+    # them and only score their assignments against them (assoc_* fields).
+    # Unlabelled nn / gnn / jpda rows get an evaluation label from the source
+    # truth (the target whose bistatic range sum lies within the truth gate),
+    # which names the tracks; the filter never reads it.
+    target_id: SkipJsonSchema[Optional[str]] = None
+    multipath: SkipJsonSchema[bool] = False
+
+
+class RetrackRequest(StrictModel):
+    """Body for POST /projects/{id}/results/{result_id}/retrack (#28): rerun
+    the fusion + tracker (no solve) on a stored scenario result's frames
+    with external detections; stored as a new scenario result."""
+
+    detections: list[RetrackDetection] = Field(max_length=MAX_RETRACK_DETECTIONS)
+    # None = the source run's tracking options (TrackingOptions(enabled=True)
+    # when it ran without tracking).
+    tracking: Optional[TrackingOptions] = None
+    # Overrides tracking.association.
+    association: Optional[AssociationMethod] = None
+    # None = the source run's sensing.fusion.
+    fusion: Optional[FusionOptions] = None
+
+    @model_validator(mode="after")
+    def _association_needs_tracking(self) -> "RetrackRequest":
+        assoc = self.association or (self.tracking.association if self.tracking else None)
+        if assoc not in (None, "oracle") and self.tracking is not None and not self.tracking.enabled:
+            raise ValueError(f"association '{assoc}' needs tracking.enabled")
+        return self
+
+
 # Fields added in v0.1.13 (ISAC Phase C) and later (sensing_rx_ids: v0.1.14;
-# waveform, background, detection, coverage cpi_s: v0.1.16). metadata_dump
-# omits them while they hold their defaults, so an older request keeps its
-# metadata and request_hash.
+# waveform, background, detection, coverage cpi_s: v0.1.16; rcs_solver,
+# rcs_seed_policy, rcs_seed, direct_path, fusion, dataset layout / split
+# unit, the tracking association / filter options: v0.1.17). metadata_dump
+# omits them while they hold their defaults, also inside nested options
+# (sensing.tracking), so an older request keeps its metadata and request_hash.
 PHASE_C_FIELDS: dict[str, tuple[str, ...]] = {
     "SensingTrackOptions": (
         "tracking", "detector", "pfa", "sensing_rx_ids",
         "waveform", "background", "detection",
+        # v0.1.17 (#32(a), #17, #25, #26)
+        "rcs_solver", "rcs_seed_policy", "rcs_seed", "direct_path", "fusion",
     ),
+    # v0.1.17 (#26, #27): nested in SensingTrackOptions.tracking.
+    "TrackingOptions": (
+        "association", "association_gate_chi2", "association_measurements",
+        "r_inflation", "process_model", "singer_tau_s", "filter", "iekf_iterations",
+        "diagnostics",
+    ),
+    # v0.1.17 (#32(a)): the stored sensing_request of POST /simulate/sensing.
+    "SensingSimulateRequest": ("rcs_solver",),
     "ISACRequest": (
         "elevation_start_deg", "elevation_stop_deg", "elevation_step_deg",
         "interference", "detector", "waveform",
     ),
     "SensingCoverageRequest": ("detector", "waveform", "cpi_s"),
+    # v0.1.17 (#29): export requests are not stored; listed for the rule.
+    "SensingDatasetExportRequest": ("layout",),
+    "SensingDatasetSplit": ("unit",),
 }
 
 
 def metadata_dump(model: BaseModel, *, exclude: tuple[str, ...] = ()) -> dict:
     """model_dump(mode="json") for result metadata (request / options dumps),
-    minus ``exclude`` and minus Phase C fields left at their defaults."""
+    minus ``exclude`` and minus Phase C fields left at their defaults, at
+    every nesting level (v0.1.17: sensing.tracking's options)."""
     out = model.model_dump(mode="json", exclude=set(exclude))
+    _strip_phase_c(model, out)
+    return out
+
+
+def _strip_phase_c(model: BaseModel, out: dict) -> None:
     fields = type(model).model_fields
     for name in PHASE_C_FIELDS.get(type(model).__name__, ()):
         info = fields[name]
         default = info.default_factory() if info.default_factory else info.default  # type: ignore[call-arg]
         if getattr(model, name) == default:
             out.pop(name, None)
-    return out
+    for name in fields:
+        value = getattr(model, name, None)
+        if isinstance(value, BaseModel) and isinstance(out.get(name), dict):
+            _strip_phase_c(value, out[name])
 
 
 def resolve_object_type(kind: str, spec: SensingTargetSpec) -> Optional[str]:

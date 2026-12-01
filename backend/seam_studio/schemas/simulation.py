@@ -7,6 +7,13 @@ from pydantic import Field, model_validator
 from .common import StrictModel
 
 
+def _is_false(value: object) -> bool:
+    # v0.1.17 (#32(a)): SimulationConfig.deterministic is left out of every
+    # dump while False, so config_snapshot / sim_config_hash and the stored
+    # scene of a run without it stay byte-identical to v0.1.16.
+    return value is False
+
+
 class RadioMapGridConfig(StrictModel):
     cell_size_m: float = Field(default=2.0, gt=0.0)
     # Height above ground for the planar measurement grid.
@@ -53,6 +60,11 @@ class SimulationConfig(StrictModel):
     # Solver mechanics.
     synthetic_array: bool = True
     seed: int = Field(default=42, ge=0)
+    # PathSolver(deterministic=...) for paths solves (plain paths, comm paths
+    # of sensing / ISAC / scenarios, include_comm_paths): bit-identical path
+    # sets and powers across runs (#32(a)). The sensing background keeps its
+    # own sensing.background.deterministic. Omitted from dumps while False.
+    deterministic: bool = Field(default=False, exclude_if=_is_false)
     # Ray-launching sample budget (consumer-level default, refinable later).
     num_samples: int = Field(default=1_000_000, ge=1)
     # Candidate capacity per source, before Sionna validates the rays.

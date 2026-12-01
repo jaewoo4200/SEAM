@@ -116,6 +116,7 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # 가장 �
 | `max_depth` | RCS 깊이. **산란 이벤트 자체도 하나로 셉니다.** `1`이면 직접 경로만 있고, 각 구간(leg)은 최대 `max_depth − 1`번 반사될 수 있습니다. 기본값 `max(1, config.max_depth)`. |
 | `samples_per_sp` | 산란점 하나당 발사하는 레이 수(기본 1 000 000). |
 | `include_comm_paths` | 일반 경로 솔브도 함께 돌려 그 경로들을 에코 뒤에 붙입니다(`target_id` null, id `path_…`). 이 솔브에서는 각 타깃이 흡수체 직육면체로 액터를 대신하므로(Sionna `PathSolver`가 센싱 타깃을 다루는 방식), 통신 경로가 타깃 자신의 메시에서 또 반사되는 일이 없습니다. |
+| `rcs_solver` | `{"deterministic": true}`이면 `RCSSolver(deterministic=True)`로 만들어, 실행할 때마다 에코가 비트 단위로 같습니다(v0.1.17, [§6](#솔버-결정론-rcs-seed-solver-inputs-v0117) 참고). 기본값 `false`는 v0.1.16 솔버이고, 기본값이면 `sensing_request`·`request_hash`에서 빠집니다. |
 
 **백엔드.** `sionna`는 `RCSSolver`(LoS, 정반사, 투과 구간)를 실행합니다. `mock`은
 타깃 중심의 산란점 하나에 대해 바이스태틱 레이더 방정식을 계산합니다(LoS 구간만,
@@ -298,9 +299,10 @@ sionna에서 링크 16개면 프레임당 약 45 KB(61프레임에 약 2.6 MB, 1
 | `samples_per_sp` / `max_depth` | 1 000 000 / `null` | 프레임별 센싱 솔브에 그대로 넘깁니다(§3과 같음). |
 | `measurement_noise` | `false` | 융합에 들어가는 거리·도플러에 가우스 잡음을 더합니다(아래). |
 | `noise_seed` | 0 | 그 잡음의 시드. 시드가 같으면 숫자도 같습니다. |
-| `tracking` | `null` | 프레임에 걸친 EKF 추적(아래 *추적(EKF)* 참고). `{"enabled": true}`에 `process_accel_sigma_m_s2`(2), `gate_chi2`(16), `coast_max_frames`(10), `max_position_std_m`(25), `use_as_prior`(`true`)를 골라 더합니다. `null`이나 `enabled: false`면 추적하지 않습니다. |
+| `tracking` | `null` | 프레임에 걸친 EKF 추적(아래 *추적(EKF)* 참고). `{"enabled": true}`에 `process_accel_sigma_m_s2`(2), `gate_chi2`(16), `coast_max_frames`(10), `max_position_std_m`(25), `use_as_prior`(`true`)를 골라 더합니다. v0.1.17: `association`, `association_gate_chi2`, `association_measurements`, `r_inflation`, `process_model`, `singer_tau_s`, `filter`, `iekf_iterations`, `diagnostics`(아래 *참값 없는 연관* 참고). `null`이나 `enabled: false`면 추적하지 않습니다. |
 | `pfa` | `null` | 링크별 `pd`의 오경보 확률(§9). `null`이면 링크 보고에 Pd가 붙지 않습니다. |
 | `detector` | Swerling 1, 몬테카를로 없음 | 그 `pd`의 모델, 그리고 에코가 있는 링크마다 몬테카를로 `pd_mc`를 낼 `monte_carlo_trials`(§9, `pfa` 필요). 탐지 판정 자체는 그대로 `SNR ≥ threshold_db`입니다. |
+| `fusion` | `{"tie_break": "ground"}` | 사전값 없는 융합 근의 동률 처리(v0.1.17, #26): `ground`(액터 종류, v0.1.16), `highest`, 또는 `prior_z_m`과 함께 `prior`. |
 
 **센싱 수신기.** 레이더 링크는 센싱 수신기만 이루고, 선택된 RX는 모두 같은 프레임에서
 통신 링크를 그대로 유지합니다. 폼에서 **Auto**(기본)를 두면 아무것도 보내지 않고, 목록에서
@@ -484,6 +486,352 @@ MTI를 끄려면 `mti_min_doppler_hz: 0`으로 두세요.
 프레임의 트랙)이 더해지고, 실행 전체에는 `median_track_position_error_m`과
 `tracking_model`이 더해집니다.
 
+### 참값 없는 연관, 필터 옵션, 재추적 (v0.1.17, #26–#28)
+
+위 추적기는 어느 링크가 어느 타깃의 것인지 미리 압니다. 광선 추적기가 에코마다 타깃과
+직접/다중경로 여부를 표시해 주기 때문입니다. 이 **오라클** 연관이 기본값이고, v0.1.16
+실행과 바이트 단위로 같습니다. `tracking`의 키 세 개로 이것을 수신기 관점의 연관으로
+바꿀 수 있고, 두 개는 필터를 바꾸며, 하나는 그 통계를 저장합니다. 새 `sensing.fusion`
+블록은 액터 종류 없이 융합의 동률 처리를 고릅니다.
+
+| 키 | 기본값 | 의미 |
+|---|---|---|
+| `tracking.association` | `"oracle"` | `nn`, `gnn`, `jpda`: 참값 없는 연관(아래). |
+| `tracking.association_gate_chi2` | 9.21 | 결합 혁신 d² = νᵀS⁻¹ν에 대한 게이트(성분당 자유도 1인 χ². 9.21은 자유도 2, 99 %). |
+| `tracking.association_measurements` | `["range", "doppler"]` | 그 게이트에 쓰는 혁신 성분(하나 또는 둘, 순서 무관). 갱신은 늘 둘 다 씁니다. |
+| `tracking.r_inflation` | 1 | 추적기가 R을 쓰는 모든 곳(게이트, 갱신, 시작 공분산)에서 R = 계수 × 측정 분산. |
+| `tracking.process_model` | `"dwna"` | `"singer"`: Singer 프로세스 잡음(아래). 시간 상수는 `singer_tau_s`(2 s). |
+| `tracking.filter` | `"ekf"` | `"iekf"`(스칼라당 `iekf_iterations`(3)번 선형화, 1이면 EKF) 또는 `"ukf"`. |
+| `tracking.diagnostics` | `false` | 프레임마다 공분산, 혁신, NIS, NEES를 저장(아래). |
+| `fusion.tie_break` | `"ground"` | 사전값이 없을 때 근의 동률 처리. `ground`(car / human 액터는 z = 0 쪽, v0.1.16 규칙. 액터 종류를 읽으므로 오라클 지식입니다. `nn` / `gnn` / `jpda`에서 표시 없는 트랙은 실행의 타깃이 모두 car나 human일 때만 z = 0 쪽을 고르고, 아니면 가장 높은 근을 고릅니다. 참값 없는 실행에는 `highest`나 `prior`를 고르세요), `highest`, `prior`(`fusion.prior_z_m`(기본 0 m)에 가장 가까운 근). |
+
+기본값인 동안에는 모두 `metadata.sensing.options`에 들어가지 않습니다(중첩된 `tracking`
+블록 안에서도 마찬가지). 그래서 예전 요청은 같은 옵션을 저장하고 `tracking_model`도
+예전 그대로입니다. 다른 값을 고르면 `tracking_model`에 적힙니다.
+
+**측정.** `nn` / `gnn` / `jpda`에서 추적기는 표시를 하나도 읽지 않습니다. 프레임마다
+입력은 표시 없는 측정 목록입니다.
+
+- CFAR 실행(§9): 그 프레임의 참값 무관(truth-blind) `detections`(링크마다 저장된
+  처음 `max_detections_per_link`개 셀. 그 뒤에 저장된 셀은 오라클 게이트가 남긴
+  것이라 뺍니다, §9) 가운데 링크 맵의 국소 최댓값마다 하나씩. 같은 링크의 더 강한
+  검출이 지연·도플러 모두 `zero_pad` 셀 안에 있으면 그 검출은 빠집니다. 그러지 않으면
+  에코 하나의 이웃 셀이 문턱을 넘을 때마다 트랙을 하나씩 시작합니다. SNR은 그 검출의
+  `snr_est_db`입니다. 그래서 오라클 게이트를 옮겨도 연관 입력은 바뀌지 않습니다.
+- 임계 실행: 탐지된 링크 보고마다 `measured_range_m` / `measured_doppler_hz`를 쓰고
+  `target_id`와 `multipath`는 뺍니다. 여기에는 추정 SNR이 없어서 보고의 `snr_db`, 곧 참
+  SNR로 R을 만듭니다. CFAR 실행과 비교할 때 이 점을 밝히세요.
+
+σ_R, σ_f는 그 SNR에 위 측정 잡음 규칙을 적용한 값에 √`r_inflation`을 곱한 것입니다.
+그 밖에는 아무것도 쓰지 않습니다. 검출을 바꾸지 않고 참 에코 전력만 바꾸면 비오라클
+실행은 비트 단위로 같습니다(모든 에코에 +10 dB로 시험).
+
+**연관.** 살아 있는 트랙을 모두 그 프레임으로 예측합니다. 링크(TX → RX 맵 하나)마다
+트랙과 그 링크의 측정을 하나씩 게이트에 겁니다. 고른 성분에 대해 ν = z − h(x̂),
+S = H P̂ Hᵀ + diag(σ²)이고, d² = νᵀS⁻¹ν ≤ `association_gate_chi2`면 게이트 안입니다.
+도플러 값이 없는 행(재추적 행)은 같은 꼬리 확률로 자유도 1의 게이트를 씁니다(기본
+9.21 → 6.63). 한 링크에 그런 행과 완전한 행이 섞이면 `nn` / `gnn`은 d²를 더 큰
+자유도로 옮겨 순위를 매기고, `jpda`는 거리 성분의 우도로 가중합니다. 트랙은 링크마다
+측정을 최대 하나 받고, 측정은 최대 한 트랙에 갑니다.
+
+- `nn`: 게이트 안 쌍을 d² 오름차순으로(동률이면 트랙, 측정 순서) 양쪽 다 한 번씩만.
+- `gnn`: 게이트 안 쌍이 가장 많은 배정 가운데 d² 합이 가장 작은 것
+  (`scipy.optimize.linear_sum_assignment`. 게이트 밖 쌍에는 가능한 어떤 합보다 큰
+  값을 매김).
+- `jpda`: 게이트를 공유하는 군집마다 단일 스캔 JPDA. 결합 사건은 트랙마다 게이트 안
+  측정을 최대 하나 줍니다. 배정이 가장 많은 사건만 셉니다(게이트 안에서 P_D = 1이라
+  클러터 밀도가 약분되어 매개변수가 필요 없습니다). 가중치는 가우스 우도 N(ν; 0, S)의
+  곱입니다. 측정의 β는 그 측정을 그 트랙에 주는 사건들의 가중치 몫입니다. 트랙은
+  가설마다 갱신하고(그 측정의 거리, 도플러 스칼라를 아래처럼) 사후값을 적률 일치로
+  합칩니다(x = Σβᵢxᵢ, P = Σβᵢ(Pᵢ + (xᵢ − x)(xᵢ − x)ᵀ)). 게이트마다 측정이 하나뿐이면
+  β는 모두 1이고 실행은 `gnn` 실행과 같습니다. 결합 사건이 20 000개를 넘는 군집은
+  `gnn` 쌍을 쓰고 실행 경고를 남깁니다.
+
+그다음 각 트랙은 자기 측정으로 오라클 단계를 돕니다. 받은 링크들을 융합하고(사전값은
+트랙의 예측), 재시작 시험을 하고, 링크를 SNR 내림차순으로, 거리 다음 도플러 순서로
+순차 갱신합니다. 스칼라마다 여전히 `gate_chi2` 게이트가 걸립니다.
+
+**트랙 시작.** 어떤 트랙도 받지 않았고 어떤 트랙의 게이트에도 들지 않은 측정으로
+트랙을 시작합니다. TX / RX가 정지해 있으면 MTI 노치 안(|f_D| < `mti_min_doppler_hz`)의
+측정은 건너뜁니다. 거리 합들이 사이트 거리의 독립인 합인 타원체 네 개(접속 행렬 계수
+4)가 기준 집합이 됩니다. 같은 사이트에 모인 A, B, A–B 같은 집합은 항등식을 만족해
+어떤 타깃 조합에도 맞기 때문입니다. 기준 타원체는 후보가 가장 많은(다음으로 가장 강한)
+타원체 12개에서 고르므로, 수신기가 몇 개든 시작 한 번에 시험하는 집합은 최대
+C(12, 4) = 495개입니다. 아래 확장 단계는 여전히 모든 링크를 봅니다. 타원체마다 후보가
+가장 많은 집합이 먼저입니다. 그 각각의 가장 강한 측정 두 개를 조합하되, 강한 조합부터
+삼각 부등식 선별을 거쳐 시작당 가우스–뉴턴 맞춤 최대 32번까지 해 봅니다. 근은
+GDOP ≤ 50이어야 합니다. 기준 타원체가 서로를 모두 검사할 수 있으면(레버리지 ≤ 0.99)
+χ²(1) 잔차도 99.9 % 안이어야 합니다. 동률 처리 순서대로(거울 근) 근마다, 다른
+링크에서 그 거리 합에 3·√(σ² + (2·GDOP·σ̄)²) 안으로 가장 가까운 측정을 모읍니다.
+이렇게 설명되는 타원체가 min(2, G − 4)개 더 있어야 하고(G = 자유 측정을 가진 타원체
+수. 그래서 타원체 4개나 5개로도 트랙이 시작합니다. 다만 근거가 약합니다. 타원체 4개
+시작은 기준 타원체의 χ²(1) 거리 시험(레버리지 > 0.99이면 생략)과 도플러 맞춤으로만,
+5개 시작은 지지 타원체 하나로만 검사하므로, 이런 배치는 6개 이상보다 클러터만으로 된
+트랙을 더 쉽게 시작하고, 단일 스캔 연관이라 그런 트랙은 관성 비행으로 끝날 때까지
+남습니다), 그 집합을 다시 융합합니다
+(`estimate_target`, 사전값은 그 근). 그 융합의 거리 잔차가 χ²(n − 3) 99.9 %를
+통과하고 도플러 잔차(이 시험에서만 σ를 0.5 도플러 셀에서 아래로 막음)도
+χ²(n − 3) 99.9 %를 통과하면 받아들입니다. 도플러 시험에 실패하는 동안에는, 빼면 나머지가
+가장 잘 맞는 링크의 도플러를 버리고(거리는 남김) 속도를 다시 맞춥니다. 도플러 행이
+넷보다 적게 남게 되면 그 시작은 기각합니다. 이 시험들은 거리 σ를 0.29 거리
+셀(c/B/√12)에서 아래로 막습니다. 높은 SNR에서는 CFAR 정점의 보간 흩어짐이
+c/B/√(2·SNR)보다 크기 때문입니다. 타원체가 셋뿐이거나 거리 합이 독립인 타원체 네
+개가 없으면 오라클처럼 링크마다 가장 강한 측정을 융합하고, 같은 맞춤 시험을 거칩니다.
+시작한 트랙의 속도 분산은 추적기의 σ로 구한 도플러 최소제곱 공분산의 대각 원소이고,
+최소 25 (m/s)²입니다(오라클 시작은 25 그대로). 새로 시작한 트랙은 게이트 안에 남은
+측정도 모두 가져갑니다. 프레임마다 최대 16개 트랙이 시작하고, 이름은 시작 순서대로
+`track_1`, `track_2`, …입니다.
+
+**저장되는 것.** 참값은 표시와 채점에만 쓰고, 필터는 참값을 전혀 읽지 않습니다.
+
+- `SensingFrame.association`: `method`, 그 프레임의 `measurements`(인덱스,
+  `detections` / `links` / 재추적 행을 가리키는 `source_index`, 링크, 거리 합, 도플러,
+  SNR, 쓴 σ, 그리고 `origin`: 그 측정이 직접 에코인 타깃, `multipath:<id>`, 오경보면
+  `null`), 모든 트랙(`track_id`, `label`, `status`, `assigned` 인덱스. jpda는 `beta`도,
+  진단을 켜면 게이트가 쓴 예측도), `unassigned`, `initiated`. CFAR의 origin: 보고의
+  오라클 게이트(§9) 안에 있는 검출은 모두 그 타깃의 것입니다.
+- 타깃마다 `estimates[]` 행은 그 타깃 표시를 단 살아 있는 트랙 가운데 이번
+  프레임에 측정을 가장 많이 받은 것에서 옵니다(동률이면 `track_position_std_m`이
+  작은 것, 그다음 오래된 것). 표시는 트랙을 시작할 때 정합니다. 융합한 측정의 절반 넘게가 에코인
+  타깃이고, 그런 타깃이 없으면 `null`(허위 트랙, 보고하지 않음)입니다. 행에는
+  `track_id`, `assoc_measurements`, `assoc_assigned`, `assoc_misassociated`(받은
+  측정 가운데 출처가 다른 것), `assoc_missed`(타깃의 측정이 있는데 트랙이 그 타깃의
+  측정을 하나도 받지 않은 링크 수)가 더해집니다. 그런 트랙이 없는 프레임은 그런
+  링크를 모두 놓친 것으로 셉니다.
+- `metadata.sensing.targets[id]`에는 실행 합계, `track_ids`(그 타깃 표시를 단 적
+  있는 모든 트랙, 시작 순서), `duplicate_track_frames`(그 표시를 단 살아 있는
+  트랙이 둘 이상이던 프레임 수)가,
+  `metadata.sensing.association`에는 방법, 게이트, 성분, `tracks_started`,
+  `false_tracks`, 메모가 붙습니다.
+
+**진단**(`tracking.diagnostics: true`). 추적한 프레임마다 `track_covariance`, 곧
+[x, y, z, vx, vy, vz]에 대한 사후 P의 위 삼각 21개 원소를 행 순서로(P00, P01, …, P05,
+P11, …, P55) 저장합니다. `track_innovation`에는 받아들인 스칼라마다
+`{kind, tx_id, rx_id, nu, s}`가 하나씩 들어갑니다(그 스칼라의 순차 사전값에서의 ν와 S.
+jpda는 가설마다 `beta`와 함께). `track_nis` = Σ β·ν²/s와 `track_nis_dof`(받아들인
+서로 다른 스칼라 수)도 저장합니다. 평가 전용으로는 `track_nees`(`position_true` /
+`velocity_true`에 대한 6차원 상태의 eᵀP⁻¹e)와 `track_nees_pos`(위치, 자유도 3)가
+있습니다. 타깃별 요약에는 `mean_nis`, `mean_nis_dof`, `nis_in_95`(자기 자유도의 양측
+95 % χ² 구간 안에 든 프레임 비율), `anees`, `anees_pos`, `nees_in_95`,
+`nees_pos_in_95`, 그리고 프레임 평균의 95 % 구간이 더해집니다.
+`anees_interval_95`(자유도 3이면 `anees_pos_interval_95`)는 χ²(6·N_eff)/N_eff이고,
+N_eff = N(1 − ρ)/(1 + ρ)(`nees_n_eff`, `nees_pos_n_eff`)입니다. 이웃 프레임의
+NEES는 상관되어 있어서 χ²(6N)/N은 너무 좁습니다. ρ는 NEES 계열의 lag-1 표본
+자기상관 r을 짧은 실행에 맞게 보정한 값, ρ = r + (1 + 4r)/N + 0.5·√((1 − r²)/N)
+(r의 Kendall 편향에 Bartlett 표준오차의 절반을 더함)을 [0, 0.99]로 자른 값입니다. 이
+구간은 근사입니다. 일관된 AR(1) 상관 NEES 계열(자유도 6, 경우마다 1000회)에서 평균이
+구간 밖으로 나가는 비율은 10 프레임에서 2.6–8.5 %, 20 프레임에서 2.8–8.4 %, 50에서
+3.4–5.1 %, 300에서 3.4–4.5 %로 명목 5 %와 비교됩니다(보정 없이는 20 프레임에서
+9–22 %). 상관 없는 짧은 실행에서는 약간 보수적입니다(10–20 프레임에서 약 3 %가 밖).
+NIS와 그 자유도는 받아들인 스칼라만 셉니다. `gate_chi2`
+게이트가 기각한 스칼라(추정치의 `track_gated`에 세고, `track_updates`와 비교)는 둘
+모두에서 빠지므로, NIS는 측정 모델이 아니라 √`gate_chi2` = 4σ에서 잘린 뒤 살아남은
+값을 나타냅니다. 게이트에 걸린 스칼라가 많으면 NIS가 자유도 근처라고 믿기 전에
+`track_gated`를 보세요.
+
+측정한 일관성. 등속 비행에 실제 DWNA 가속 잡음(`process_accel_sigma_m_s2` = 2 m/s²)을
+넣고, dt = 0.1 s, 모노스태틱 링크 네 개가 25 dB로 늘 탐지되며, 측정 잡음은 추적기 자신의
+σ로 뽑았습니다. 이것을 몬테카를로로 100번 돌렸습니다(추적기 단계 = `predict_state` +
+`_track_step`).
+
+| 필터 | 프레임 | 위치 ANEES (95 %: 2.54–3.50) | 6차원 ANEES (5.34–6.70) | 100회 평균이 구간 안인 프레임 (위치 / 6차원) |
+|---|---|---|---|---|
+| EKF | 300 | 3.006 | 6.022 | 97.0 % / 97.0 % |
+| IEKF (3) | 100 | 2.960 | 5.927 | 99.0 % / 96.0 % |
+| UKF | 100 | 2.961 | 5.927 | 99.0 % / 95.0 % |
+
+필터 자체는 일관됩니다. 그러므로 어떤 시나리오에서 NEES가 자유도보다 훨씬 크면 모델
+불일치를 가리킵니다. 데이터와 맞지 않는 R이나 Q입니다.
+
+**필터와 프로세스 잡음.**
+
+- `iekf`: 스칼라마다 사전값의 혁신으로 게이트를 겁니다(EKF와 같음). 그다음
+  x_{i+1} = x̂ + K_i (z − h(x_i) − H_i (x̂ − x_i))를 쓰는데, H_i, K_i는 x_i에서 구하고
+  선형화는 모두 `iekf_iterations`번입니다. 공분산은 마지막 H, K로 Joseph 형식입니다.
+- `ukf`: 스칼라마다 시그마 점 13개, 곧 x̂와 x̂ ± √((n + λ)P)의 열을 씁니다. α = 1,
+  β = 2, κ = 0이므로 λ = 0이고, 평균 가중치는 0과 1/12, 중심의 공분산 가중치는 2입니다.
+  ẑ, S = Σ W_c (zᵢ − ẑ)² + σ², 교차 공분산으로 K = C/S, P − S K Kᵀ를 얻고, EKF처럼
+  ν²/S로 게이트를 겁니다. 예측은 선형이라 KF의 예측과 같습니다.
+- `singer`: 상태는 [p, v] 그대로입니다. Q는 표준편차 σ_a, 자기상관 σ_a² e^(−|t|/τ)인
+  정상 가우스–마르코프(Singer) 가속도가 한 스텝 동안 만드는 위치·속도 증분의
+  공분산입니다. x = dt/τ로 두면 Q_pp = σ_a² dt⁴ g₂(x), Q_pv = σ_a² dt³ g₁(x),
+  Q_vv = 2 σ_a² dt² g₁(x)입니다. 여기서 g₁ = (x − 1 + e^(−x))/x²,
+  g₂ = 2/(3x) − 1/x² + 2(1 − (1 + x)e^(−x))/x⁴이고, x < 0.5에서는 테일러 급수를
+  씁니다. τ ≫ dt면 DWNA의 Q, τ ≪ dt면 q = 2σ_a²τ인 연속 백색 가속도가 됩니다. 가속도
+  상태가 없으므로 스텝과 스텝 사이 가속도의 상관은 이어지지 않습니다.
+
+**CFAR 측정과 R.** Grid S 맵(Hann 창, zero_pad 1,
+`clutter_removal: "mean_subtract"`)에서 모의 드론 실행(20 프레임, 링크·프레임
+270개)의 일치한 CFAR 정점은 `snr_est_db`로 만든 SNR 규칙의 σ에 비해 다음처럼
+흩어집니다. 거리 z = 0.00 ± 0.81, 도플러 z = −0.10 ± 4.77입니다. 도플러 흩어짐은
+`mean_subtract`에서 옵니다. 이것이 비운 0 Hz 근처 행은 학습(training)에 쓰이지 않고,
+그 행에 놓인 에코의 도플러 정점은 치우칩니다. 클러터 제거 없이(배경 끔) 같은 실행을
+돌리면 도플러 z = +0.02 ± 0.80, 거리 z = −0.04 ± 0.82입니다. `snr_est_db`는 참 적분
+후 SNR보다 `mean_subtract`에서 7.0 dB(± 4.3), 없으면 4.65 dB(± 1.0) 낮게 읽힙니다.
+창과 straddle 손실에 0 Hz 근처의 `mean_subtract` 감쇠가 더해진 값이고, CFAR 잡음
+추정의 몫은 거의 없습니다. 그래서 이 맵에서 SNR 규칙의 도플러 게이트는 약 5배
+좁습니다. 이 측정 모델(`snr_est_db`에서 R, 하한 없음)은 v0.1.17의 문서화된
+한계입니다(§11). `association_measurements: ["range"]`, 또는 재추적에서 명시적
+`sigma_*`를 권합니다. `r_inflation` 25는 이 모의 실행을 고치지만 거리 R도 25배로 키우고,
+아래 Sionna 맵에서는 트랙 하나를 유지하지만 클러터 정점을 받고 필터는 여전히 일관되지
+않습니다.
+
+| 20 프레임, 드론 1대, Grid S CFAR, pfa_cell 1e-4 | 트랙 오차 중앙값 / p90 | 받음 / 오연관 / 놓침 | 프레임당 ms |
+|---|---|---|---|
+| oracle | 0.70 / 0.98 m | – | 20.9 |
+| gnn | 1.19 / 7.15 m | 171 / 2 / 102 | 27.0 |
+| gnn, `r_inflation` 25 | 0.67 / 1.68 m | 251 / 7 / 27 | 26.7 |
+| gnn, 거리만 게이트 | 0.67 / 2.66 m | 238 / 6 / 39 | 26.3 |
+| jpda, `r_inflation` 25 | 0.54 / 0.82 m | 251 / 1 / 21 | 26.7 |
+
+설정을 더하지 않은 gnn 실행은 드론에 두 번째 트랙을 시작합니다(`track_ids`
+`track_1`, `track_2`, `duplicate_track_frames` 11). 타깃은 프레임마다 측정을 가장
+많이 받은 트랙에서 보고됩니다.
+
+임계 모드(오경보 없음)에서 `nn` / `gnn` / `jpda`는 오라클과 같습니다(드론 2대,
+20 프레임: 오연관 0. 프레임당 4.5–8.8 ms, 오라클은 4.1–6.5 ms). TRP 영역 밖의 두 번째
+드론(uav_02, (100, 80, 45))은 CFAR 실행에서 TRP 평면 아래의 거울 근으로 융합되고,
+오라클도 마찬가지입니다(중앙값 52 m). TRP가 거의 한 평면에 있고 CFAR 거리 흩어짐이
+더해져 거울 근이 더 잘 맞기 때문입니다. 연관이 아니라 융합의 기하 한계입니다.
+
+**Sionna에서는**(`isac_drone_fr1` 데모: TRP 4개에 각각 같은 자리 RX, 링크 16개,
+`uav-small-size` 드론 1대, NR 30 kHz / 51 PRB CFAR, pfa_cell 1e-4,
+`background: h0_removed`, 0.2초 간격 20 프레임. v0.1.17 리뷰 수정 뒤에 측정):
+
+| 실행 | 검출된 링크·프레임 | 트랙 오차 중앙값 / p90 / 마지막 | 받음 / 오연관 / 놓침 | 트랙 시작 (중복 프레임) | 위치 ANEES (95 %, N_eff) | 프레임당 초 |
+|---|---|---|---|---|---|---|
+| Hann, 클러터 제거 없음, oracle | 110 / 320 | 45.4 / 46.9 / 47.5 m (융합 성공 4번) | – | – | – | 0.94 |
+| 같은 설정, gnn + `direct_path` residual −60 dB | 101 / 320 | 트랙을 시작하지 못함 | 0 / 0 / 38 | 0 | – | 1.11 |
+| `mean_subtract`, oracle | 317 / 320 | 0.83 / 2.96 / 0.78 m | – | – | 2334 (2.02–4.16, 20)¹ | 1.03 |
+| `mean_subtract`, gnn | 317 / 320 | 1.07 / 3.82 / 1.63 m | 86 / 4 / 236 | 2 (13) | 104 (1.41–5.18, 6.4) | 1.10 |
+| `mean_subtract`, gnn, 거리만 게이트 | 317 / 320 | 1.21 / 3.11 / 0.87 m | 192 / 46 / 171 | 3 (11) | 250 (1.30–5.40, 5.4) | 1.09 |
+| `mean_subtract`, jpda | 317 / 320 | 1.11 / 3.82 / 1.72 m | 88 / 2 / 232 | 2 (13) | 105 (1.46–5.08, 6.9) | 1.11 |
+| `mean_subtract`, gnn, `r_inflation` 25 | 317 / 320 | 1.03 / 1.49 / 1.64 m | 252 / 39 / 104 | 1 (0) | 36 (0.93–6.27, 3.1) | 1.32 |
+| `mean_subtract`, jpda, `r_inflation` 25 | 317 / 320 | 1.06 / 2.48 / 3.09 m | 253 / 22 / 86 | 1 (0) | 58 (0.81–6.59, 2.6) | 1.16 |
+
+¹ 같은 실행에 `diagnostics`를 켠 값. 참값 없는 행은 `diagnostics`,
+`rcs_seed_policy: "per_frame"`, 같은 자리 `direct_path` residual −60 dB로 돌렸습니다.
+프레임당 초는 결과 저장을 포함한 POST의 벽시계 시간이고, RTX 4070 SUPER에서 최대 네 번
+돌린 중앙값입니다. 같은 기계에서 v0.1.16은 오라클 행에 프레임당 0.94–1.00초가 걸립니다.
+수정 전 트리를 이 설정에서 돌리면 예전 gnn 행(5.70 / 10.6 m, 42 / 2 / 277, ANEES 187)과
+jpda 5.04 m가 그대로 나옵니다. 그러니 참값 없는 행의 변화는 위의 시작 규칙, 도플러 시작
+시험, 보고 트랙 규칙, 참값 무관 CFAR 입력에서 옵니다.
+
+되는 것: `mean_subtract`를 켜면 CFAR가 에코를 거의 다 찾고, 참값 없는 추적기가 프레임
+3(0.6초)까지 드론 위에서 시작해 중앙값 약 1 m로 따라갑니다. 오라클의 0.83 m에 가깝습니다.
+안 되는 것:
+
+- 클러터를 제거하지 않으면 참값 없는 트랙이 시작하지 않습니다. 에코의 2/3가 H0 클러터에
+  가려지고, 드론 에코가 제 CFAR 정점이 되는 링크는 프레임마다 16개 중 많아야 4개이며,
+  정점은 프레임마다 약 408개입니다. 시작에 필요한 기준 타원체 4개와 지지 타원체 2개에
+  모자랍니다.
+- `mean_subtract`에서도 프레임마다 지역 최대 정점이 약 390개 남고, 그 거의 전부가 클러터나
+  오경보입니다. gnn은 드론의 링크 측정 대부분을 놓치고(받음 86, 놓침 236), 프레임 7에
+  드론 위에 두 번째 트랙을 시작해 첫 트랙과 나란히 돌립니다(중복 프레임 13. 타깃은 측정을
+  가장 많이 받은 트랙에서 보고됩니다).
+- EKF는 오라클로도 전혀 일관되지 않습니다(위치 ANEES 2334, 게이트를 통과한 스칼라 기준
+  평균 NIS 39.5, 자유도 10.6). gnn의 104도 N_eff 구간에서 한참 벗어납니다. `r_inflation`
+  25는 여기서 더는 발산하지 않지만(트랙 하나, 중앙값 1.03 m) 클러터 정점 39개를 받고,
+  ANEES 36도 여전히 구간 밖입니다.
+
+원인은 CFAR 정점 측정 모델입니다. NR 맵에서는 SNR 규칙의 R(`snr_est_db`에서, 하한 없음)이
+CFAR 정점의 흩어짐보다 훨씬 작고, 0 Hz 근처의 `mean_subtract` 도플러 치우침은 모델에
+들어 있지 않습니다. 맵에 맞춘 측정 모델은 v0.1.17 범위 밖입니다(§11).
+
+gnn 실행을 참값 없이 재추적하면(그 실행의 `association.measurements` 7,777행을 표시
+없이 넣어 행마다 참값 게이트 표시가 붙음) gnn과 nn은 실시간 실행과 같은 트랙 오차를
+냅니다(1.07 / 3.82 / 1.63 m, 시작 2번, 중복 프레임 13. 참값 게이트 표시 기준 받음 86,
+오연관 0, 놓침 232). jpda는 1.11 m(88 / 0 / 230)이고, 프레임당 0.11–0.15초가 걸립니다.
+모노스태틱 링크 4개만 넣으면(1,907행) 프레임 13에 트랙 하나를 시작해 마지막 7 프레임
+동안(그중 2 프레임은 coasting) 1.39 / 1.54 / 1.74 m로 유지하고, 받음 12, 놓침 68, ANEES
+182(1.12–5.79, N_eff 4.1)입니다. 같은 행에 표시를 붙이면 gnn과 jpda 실행의 추정치와 연관
+기록을 비트 단위로 재현하고, 탐지된 링크 보고로 한 오라클 재추적도 오라클 실행을 그대로
+재현합니다(프레임당 0.02초).
+
+**재추적**(`POST /api/projects/{id}/results/{result_id}/retrack`, #28). 저장된
+시나리오 결과의 융합과 추적기만, 외부 검출로, 솔브 없이 다시 돌립니다.
+
+```bash
+curl -X POST localhost:8000/api/projects/demo/results/mock_scenario_004/retrack \
+  -H 'Content-Type: application/json' \
+  -d '{"detections": [{"frame_index": 0, "tx_id": "trp1", "rx_id": "trp1_rx",
+                       "range_sum_m": 264.4, "doppler_hz": 166.5, "snr_db": 19.2}],
+       "association": "gnn",
+       "tracking": {"enabled": true, "association_measurements": ["range"]}}'
+```
+
+- 행 하나는 저장된 프레임 하나의 TX → 센싱 RX 링크 하나에서 나온 검출 하나입니다. R은
+  `sigma_range_m` / `sigma_doppler_hz`가 있으면 그것으로, 없으면 `snr_db`에 측정 잡음
+  규칙을 적용해 만듭니다. 참값으로 만들지는 않습니다. 어느 쪽이든 σ에는 그다음
+  √`r_inflation`을 곱합니다(명시한 σ도). `tracking`을 빼면 원본의 `r_inflation`을 다시
+  쓰므로, 실행의 `association.measurements`(그 σ에는 이미 반영됨)를 다시 넣을 때는
+  `r_inflation` 1을 쓰세요.
+- 행 하나는 측정 하나로 융합합니다. 정점 통합(peak consolidation)은 없습니다.
+  `nn` / `gnn` / `jpda`에는 `association.measurements`처럼 맵 정점마다 행 하나를
+  보내세요. 셀 단위의 `SensingFrame.detections`나 외부 CFAR 셀 목록으로는 실행이
+  재현되지 않습니다.
+- 한도(422 / 400): 요청당 최대 100,000행, 프레임·링크당 1024행. `snr_db`는
+  ±300 dB, `sigma_*`는 10⁶ 이하, `range_sum_m`은 ±10⁸ m, `doppler_hz`는 ±10⁹ Hz
+  안이어야 하고, `tracking.singer_tau_s`는 10⁻³ s 이상입니다.
+- 원본은 프레임 시각, 노드 위치·속도(`SensingFrame.nodes`), 그 실행의 탐지 상수와
+  옵션(`metadata.sensing`), 그리고 채점용 참값(`estimates[].position_true` /
+  `velocity_true`)을 줍니다. `tracking`(기본: 원본의 추적, 없으면
+  `{"enabled": true}`), `association`(`tracking.association`을 덮어씀), `fusion`이
+  원본의 것을 바꿉니다.
+- `association: "oracle"`은 행마다 `target_id`가 필요합니다(다중경로 에코라면
+  `multipath`도. 실행에서처럼 세기는 하지만 융합하지는 않습니다). 프레임, 링크, 타깃마다
+  행은 하나입니다. 이 재생용 표시는 받아들이지만 공개 스키마에는 없습니다.
+  `nn` / `gnn` / `jpda`는 이것으로 배정을 채점만 합니다. `nn` / `gnn` / `jpda`
+  요청의 어느 행에도 `target_id`가 없으면, 행마다 참값 게이트로 평가 전용 표시를
+  붙입니다. 참 바이스태틱 거리 합이 `range_sum_m`에서 행의 거리 σ × 3에 바이스태틱 거리
+  셀 하나를 더한 범위 안에 드는 타깃(가장 가까운 것)이고, 없으면 표시가 없습니다.
+  필터는 이것을 읽지 않고, 트랙 이름과 채점에만 씁니다. 일부 행에만 표시가 있으면
+  표시 없는 행은 클러터로 봅니다(재생 의미). `metadata.retrack.labels`는 `request`나
+  `truth_gate`입니다.
+- 융합 잡음: 행은 잡음 있는 측정으로 융합합니다. 다만 원본이 잡음 없는 실행이고 모든
+  행이 `sigma_*` 없이 원본에 저장된 탐지 링크 측정(프레임, 링크, 거리, 도플러) 하나를
+  그대로 되풀이하면 원본 실행의 정확한 융합을 유지합니다.
+  `metadata.retrack.measurement_noise`와 `measurement_noise_rule`(`source` |
+  `rows`)이 그 선택을 기록합니다.
+- 행은 실시간 루프가 도는 단계인 `SensingTracker.track_frame`을 거칩니다. 어떤 실행의
+  자기 검출을 다시 넣으면(오라클: 표시가 붙은 탐지 링크 보고, 비오라클: 그 실행의
+  `association.measurements`) 그 실행의 `estimates`를 비트 단위로 재현합니다. 임계와
+  CFAR, 모의와 Sionna 모두입니다. 모의 임계 실행의 모노스태틱 링크 보고만 넣은 재추적은
+  저장된 그 링크로 타깃마다 따로 돌린 재생(맨 추적기에서 `estimate_target`, `cv_predict`,
+  추적기의 `_track_step`)과 같은 추정치를 냅니다
+  (`tests/test_trackb_p1_tracking.py::test_subset_retrack_matches_an_independent_replay`).
+- 결과는 백엔드가 `retrack`인 새 시나리오 결과입니다(`retrack_scenario_001`, …).
+  프레임은 원본의 링크 보고(참값 기준)와 노드 상태를 그대로 두고 새 추정치(와
+  `association`)를 담습니다. 에코, 배경 경로와 `background_meta`, CFAR `detections`,
+  `rcs_seed`는 뺍니다. 그래서 재추적 결과의 프레임 판독에는 CFAR 검출 표가 없고,
+  재추적 결과를 다시 참값 없이 재추적하려면 행을 다시 보내야 합니다(첫 실행에서
+  가져오세요). 타깃별 `detected_frames`, `detection_rate`, `link_detection_rate`는
+  원본의 링크 보고가 아니라 요청 행을 그 표시로 셉니다. `metadata.retrack`에는 원본,
+  그 백엔드와 장면 해시, `root_result_id`(재추적 사슬이 시작된 솔브 실행: 원본 자체,
+  재추적의 재추적이면 원본의 root), `n_detections`, `detections_sha256`(행의 정규 JSON에 대한
+  sha256), `association`, `tracking`, `fusion`, `labels`, `measurement_noise`와 그
+  규칙이 들어갑니다. 결과의 `request_hash`는 이 블록의 sha256이고, `config_snapshot`은
+  원본에서 복사합니다. 솔브가 없으므로 `solver_inputs`는 없습니다. 센싱 프레임이 없는
+  원본이나 알 수 없는 프레임, 링크, 타깃을 가리키는 행에는 400으로 답합니다.
+- 재추적 결과는 솔브한 실행이 아닙니다. `SEAM_AUTO_PRUNE_KEEP`은 이것을 지우지 않고,
+  재추적도 원본을 지우지 않습니다. 채널 내보내기(`include_channel`, 모든 결과 대상일
+  때도)와 H0 배경 앙상블은 400으로 거절하고 원본을 밝힙니다. 원본 실행을 내보내거나
+  쓰세요. 센싱 데이터셋 분할에서는 그것이 나온 솔브 실행과 같은 단위를 씁니다(§10).
+- 패널에서는 **Retrack loaded run**(**Simulate scenario** 옆. 추적을 켜고 센싱 실행을
+  불러왔을 때 보임)은 폼의 연관 방식에 따라 고른 행을 폼의 추적 옵션과 함께 보내고,
+  동률 처리는 늘 폼의 값을 보냅니다(Ground 포함). `oracle`이면 검출된 링크 보고를
+  라벨과 참 `snr_db`와 함께 보냅니다(재생). `nn` / `gnn` / `jpda`이면 실행이 저장한
+  `association.measurements`가 있을 때 그것을 보냅니다(평가 전용 출처를 라벨로 씀).
+  없으면 CFAR 실행에서는 참값 무관 부분집합(§9)의 지역 맵 정점마다 한 행을
+  `snr_db` = `snr_est_db`, 라벨 없이 보내고(서버의 참값 게이트가 평가용으로 라벨을
+  붙임), threshold 실행에서는 검출된 링크 보고를 보냅니다. 저장된 연관 측정이 없는
+  재추적 결과, 메타데이터에 맵 shape / `zero_pad`가 없는 CFAR 실행, 프레임·링크당
+  1024행을 넘는 경우에는 버튼이 꺼지고 툴팁에 이유가 나옵니다. **Gate on**
+  선택(Range + Doppler / Range only, `nn` / `gnn` / `jpda`에서 보임)에서 Range only를
+  고르면 `association_measurements: ["range"]`를 보냅니다. 실행 기록은 이런 실행을
+  `retrack`으로 표시합니다.
+- 비용: 프레임당 1.95 ms(100 프레임, 드론 2대, gnn, 행 508개).
+
 ### 파형 수비학 (#23)
 
 파형을 주지 않으면 `cpi_pulses`는 자유 변수이고 적분 이득은 `cpi_s`와 상관없이
@@ -635,6 +983,115 @@ TX/RX나 차량이 움직이면 매 프레임 다시 풉니다. 실행은 가설
 ```json
 "sensing": {"enabled": true, "waveform": {"scs_hz": 30000, "n_fft": 1024, "n_active_sc": 612},
             "background": {"mode": "both", "store": "both", "max_paths_per_link": 2000}}
+```
+
+### 솔버 결정론, RCS seed, solver inputs (v0.1.17)
+
+센싱 실행이 무엇을 풀었는지 고정하고 반복 가능하게 만드는 네 가지가 들어왔습니다.
+모두 선택 사항이거나 metadata만 늘립니다. 새 옵션 없이 돌린 실행은 v0.1.16과 같은
+프레임을 내고, metadata에는 아래에 적은 키만 더해집니다.
+
+**결정적 솔버(#32(가)).** `sensing.rcs_solver.deterministic`(기본 `false`)은 프레임별
+에코 솔브를 `RCSSolver(deterministic=True)`로 만듭니다. `SimulationConfig.deterministic`
+(기본 `false`. false이면 `config_snapshot`과 `sim_config_hash`에서 빠짐)은 paths 솔브,
+시나리오 통신 링크 솔브, `include_comm_paths`, ISAC 통신 절반의 모든 `PathSolver` 호출에
+같은 일을 합니다. 배경은 자기 옵션 `sensing.background.deterministic`(기본 `true`)을
+그대로 씁니다. 셋을 모두 켜면 같은 요청의 두 실행이 비트 단위로 같은 프레임(에코 경로
+집합·순서·`path_id`·전력, 배경 목록)을 내고, `solve_s` 시간만 다릅니다.
+`SimulationConfig.deterministic`이면 (RX, TX) 블록마다 경로를 정해진 순서로 적습니다
+(지연, 이득, 위상, 도플러, 상호작용 종류, 꼭짓점, primitive id, 재질 id 순으로 정렬.
+블록 순서는 그대로). `path_id`는 그 순서대로 `path_0001`, …로 다시 매기고
+`metadata.doppler_hz`도 경로와 함께 재배열하므로, diffuse 솔브 세 번(경로 1000개 이상)이
+순서·`path_id`·도플러까지 같습니다. false인 동안 경로는 Sionna의 순서 그대로입니다
+(v0.1.16 출력). 대체 엔진(`config.engine`)은 그 워커가 결정적 솔버를 만들었을 때만 이를
+적용합니다(sionna-rt 1.2.2는 못 함). 시험 사이트
+(기선 300 m, 지면 판, 콘크리트 건물 하나, 산란점당 샘플 100,000개)에서 8프레임
+시나리오는 결정적 RCS 솔버로 1.22초, 끄고 1.25초였고, diffuse `PathSolver` 솔브는
+0.257초 대 0.259초였습니다. 이 GPU에서는 잴 만한 시간 비용이 없습니다(Sionna 문서는
+메모리를 더 쓴다고 적고 있음).
+
+`isac_drone_fr1` 데모(링크 16개, NR CFAR)에서 결정적 RCS 솔버는 비트 단위로 같은 에코를
+냈지만 순서가 늘 같지는 않았습니다. 반복 실행 10번 중 1번에서 6프레임 중 한 프레임이 같은
+에코 40개를 다른 순서로 내놓아 `path_id`와 CFAR 맵의 마지막 비트가 달라졌습니다. 그래서
+결정적 에코 솔브는 링크마다 정해진 순서로 적습니다(지연·이득·위상·도플러·기하 순으로
+정렬하고 `sensing_NNNN` 번호를 다시 매김). 그 뒤 6프레임 실행 22번이 비트 단위로
+같았습니다. 이 데모에서 세 결정적 솔버는 프레임당 0.81–0.85초로, 끈 0.74–0.75초보다
+9–15 % 느렸고 GPU 전체 메모리 정점을 약 320 MiB 올렸습니다(2829–2848 대 2510–2530 MiB).
+
+**RCS seed 정책(#17).** 지금까지 모든 프레임의 에코 솔브가 `config.seed`를 써서,
+`random_components`를 켠 TR 38.901 타깃이 제자리에 떠 있으면 모든 프레임에서 RCS 추첨이
+같았습니다(추첨은 seed와 입사·산란 방향으로 정해짐). `sensing.rcs_seed_policy`는 에코
+솔브의 seed만 바꿉니다. 통신 경로와 배경은 `config.seed`를 그대로 쓰므로 배경 캐시 키도
+그대로입니다.
+
+| `rcs_seed_policy` | 프레임 f의 에코 seed |
+|---|---|
+| `fixed`(기본) | `config.seed`, `rcs_seed`가 있으면 그 값. `rcs_seed`가 없으면 v0.1.16 호출 그대로 |
+| `per_frame` | `int(numpy.random.SeedSequence([base, f]).generate_state(1)[0])`, base = `rcs_seed` 또는 `config.seed`(uint32) |
+| `per_cpi` | `per_frame`과 같음. 지금은 프레임당 CPI가 하나 |
+
+프레임마다 쓴 seed는 `SensingFrame.rcs_seed`에 남고(`rcs_seed` 없는 `fixed`이면 없음),
+`metadata.sensing.rcs_seed_policy`에 정책·기준 seed·규칙이 기록됩니다. 제자리에 뜬
+`uav-small-size` UAV(랜덤 성분 켬, 결정적 RCS 솔버, N = 30프레임)에서 재 보면
+`per_frame`은 직접 에코 전력의 지연 1 상관이 0.018(수용 기준 3/√N = 0.548), 퍼짐
+4.31 dB이고, `fixed`는 30프레임 모두 전력이 같습니다. 정책을 비교할 때는
+`rcs_solver.deterministic`을 켜 두세요. 기본 솔버에서는 seed가 바뀌면 레이 발사도 다시
+표본추출되므로(RT 표본 잡음이지 타깃 요동이 아님) 둘이 섞입니다.
+
+새 seed에는 커널 컴파일 비용이 듭니다. Sionna의 `RCSSolver`는 seed를 정수로 받고 그 값이
+컴파일된 커널에 리터럴로 들어가므로, 그 기계가 처음 보는 seed는 커널을 다시 컴파일합니다.
+RTX 4070 SUPER(sionna-rt 2.2.0, Dr.Jit 1.5.0, Mitsuba 3.9.1)에서 `random_components`를
+켠 TR 38.901 UAV 하나, `max_depth` 1, 산란점당 샘플 20 000개, 결정적 RCS 솔버, 8프레임으로
+재 보면 에코 솔브 중앙값은 `fixed`에서 프레임당 87 ms, 새 seed를 쓰는 `per_frame`에서
+280 ms(207–338 ms)로, 프레임마다 약 0.15–0.2 s의 컴파일이 더해집니다. 같은 프로세스에서
+두 번째 실행은 237 ms, 같은 기준 seed를 새 프로세스에서 다시 돌리면 82 ms였습니다(커널을
+Dr.Jit 디스크 캐시에서 읽음). `random_components`가 꺼져 있으면 seed는 아무것도 바꾸지
+않고 비용도 없습니다. SEAM은 Sionna를 고치지 않고는 이 비용을 없앨 수 없습니다.
+
+**에코 모델과 링크 규칙(#32(다), #36).** 모든 센싱 결과는 에코 솔브가 무엇을 모델링하는지
+적습니다. `metadata.echo_model`(단일 센싱, ISAC)과 `metadata.sensing.echo_model`
+(시나리오)입니다. Sionna는 `{"legs": ["los", "specular", "refraction"],
+"rotational_doppler": false, "note": "RCSSolver traces LoS, specular reflection and
+refraction legs only; the target is a rigid translating body (no rotational /
+micro-Doppler)."}`, mock은 `legs` `["los"]`와 자기 설명입니다.
+`metadata.sensing.link_rule`(데이터셋 manifest의 `conventions.link_rule`도)은 링크 보고가
+어느 에코를 설명하는지 적습니다. *링크 SNR·거리합·도플러는 가장 강한 직접 에코 하나에서,
+직접 에코가 없으면 가장 강한 다중경로 에코에서 나온다(multipath=true)*. 신호 수준 맵은
+반대로 한 셀의 에코를 모두 코히어런트하게 더합니다.
+
+**Solver inputs(#34).** paths, 센싱, 시나리오, ISAC, 센싱 커버리지, H0 앙상블 결과는 모두
+`metadata.solver_inputs`를 지닙니다. 무선 맵, 메시 무선 맵, 궤적, 채널 분석, 플레이백
+결과에는 없고, 재추적 결과에도 없습니다(솔브 없음). 대체 엔진(`config.engine`)의 paths
+실행은 `radio_materials: null`을 기록합니다(재질을 워커 자기 환경에서 적용하고 되읽지
+않음). 그 `solvers` 항목은 워커가 실제로 적용했다고 보고한 `deterministic` 플래그와
+`kwargs`를, 장치는 속도 [0, 0, 0]으로, 액터는 구운(baked) 자세로 기록하고, 호출에
+프레임별 액터 상태가 넘어왔으면 `actor_states_applied: false`를 적습니다.
+
+| 키 | 내용 |
+|---|---|
+| `projection` | `xml_path` / `manifest_path`(프로젝트 기준 상대 경로)와 각 `sha256` |
+| `radio_materials` | 로드된 재질마다 솔브 주파수에서 매니페스트 덮어쓰기와 앙상블 섭동까지 적용된 `eps_r`, `sigma`, `scattering_coefficient`, `xpd_coefficient`, `thickness_m`(와 `itu_type`). mock은 바인딩된 라이브러리 항목 |
+| `solvers` | 솔버 호출 종류마다 한 항목: `name`(`PathSolver`, `RCSSolver`, mock 모델), `role`(`paths`, `echo`, `comm_with_targets`, `background_h0`, `background_h1` 등), 최종 `kwargs`, `deterministic`, `seed`, `tx_ids` / `rx_ids`, `hidden_actors`(그 호출에서 뺀 액터 메시) |
+| `arrays` | 씬 단위 TX / RX `PlanarArray`(처음 선택한 디바이스의 안테나. 배열이 다른 솔버는 자기 것을 따로 지님) |
+| `devices`, `targets`, `actors` | 위치, 속도, 자세(도 단위 `[yaw, pitch, roll]`), TX 전력, 타깃 직육면체 중심·크기·RCS 모델·`random_components` |
+| `frames` | 시나리오: 프레임 0은 전부, 이후는 바뀐 디바이스·타깃 상태만(최대 1000개, 넘친 수는 `frames_truncated`) |
+| `realizations` | H0 앙상블: 섭동 realization마다 바뀐 재질과 디바이스 |
+
+기하는 1e-6 m, 재질 값은 유효숫자 9자리로 반올림합니다. 이 블록만 있으면 SEAM 없이
+솔브를 다시 만들 수 있습니다. XML을 로드하고, `frequency_hz`·배열·디바이스를 설정하고,
+로드된 재질에 radio material 값을 쓰고, 솔버의 `hidden_actors`를 빼고(H0·에코), 타깃을
+더하고(에코), 그 `kwargs`로 솔버를 부르면 됩니다. `sionna.rt`만으로 쓴 이 기준 구현이
+시험 사이트의 결정적 에코(경로 4개)와 H0 LoS·정반사 배경(경로 3개)을 Δτ = 0 ns,
+ΔP ≤ 3.1e-7 dB로 재현합니다(수용 기준 0.1 ns, 0.1 dB). 매니페스트가 없으면 재현되지
+않습니다. ITU 벽의 라이브러리 산란 계수(0.2)가 그 벽의 정반사마다 10 log10(1 − S²) =
+0.18 dB를 낮추는데, 이 값은 XML에 없습니다. mock에서 200프레임 시나리오의 블록은 결과
+4.3 MB 중 17 KB이고, 만드는 데 잴 만한 시간이 들지 않습니다(빌더를 비운 실행 0.715초 대
+0.714초).
+
+```json
+"sensing": {"enabled": true, "rcs_solver": {"deterministic": true},
+            "rcs_seed_policy": "per_frame",
+            "background": {"mode": "h0_removed", "deterministic": true}}
 ```
 
 ## 7. ISAC 트레이드오프: 빔과 슬롯 공유
@@ -1157,7 +1614,8 @@ P_FA는 held-out 검사로 남습니다. 노치에 걸리지 않은 셀의 통�
 포물선을 맞춰 보간하고 ±0.5셀로 자른 값), `statistic`, `threshold`, `power_db`(10 log10 P),
 `snr_est_db`가 있습니다. `snr_est_db`는 비편향 잡음 평균(CA는 훈련 평균, OS는
 x₍k₎ / Σ_{i=N_t−k+1}^{N_t} 1/i)으로 구한 10 log10(P/잡음 − 1)입니다. 검출에는 참값이 없습니다.
-연관은 여전히 오라클입니다. 에코의 참 (거리합, 도플러)에 가장 가까운 맵 셀에서
+링크 보고는 오라클 연관을 씁니다(참값 없는 방식(§6)은 대신 검출을 읽습니다). 에코의 참
+(거리합, 도플러)에 가장 가까운 맵 셀에서
 G = `oracle_gate_cells` 거친 셀(× `zero_pad`) 안에 검출이 있으면 그 링크 보고는
 `detected`가 됩니다(축 끝은 반대쪽과 이어짐). 축마다 2G + 1셀이고,
 `oracle_gate_cells: 0`이면 그 셀 하나입니다. 그런 검출 가운데 가장 강한 것이
@@ -1167,7 +1625,15 @@ EKF는 이 값을 씁니다. 게이트 안에 검출이 없으면 이유는 `cfa
 `snr_db`, `bistatic_range_m`, `doppler_hz`, `path_id`는 오라클 값 그대로이고, §6의 MTI
 노치는 쓰지 않습니다. 맵이 이미 잡음을 더하므로 `measurement_noise`는 경고와 함께
 무시됩니다. 링크마다 강한 순서로 최대 `max_detections_per_link`(256)개를 저장하며, 게이트에
-든 검출은 이 상한과 상관없이 남습니다.
+든 검출은 이 상한과 상관없이 남습니다. 곧 링크의 가장 강한 셀 `max_detections_per_link`개
+뒤에 오라클 게이트 안의 셀이 더 붙고, 이 추가분은 참값으로 고른 것입니다. 링크마다 저장된
+처음 `max_detections_per_link`개 검출이 참값 무관(truth-blind) 부분집합이고, 나머지는
+게이트가 강제로 남긴(gate-forced) 평가 전용 검출입니다.
+이 규칙은 `seam_studio.services.sensing_detection.truth_blind_detections` 한 곳에
+구현되어 있고, 상한은 `metadata.sensing.options.detection.max_detections_per_link`(없으면
+256)를 씁니다. `metadata.sensing.detection`의 키는 v0.1.16 그대로입니다. 참값 없는
+연관(§6), 데이터셋 분리 레이아웃의 `observations_detections`(§10), UI의 재추적은 참값 무관
+부분집합만 씁니다.
 
 **달성 P_FA.** `metadata.sensing.detection`에는 맵·CFAR·임계값 설정(α, 또는 n, m, 분위수
 규칙이 담긴 보정 출처), 잡음 시드, RE당 N0, TX별 σ_H², 그리고 `achieved`가 들어 있습니다.
@@ -1214,6 +1680,66 @@ rect 약 1). §9의 Pd 몬테카를로는 Wilson 구간을 그대로 씁니다.
 빠졌거나, 기대 초과 횟수가 20에 못 미치는 `h0_result_id`도 400입니다. `waveform` 없이
 CFAR를 켜면 422입니다.
 
+### 직접파와 TX 누설 (sensing.direct_path, #25)
+
+TX → 센싱 RX 직접파는 배경을 거쳐 맵에 들어옵니다. H1(없으면 H0)의 `path_type "los"`
+경로를 푼 그대로입니다. 바이스태틱 RX는 직접파를 통째로 보고, 실제 수신기는 그 대부분을
+상쇄합니다. 공동 위치 RX(TX에서 1 m 이내)는 거리에 달렸습니다. TX와 정확히 같은 자리의
+RX는 흔한 모노스태틱 구성(자동 센싱 RX 규칙, `isac_drone_fr1` 데모)인데, 추적된 LoS가
+없어서(두 백엔드 모두 길이 0인 경로를 추적하지 않음) 누설을 전혀 보지 않습니다. 이상적인
+격리입니다. 1 µm에서 1 m 사이에 떨어진 RX는 자유 공간 누설을 통째로 받습니다.
+`sensing.direct_path`(v0.1.17)는 남는 양을 두 종류의 링크마다 따로 정합니다.
+
+```json
+"direct_path": {
+  "colocated": {"mode": "residual", "residual_db": -60},
+  "bistatic": {"mode": "reference_cancel", "residual_db": -40}
+}
+```
+
+| 필드 | 기본값 | 의미 |
+|---|---|---|
+| `colocated.mode` | `"keep"` | TX에서 1 m 이내의 RX. `keep`: 푼 그대로(v0.1.16). `ideal_cancel`: 제거. `residual`: 전력 + `residual_db`. |
+| `colocated.residual_db` | −60 | dB, −300–0. |
+| `bistatic.mode` | `"keep"` | 그 밖의 RX. `keep`, 또는 `reference_cancel`: 전력 + `residual_db`. |
+| `bistatic.residual_db` | −40 | dB, −300–0. |
+
+둘 다 `keep`이면 v0.1.16 맵과 비트 단위로 같습니다. 푼 그대로이므로 TX 위의 RX는 누설이
+없고, 몇 cm 떨어진 RX는 누설을 통째로 봅니다. 어느 쪽도 실제 모노스태틱 수신기가 아닙니다.
+`residual`은 유한한 누설(푼 LoS나 아래의 −30 dB 결합에 `residual_db`를 더한 값)을 줍니다.
+그래서 TX와 같은 자리의 RX에는 `keep`에 없던 누설을 더합니다. 줄인 경로는 지연, 위상,
+도플러를 그대로 두고 진폭만 10^(residual_db/20)배 바뀝니다. 저장된 배경 목록은 푼 그대로
+남습니다. 처리는 링크 채널을 합성하는 모든 곳에 들어갑니다. 실행 중 CFAR 맵,
+`h0_calibrated` 임계값의 H0 맵(H0 출처가 시나리오든 앙상블이든 그 링크에 이번 실행의 옵션을
+적용), `sensing_ensemble.h0_frame(..., direct_path=)`, 채널 내보내기(성분 `direct`, §10)입니다.
+
+푼 LoS가 없으면 `keep` 아닌 모드는 프레임의 노드에서 직접파를 합성합니다. 공동 위치 RX는 늘
+합성합니다(TX 전력 대비 −30 dB 고정 결합. 누설은 기하와 상관없이 있고, TX와 RX가 겹쳐 LoS를
+추적할 수 없을 때도 있습니다). 바이스태틱 RX는 배경을 아예 풀지 않았을 때(배경 끔, 또는 솔브
+실패)만 합성합니다. 합성 경로의 지연은 |s − t|/c, 위상은 −2π f_c τ, 도플러는
+(v_tx·k − v_rx·k)/λ(k = (s − t)/|s − t|, 노드가 겹치면 0)이고, 바이스태틱 RX의 이득은 자유
+공간 −20 log10(4π d f_c / c)에 LoS 방향 두 장치의 소자 이득과 LoS 편파 계수(mock 에코와 같은
+항)를 더한 값이며 차단 검사는 없습니다. 교차 편파 쌍에는 합성 경로가 없습니다. mock이 직접
+푼 LoS는 등방성 그대로라(v0.1.16), 비등방성 패턴의 mock에서는 배경 끈 실행과 켠 실행의
+직접파가 G_tx + G_rx만큼 다릅니다. Sionna에서는 둘이 같습니다. 푼 배경에 LoS가 없는(가려진)
+바이스태틱 링크는 직접파 없이 둡니다. `h0_frame`에는 공동 위치 누설을 합성할 때(푼 LoS가
+없는 공동 위치 RX)만 `frequency_hz`가 필요하고, 푼 LoS는 그것 없이 줄입니다.
+
+`metadata.sensing.direct_path`(모드 하나라도 `keep`이 아닐 때만)에는 두 모드, 결합 값, 그리고
+링크마다 `colocated`, `mode`, `residual_db`, `source`(`background` / `synthesized` / `none`),
+`direct_power_db_before`, `direct_power_db_after`(TX 전력 대비 10 log10 Σ|a|² [dB], 그 링크가
+처음 나온 프레임), `frames`가 남습니다. `h0_calibrated` 임계값의 `source` 블록에는
+`direct_path` 메모가 붙습니다.
+
+실측(Grid S, 10 ms, Hann, 바이스태틱 RX를 정확히 지연 셀 10개 = 149.9 m에 두어 직접파 셀이 빈
+중앙): 잡음 없는 맵에서 직접파 셀은 해석값 |a|²/σ_H² × (2N/3)(2K/3)과 0.000 dB까지 같고,
+`reference_cancel` −40 dB이면 −40 dB만큼 1.4·10⁻¹⁴ dB 안에서 움직입니다(mock과 Sionna 모두.
+299.79 m의 Sionna LoS: −92.87 dB). 열잡음이 있으면 −20 dB 잔류가 0.011 dB 안에 듭니다. TX와
+같은 자리의 공동 위치 RX는 −30 dB 결합을 정확히 받습니다. TX에서 0.5 m 떨어진 정지 공동 위치
+RX, H0 = LoS뿐, P_fa,cell 10⁻³, 25프레임에서 `ideal_cancel`은 잡음만 있는 실행의 달성 셀 P_FA를
+그대로 재현했고(셀 102,400개 중 138개, 1.35·10⁻³, 95 % 구간 1.10–1.63·10⁻³), `keep`은
+누설했습니다(334개, 3.26·10⁻³). 추가 시간은 프레임당 약 0.7 ms입니다(링크 16개, mock).
+
 ## 10. 센싱 데이터셋 내보내기
 
 `POST /export/sensing-dataset`는 저장된 시나리오 결과의 프레임별 센싱(§6)을 학습이나
@@ -1233,7 +1759,8 @@ curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/export/sensing-datas
 | `skip_without_sensing` | `false` | `result_ids`와 함께: 나열한 결과에 센싱 프레임이 없으면 400 대신 건너뛰고 `warnings`에 이름을 남깁니다. UI는 일부만 고를 때 이 값을 보냅니다. |
 | `formats` | `["npz"]` | `npz`, `csv`, `parquet` 중 아무것이나(parquet은 pyarrow, 즉 `parquet` extra가 필요: `pip install "seam-studio[parquet]"`). |
 | `include_echo_paths` | `false` | `echoes` 표도 씁니다. |
-| `split` | `null` | 프레임 단위 분할 `{train, val, test, seed}`(비율 합은 1). `null`이면 모든 행이 `all`입니다. |
+| `split` | `null` | 분할 `{train, val, test, seed, unit}`(비율 합은 1. `unit`은 `frame`(기본), `result`, `trajectory`, 아래 *누출 방지 분할* 참고). `null`이면 모든 행이 `all`입니다. |
+| `layout` | `"combined"` | `"separate"`이면 `links.*` 대신 `observations.*`와 `truth.*`를 씁니다(v0.1.17, #29, 아래). |
 
 응답에는 `zip_name`과 `download_url`(프로젝트 assets 경로), zip 안의 `files`, 행 수
 (`num_rows`, `rows_per_result`, `rows_per_split`, `num_echo_rows`), `detected_fraction`,
@@ -1245,8 +1772,14 @@ curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/export/sensing-datas
 - `manifest.json`: 열마다 dtype, 단위, 역할, 설명. 결과마다 레이블, 백엔드, 주파수,
   프레임 수, dt, 행 수, `scene_hash`(와 지금의 해시), `kinematics_source`, 그리고
   `metadata.sensing`의 실행 상수(타깃별 통계 제외). 그 밖에 분할, 분할별 행 수, 레이블
-  균형(`detected_fraction`, `reason_counts`), 규약.
-- `README.txt`: 파일별 설명, 불러오는 법, 주의할 점.
+  균형(`detected_fraction`, `reason_counts`), 규약. 규약에는 v0.1.17부터 links 행이 어느
+  에코를 설명하는지 적은 `link_rule`이 들어갑니다(가장 강한 직접 에코, 없으면
+  `multipath`가 true인 가장 강한 다중경로 에코. #36). v0.1.17부터는 `files`도 있습니다.
+  다른 항목마다 sha256, 바이트 크기, 역할(`meta`, `combined`, `observation`, `truth`)을 적으므로
+  `manifest.json`은 맨 마지막에 씁니다.
+- `README.txt`: 파일별 설명, 불러오는 법, 주의할 점. 빠른 시작 예제는 참값 열
+  `snr_db` / `bistatic_range_m`이 아니라 관측 열(`measured_range_m`,
+  `measured_doppler_hz`)로 학습합니다.
 
 열은 늘 모두 있어서 스키마가 바뀌지 않습니다. 값이 없으면 float 열은 NaN, 문자열 열은
 `""`입니다. **npz**는 열마다 1차원 배열 하나입니다(문자열은 `<U`라
@@ -1261,23 +1794,31 @@ NaN을 NaN 그대로 둡니다.
 | `result_id`, `split` | str | | meta | |
 | `frame_index` | int64 | | meta | `frames` 안의 인덱스 |
 | `time_s` | float64 | s | meta | `frame.time_s` |
-| `tx_id`, `rx_id`, `target_id` | str | | meta | 링크 보고 |
-| `tx_pos_x/y/z`, `rx_pos_x/y/z` | float64 | m | feature | `frame.sensing.nodes` |
-| `tx_vel_x/y/z`, `rx_vel_x/y/z` | float64 | m/s | feature | `frame.sensing.nodes` |
-| `bistatic_range_m`, `doppler_hz`, `echo_power_dbm`, `snr_db`, `measured_range_m`, `measured_doppler_hz` | float64 | m, Hz, dBm, dB | feature | 링크 보고 |
-| `range_bin`, `doppler_bin` | float64(NaN = 없음) | 셀 | feature | 링크 보고 |
-| `num_echoes` | int64 | | feature | 링크 보고 |
-| `multipath` | bool | | feature | 링크 보고 |
-| `aod_az_deg`, `aod_el_deg`, `aoa_az_deg`, `aoa_el_deg` | float64 | deg | feature | 보고된 에코(`frame.sensing.echoes`에서 `path_id`로 찾음) |
-| `pd`, `pd_mc` | float64 | | feature | 링크 보고(실행에 `pfa`가 없으면 NaN) |
-| `detected` | bool | | label | |
+| `tx_id`, `rx_id` | str | | meta | 링크 보고 |
+| `target_id` | str | | label | 링크 보고 |
+| `tx_pos_x/y/z`, `rx_pos_x/y/z` | float64 | m | observation | `frame.sensing.nodes` |
+| `tx_vel_x/y/z`, `rx_vel_x/y/z` | float64 | m/s | observation | `frame.sensing.nodes` |
+| `bistatic_range_m`, `doppler_hz`, `echo_power_dbm`, `snr_db` | float64 | m, Hz, dBm, dB | truth | 링크 보고 |
+| `measured_range_m`, `measured_doppler_hz` | float64 | m, Hz | observation | 링크 보고 |
+| `range_bin`, `doppler_bin` | float64(NaN = 없음) | 셀 | observation | 링크 보고 |
+| `num_echoes` | int64 | | truth | 링크 보고 |
+| `multipath` | bool | | truth | 링크 보고 |
+| `aod_az_deg`, `aod_el_deg`, `aoa_az_deg`, `aoa_el_deg` | float64 | deg | truth | 보고된 에코(`frame.sensing.echoes`에서 `path_id`로 찾음) |
+| `pd`, `pd_mc` | float64 | | truth | 링크 보고(실행에 `pfa`가 없으면 NaN) |
+| `detected` | bool | | observation | |
 | `reason` | str | | label | `detected` / `no_echo` / `below_threshold` / `mti_rejected` / `cfar_miss`(CFAR 실행, §9 참고) |
-| `position_true_x/y/z`, `velocity_true_x/y/z` | float64 | m, m/s | label | 그 타깃의 `estimates[]` 행 |
+| `position_true_x/y/z`, `velocity_true_x/y/z` | float64 | m, m/s | truth | 그 타깃의 `estimates[]` 행 |
 | `est_status` | str | | estimate | `ok` / `insufficient_links` / `diverged` |
 | `n_links_detected`, `n_links_used` | int64 | | estimate | |
 | `position_est_x/y/z`, `velocity_est_x/y/z`, `position_error_m`, `velocity_error_m_s`, `gdop` | float64 | m, m/s | estimate | |
-| `track_status` | str | | track | 추적을 껐으면 `""` |
-| `track_position_x/y/z`, `track_velocity_x/y/z`, `track_position_error_m`, `track_velocity_error_m_s`, `track_position_std_m`, `track_updates`, `track_gated` | float64 | m, m/s | track | 없으면 NaN |
+| `track_status` | str | | estimate | 추적을 껐으면 `""` |
+| `track_position_x/y/z`, `track_velocity_x/y/z`, `track_position_error_m`, `track_velocity_error_m_s`, `track_position_std_m`, `track_updates`, `track_gated` | float64 | m, m/s | estimate | 없으면 NaN |
+
+역할(v0.1.17, #29): `meta`는 id, 분할, 프레임, 시각. `observation`은 수신기가 재거나 아는 것.
+`truth`는 솔버의 참값. `label`은 참값으로 정한 결과. `estimate`는 융합과 추적의 출력입니다(그
+오차 열은 참값을 씁니다). v0.1.16까지 매니페스트는 `feature` / `label` / `track`이라고
+적었습니다. 바뀐 것은 역할 메타데이터뿐이고 열과 값은 그대로입니다. 에코와 배경 경로 열은
+`truth`입니다(`target_id`, `path_type`, `direct`, 상호작용 목록은 `label`).
 
 estimate와 track 열은 타깃·프레임마다 값이 하나이고, 그 타깃의 링크 행마다 되풀이됩니다.
 `velocity_true_*` 레이블은 §6을 따릅니다. 정확히 경유점 시각이면 나가는 구간의 속도이고,
@@ -1291,12 +1832,80 @@ estimate와 track 열은 타깃·프레임마다 값이 하나이고, 그 타깃
 `aod_az_deg`, `aod_el_deg`, `aoa_az_deg`, `aoa_el_deg`, `num_interactions`(int64),
 `direct`(bool: 상호작용이 [sensing]뿐), `reported`(bool: 링크 보고가 고른 에코).
 
-**분할.** 단위는 프레임입니다. (결과, 프레임) 쌍을 내보내는 순서대로 놓고
+**분할.** 기본 단위는 프레임입니다. (결과, 프레임) 쌍을 내보내는 순서대로 놓고
 `numpy.random.default_rng(seed)`로 섞은 뒤, 앞의 n_train개가 `train`, 다음 n_val개가
 `val`, 나머지가 `test`입니다. 개수는 train·F, val·F, test·F를 최대 잉여 방식으로 반올림한
 값입니다(동률이면 작은 비율 쪽, 그다음 train, val, test 순). 그래서 합이 F이고, 각각 정확한
 몫과 한 프레임 넘게 차이 나지 않으며, 비율이 0인 분할에는 프레임이 하나도 가지 않습니다. 한
 프레임의 행은 links든 echoes든 모두 같은 분할에 들어가고, 시드가 같으면 분할도 같습니다.
+`split.unit`이 `result`나 `trajectory`이면 더 큰 단위를 같은 방식으로 섞습니다(아래).
+
+### 누출 방지 분할과 관측 / 참값 레이아웃 (#29)
+
+한 비행의 인접 프레임은 거의 같은 표본이라, 프레임 단위 분할은 같은 궤적을 train과 test에
+나눠 넣습니다. `split.unit`은 단위 전체를 한 분할에 둡니다.
+
+- `result`: 한 결과의 모든 프레임.
+- `trajectory`: 같은 타깃 궤적을 난 모든 결과. 지금 씬이 그 결과에 저장된 타깃 위치를
+  모두 재현하고(10⁻⁶ m 안) 타깃 하나라도 날면, 키는 `{target_ids, trajectories}`(씬 액터의
+  `trajectory` JSON. 궤적 없는 타깃, 예컨대 세워 둔 공동 타깃은 `{"static": 그 위치}`로
+  들어감)의 sha256입니다. 아니면(실행 뒤 씬이 바뀜) 타깃이 움직일 때 저장된 타깃 상태(시각,
+  위치, 방향, 10⁻⁶ 반올림)의 sha256이고 경고가 붙습니다. 그것도 아니면(타깃 없음, 또는 정지
+  타깃뿐) 결과 자체입니다. 시드, CPI, 검출기만 다른 같은 비행의 사본들은 키가 같습니다.
+
+재추적 결과(§6)는 그것이 나온 솔브 실행으로 묶입니다. 재추적 사슬을 내보내기 안에서
+따라가고, 사슬이 내보내기를 벗어나는 곳(중간 재추적이 지워졌거나 내보내지지 않음)에서는
+결과의 `metadata.retrack.root_result_id`가 그 실행을 가리킵니다(없으면 원본 id). 그 실행이
+함께 내보내지면 재추적은 그 단위를 쓰고, 아니면 `result` 단위에서 키는
+`retrack_of:<root id>`라서 한 실행의 재추적은 모두 한 단위에 듭니다. 단위 출처는
+`retrack`입니다. (`trajectory` 단위에서 실행이 내보내지지 않은 재추적은 자기 궤적으로
+키를 정합니다.)
+
+이때 매니페스트의 `split` 블록에 `num_units`, `units_per_split`, `units`(결과마다 `key`,
+`source` = `trajectory` / `flown_path` / `result` / `retrack`, `split`)가 붙고, `split` 열의
+설명과 README의 분할 주의 사항이 단위를 밝힙니다. 0보다 큰 비율에 단위가 하나도 가지 않으면(결과가 너무 적음) `warnings`에
+적습니다. `channel.npz`도 행마다 같은 `split`을 가집니다.
+
+`layout: "separate"`는 `links.<fmt>` 대신 다음을 씁니다.
+
+- `observations.<fmt>`: `row`(합친 links 표에서 그 행의 인덱스), meta 열, `observation` 열.
+  `detected`가 false인 행의 `measured_range_m`, `measured_doppler_hz`, `range_bin`,
+  `doppler_bin`은 NaN이라 NaN 패턴이 `~detected`와 같습니다(합친 `links.*`는 그대로).
+- `observations_detections.<fmt>`: 참값 무관 저장 CFAR 검출, 곧 링크마다 처음
+  `max_detections_per_link`개(§9. 게이트가 강제로 남긴 셀은 내보내지 않고 그 개수는
+  `truth_summary.json`에 있음)마다 한 행(`result_id`, `split`, `frame_index`, `time_s`,
+  `detection_index` = 프레임의 참값 무관 부분집합 안에서 그 행의 순위(프레임마다 0, 1, …,
+  빈틈 없음. 그래서 오라클 게이트만 바뀌면 파일은 그대로이고, 저장 위치는
+  `truth_blind_indices(frame.sensing.detections, cap)[detection_index]`), `tx_id`,
+  `rx_id`, `cell_tau`, `cell_nu`,
+  `delay_ns`, `range_sum_m`, `doppler_hz`, `statistic`, `threshold`, `power_db`,
+  `snr_est_db`). threshold 실행이면 행이 없습니다. 참값 필드는 없습니다. 매니페스트의
+  `detections` 블록이 규칙, 결과별 상한, 도우미 함수를 밝힙니다.
+- `truth.<fmt>`: `row`, meta 열, `label`·`truth`·`estimate` 열.
+- `truth_summary.json`(역할 `truth`): `{schema, label_balance, results:
+  {result_id: {sensing: ...}}, detections_gate_forced: {result_id: n}}`.
+  `results[result_id].sensing`에는 `metadata.sensing`에서 참값으로 채점한 부분(타깃 id,
+  검출률과 오차, 달성 P_FA가 든 `detection` 블록, `direct_path` 기록)이 들어갑니다.
+  최상위 `detections_gate_forced`는 결과마다 `observations_detections`에서 뺀, 게이트가
+  강제로 남긴 저장 검출 수이고, `label_balance`는 내보내기의 라벨 균형입니다. 이
+  레이아웃에서 매니페스트의
+  `results[].sensing`에는 실행 옵션과 레이더 상수만 남고, `label_balance`는 없으며,
+  `truth_summary`에 이 파일 이름이 들어갑니다.
+
+둘은 `(result_id, frame_index, tx_id, rx_id, row)`로 조인합니다(`manifest.join_keys`).
+`manifest.layout`은 `"separate"`입니다. README는 이 레이아웃과 고른 분할 단위를
+설명합니다. `observations*`와 `manifest.json`만 읽는 오프라인 재실행(`channel.npz`
+`H_ls`에 CFAR, 관측 행에 융합과 EKF, SNR은 맞는 CFAR 검출의 값)은 `truth.*`를 지우거나
+참값을 모두 NaN이나 +1000 m로 덮어써도 비트 단위로 같은 출력을 냅니다. 관측 파일이 구조상
+여전히 참값에서 가져오는 것은 다음과 같습니다.
+
+- 행은 (링크, 타깃)마다 한 행이라는 links 배치를 그대로 두므로, 행 수와 순서가 타깃을
+  따릅니다.
+- `detected`와 검출된 행의 측정값은 오라클 측정 모델에서 옵니다. threshold 모드는 참 SNR
+  검정과 참값 + 잡음, cfar 실행은 오라클 게이트가 그 타깃에 준 검출입니다. 참값 없이
+  시작하려면 `observations_detections`에서 출발하세요.
+- `echoes.*`, `background.*`, `channel.npz`의 잡음 없는 배열은 솔버 참값입니다(관측 가능한
+  것은 `H_ls`뿐이며 `files[...].role`이 그렇게 적습니다).
 
 **예전 결과.** v0.1.13 이전 결과에는 `nodes`가 없습니다. 이때 TX/RX 위치는 프레임의
 `device_states`, 없으면 지금의 씬에서, 속도는 지금 씬의 궤적에서 가져옵니다(실행
@@ -1336,7 +1945,7 @@ curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/export/sensing-datas
 | `include_channel` | `null` | `channel.npz`도 씁니다(아래 옵션). |
 | `include_channel.subcarriers` | `"pilot"` | `pilot`은 K × N 파일럿 격자, `active`는 CPI의 모든 심볼 × 모든 활성 부반송파. |
 | `include_channel.waveform` | `null` | 텐서의 격자. `null`이면 실행마다 그 실행의 `sensing.waveform`, 없으면 Grid S(15.625 kHz × 1280 SC, 1/14400 s 심볼 9개마다 comb-5 파일럿, 10 ms에 K 256 × N 16). |
-| `include_channel.components` | `["echo"]` | `echo`, `background_h0`, `background_h1`, `total` 중 아무것이나(중복 제거). |
+| `include_channel.components` | `["echo"]` | `echo`, `background_h0`, `background_h1`, `total`, `direct` 중 아무것이나(중복 제거). |
 | `include_channel.noise.enabled` | `false` | 열잡음 실현값 `noise`도 씁니다. |
 | `include_channel.noise.n0_dbm_per_re` | `null` | RE당 N0 [dBm]. `null`이면 실행 설정의 −174 + 10 log10(scs) + NF. |
 | `include_channel.noise.seed` | `null` | `null`이면 실행마다 그 실행의 `sensing.noise_seed`. |
@@ -1348,8 +1957,10 @@ curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/export/sensing-datas
 `tx_power_dbm`이 붙고, 상호작용마다(`;`로 이음, LoS나 값이 없으면 `""`) `interaction_types`,
 `rf_material_ids`, `prim_ids`(센싱 상호작용이면 타깃 액터 id)가 붙습니다. 이때
 매니페스트의 `schema_version`은 2이고, 응답에는 `num_background_rows`, `num_channel_rows`,
-`channel_elements`가 붙습니다. 둘 다 끄면 모든 표와 매니페스트 키가 v0.1.15와
-같습니다(`created_at`, `seam_version` 제외).
+`channel_elements`가 붙습니다. 둘 다 끄면 모든 표는 v0.1.15와 같고, 매니페스트는
+`files`, `conventions.link_rule`, `results[].sensing`의 `echo_model` / `link_rule`이
+더해지고 열 역할이 바뀌는 것만 다릅니다(#29, #32(c), #36. `created_at`, `seam_version`
+제외).
 
 **background.\<fmt\>** 열은 `result_id`, `split`, `frame_index`, `time_s`, `hypothesis`
 (`h0` / `h1`), `path_id`, `tx_id`, `rx_id`, `path_type`, `delay_ns`, `bistatic_range_m`,
@@ -1366,10 +1977,10 @@ curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/export/sensing-datas
 | 배열 | 모양, dtype | 의미 |
 |---|---|---|
 | `row`, `frame_index` | [R] int64 | 행 번호, 프레임 인덱스. |
-| `result_id`, `tx_id`, `rx_id` | [R] str | |
+| `result_id`, `split`, `tx_id`, `rx_id` | [R] str | `split`: 그 행 프레임의 분할(v0.1.17). |
 | `time_s`, `sigma_h2`, `es_dbm_per_re` | [R] float64 | 프레임 시각, 그 행 TX의 σ_H² = N0/Es, RE당 Es [dBm]. |
 | `f_hz`, `t_s` | [K], [N] float64 | 기저대역 부반송파 주파수, 심볼 시각. |
-| `H_echo`, `H_background_h0`, `H_background_h1`, `H_total` | [R, N, K] complex64 | 요청한 성분, 잡음 없음. |
+| `H_echo`, `H_background_h0`, `H_background_h1`, `H_total`, `H_direct` | [R, N, K] complex64 | 요청한 성분, 잡음 없음. |
 | `noise`, `H_ls` | [R, N, K] complex64 | `noise.enabled` / `pilot_ls`일 때. |
 
     H[n, k] = Σ_p a_p e^(−j2π f_k τ_p) e^(+j2π f_D,p t_n)
@@ -1378,7 +1989,11 @@ f_k는 부반송파 k의 기저대역 주파수입니다. `phase_rad`에 −2π 
 경로 하나의 위상은 −2π(f_c + f_k)τ이고, 반송파는 한 번만 들어갑니다. 지연 정규화는 하지
 않으며, 다가오는 경로의 도플러가 양수입니다. `echo`는 그 링크의 타깃 에코만 합칩니다
 (`include_comm_paths`의 통신 경로는 빼고). `total`은 프레임에 H1이 있으면 에코 + H1, 없으면
-에코 + H0이고, CFAR 맵과 같은 규칙입니다. 배경이 없으면 0으로 채우고 경고합니다. H1을 풀었지만
+에코 + H0이고, CFAR 맵과 같은 규칙이며, 배경의 직접파는 실행의 `sensing.direct_path`대로
+처리합니다(§9. 푼 것이 없으면 합성하고, 지금 씬 장치의 소자 이득을 씀. 그래서 실행 뒤
+안테나를 바꾼 씬은 새 이득을 씁니다). `direct`는 처리한 직접파만입니다(`keep`이면 푼 LoS,
+제거됐거나 없으면 0). `background_h0` / `background_h1`은 푼 그대로입니다. 배경이 없으면 0으로
+채우고 경고합니다. H1을 풀었지만
 저장하지 않은 실행(기본값 `sensing.background.store: "h0"`)은 `background_h1`, `total`,
 `pilot_ls`(그 total은 실행의 맵과 달라짐)를 다시 만들 수 없어 400입니다. `store: "both"`로
 돌리거나 `echo` / `background_h0`만 내보내세요. `store: "none"`의 H0도 마찬가지입니다. 행의
@@ -1396,7 +2011,8 @@ snr_re = np.abs(H) ** 2 / ch["sigma_h2"][0]      # 잡음 없는 채널의 RE당
 ```
 
 한 번에 내보내는 결과는 모두 같은 격자(같은 주파수와 심볼 시각)여야 하고, 아니면 400입니다.
-따로 내보내거나 `include_channel.waveform`을 지정하세요. 원소 수(행 × N × K × 배열 수)가
+따로 내보내거나 `include_channel.waveform`을 지정하세요. 재추적 결과(에코도 배경도 없음)는
+`result_ids`가 null일 때도 원본 id와 함께 400입니다. 원본을 내보내세요. 원소 수(행 × N × K × 배열 수)가
 `max_elements`를 넘으면 아무것도 쓰기 전에 400입니다. 전력을 알 수 없는 TX(저장된 경로
 이득이 없고 씬에도 없음)는 경고와 함께 뺍니다. 텐서는 메모리에서 만들며 원소당 8바이트
 (기본 상한에서 400 MB)입니다.
@@ -1416,15 +2032,22 @@ snr_re = np.abs(H) ** 2 / ch["sigma_h2"][0]      # 잡음 없는 채널의 RE당
 - 안테나가 섞인 경우: Sionna는 처음 선택한 TX(RX)의 안테나를 모든 TX(RX)에 적용하고,
   다르면 경고합니다. mock은 디바이스마다 자기 소자 패턴과 방향(그리고 §8의 편파 항)을
   적용합니다. 그래서 안테나가 섞여 있으면 두 백엔드의 결과가 다릅니다.
-- 랜덤 성분은 기본으로 꺼져 있습니다. 솔버는 GPU에서 float32, `deterministic=False`로
-  돕니다. 그래서 입력이 같아도 강한 경로에서 약 1e-6 dB, 빔 널 근처에서 최대 약 0.1 dB까지
-  달라질 수 있고, 실행마다 경로 순서와 `path_id`가 바뀔 수 있습니다. 결과는 `path_id`나
-  정확한 dB 값이 아니라 기하나 경로 종류로 비교하세요. 같은 `noise_seed`는 측정 잡음을
-  정확히 재현합니다. 배경 솔브(§6)는 기본으로 `PathSolver(deterministic=True)`
-  (`background.deterministic`)를 쓰고, RCS 에코 솔버는 여전히 결정적이지 않습니다.
-- 시간에 따른 센싱(§6)은 **오라클 연관**을 씁니다. 레이 트레이서가 에코마다 어느
-  타깃인지, 직접 에코인지 다중 경로인지를 알려 줍니다. 실제 수신기라면 둘 다 추정해야
-  합니다.
+- 랜덤 성분은 기본으로 꺼져 있습니다. 에코 솔버는 기본으로 GPU에서 float32,
+  `deterministic=False`로 돕니다. 그래서 입력이 같아도 강한 경로에서 약 1e-6 dB, 빔 널
+  근처에서 최대 약 0.1 dB까지 달라질 수 있고, 실행마다 경로 순서와 `path_id`가 바뀔 수
+  있습니다. 결과는 `path_id`나 정확한 dB 값이 아니라 기하나 경로 종류로 비교하세요.
+  `sensing.rcs_solver.deterministic`과 `SimulationConfig.deterministic`(v0.1.17, §6)을
+  켜면 에코와 paths 솔브가 비트 단위로 같아지고, 배경 솔브는 기본으로
+  `PathSolver(deterministic=True)`(`background.deterministic`)를 씁니다. 같은
+  `noise_seed`는 측정 잡음을 정확히 재현합니다. 프레임마다의 에코 솔브는
+  `rcs_seed_policy`(#17)가 달리 정하지 않으면 `config.seed`를 씁니다.
+- 링크 보고는 에코 하나를 설명합니다. 가장 강한 직접 에코, 없으면 가장 강한 다중경로
+  에코입니다(`metadata.sensing.link_rule`, #36). 직접 에코가 없으면 거리합이 타깃 기하와
+  맞지 않을 수 있습니다.
+- 시간에 따른 센싱(§6)은 기본으로 **오라클 연관**을 씁니다. 레이 트레이서가 에코마다 어느
+  타깃인지, 직접 에코인지 다중 경로인지를 알려 주는데, 실제 수신기라면 둘 다 추정해야
+  합니다. `tracking.association` `nn` / `gnn` / `jpda`(#26)는 그 표시 없이 연관합니다(한계는
+  아래).
 - 산란점이 여러 개인 타깃(`vehicle-multi-sp`, `agv-multi-sp`): 링크마다 가장 강한 직접
   에코를 보고하는데, 그 에코는 링크마다 다른 산란점에서 올 수 있습니다. 반면
   `position_true`는 직육면체 중심입니다. 그래서 `position_error_m`에 타깃 크기의 절반
@@ -1432,30 +2055,56 @@ snr_re = np.abs(H) ** 2 / ch["sigma_h2"][0]      # 잡음 없는 채널의 RE당
   편향이 없습니다.
 - 임계값 탐지(기본 `sensing.detection.mode`)는 에코 단위의 잡음 한계 판정입니다. CFAR,
   거리–도플러 맵, 클러터나 자기 간섭 전력은 없습니다. `mode: "cfar"`(§9)는 H0/H1 클러터와
-  열잡음으로 지연–도플러 맵을 만들고 CFAR를 돌립니다. 자기 간섭과 직접파 모델(#25)은 아직
-  없고, 연관은 오라클 그대로입니다.
+  열잡음으로 지연–도플러 맵을 만들고 CFAR를 돌립니다. 직접파는 기본으로 푼 그대로이고
+  (`sensing.direct_path` `keep`), `residual` / `ideal_cancel`과 `reference_cancel`(#25,
+  §9)이 잔류 누설을 정합니다. 이때 푼 LoS가 없는 공동 위치 RX에는 −30 dB 결합을 합성합니다.
+  자기 간섭 모델은 이것이 전부입니다. 링크 보고는 오라클 연관을 그대로 쓰고, 참값 없는
+  추적기는 검출을 읽습니다(§6).
+- CFAR 측정 모델: R은 정점의 `snr_est_db`에 `measurement_noise` 규칙을 하한 없이 적용해
+  만들고, 0 Hz 근처의 `mean_subtract` 도플러 편향은 모델링하지 않습니다(§6, *CFAR 측정과
+  R*). Sionna NR 맵에서는 정점 흩어짐이 이 R보다 훨씬 넓어서(오라클 ANEES 약 2334), Sionna
+  맵에서 참값 없는 추적은 믿을 만하지 않고(§6 표) 균일한 `r_inflation`으로도 고쳐지지
+  않습니다. 맵에 맞춘 측정 모델은 아직 풀리지 않은 과제입니다.
 - 배경(§6): 형상이 액터 하나뿐인 씬에서는 Sionna 로더가 그 액터를 가리킬 수 없어서 H0가
   액터를 감추지 못하고, 액터가 경고와 함께 H0에 남습니다. 다른 형상을 하나 더 넣으세요(멀리
   둔 0.1 m 정육면체면 충분). TX와 정확히 같은 위치의 센싱 RX에는 TX → RX LoS 배경 경로가
-  없습니다(길이 0인 경로는 버려지므로 그 링크의 `total_power_db`는 null). 자기 간섭은
-  모델링하지 않습니다(#25).
+  없습니다(길이 0인 경로는 버려지므로 그 링크의 `total_power_db`는 null). 그래서 기본
+  `direct_path` `keep`에서는 그 링크에 누설이 전혀 없고, 공동 위치 `residual` /
+  `ideal_cancel` 모드가 대신 합성 −30 dB 결합을 더하거나 뺍니다(#25, §9).
 - 시간에 따른 센싱(§6)은 안테나를 단일 소자로 계산합니다(배열 이득 없음). 그래서 처리
   이득은 적분 이득뿐입니다.
 - `measurement_noise`는 경험칙(셀 / sqrt(2·SNR))이지 크라메르–라오 하한이 아닙니다.
 - `tracking`이 없으면 프레임마다 독립된 스냅샷이고, 이전 추정치는 다음 프레임 솔버의
   출발점으로만 쓰입니다.
-- 추적(§6)은 타깃마다 등속 EKF 하나이고 오라클 연관을 씁니다. 기동 모델이나 IMM은
+- 추적(§6)은 타깃마다 등속 EKF 하나이고 기본은 오라클 연관입니다. 기동 모델이나 IMM은
   없습니다(방향 전환은 융합에서 다시 시작하는 것으로 처리하므로, 급한 모서리 뒤 한두
-  프레임은 융합 정확도입니다). 거짓 트랙도, 트랙 간 융합도 없고, 측정 σ는
-  `measurement_noise`의 경험칙입니다. 한 프레임에 링크가 한두 개뿐이면 거리 합이 위치를
+  프레임은 융합 정확도입니다). 트랙 간 융합도 없고, 측정 σ는
+  `measurement_noise`의 경험칙(`r_inflation` 배)입니다. 한 프레임에 링크가 한두 개뿐이면 거리 합이 위치를
   타원체 위에서 자유롭게 두므로, 링크 세 개가 없는 구간이 길어지면 표류합니다. 그런
   구간에서는 `track_position_std_m`이 오차를 몇 배나 작게 말할 수 있습니다. 그래서
   `max_position_std_m` 상한은 실제 오차가 요구하는 것보다 늦게 트랙을 버리고,
   `coast_max_frames`는 프레임마다 스칼라가 하나라도 받아들여지는 한 트랙을 버리지
   않습니다.
-- 센싱 데이터셋(§10): 레이블은 레이 트레이서가 줍니다(오라클 연관). 분할이 프레임
-  단위라서 한 실행의 이웃 프레임끼리는 분할을 넘어 상관이 있습니다. 엄밀하게 시험하려면
-  결과를 통째로 떼어 두세요.
+- 참값 없는 연관(v0.1.17, #26)은 단일 스캔입니다. 여러 프레임에 걸친 가설(MHT), 트랙
+  확정 / M-of-N 논리, 트랙 병합이 없습니다. 그래서 허위 트랙은 관성 비행으로 끝날 때까지
+  살아 있고, 측정이 트랙 게이트를 벗어난 타깃은 두 번째 트랙을 얻습니다(타깃은 그
+  프레임에 측정을 가장 많이 받은 쪽을 보고하고, `duplicate_track_frames`가 그런 프레임을
+  셉니다). 시작 탐색은 탐욕적이고 상한이 있습니다(후보가 가장 많은 타원체 12개에서
+  기준 선택, 맞춤 32번, 기준 타원체당 후보 두 개). 타원체 4개나 5개로 된 배치의 시작은
+  거리·도플러 χ² 시험 몇 개에만 기대므로 6개 이상보다 클러터 트랙을 훨씬 쉽게 시작합니다.
+  임계 모드에서는 추정치가 없어 R에 참
+  SNR을 씁니다. `nn` / `gnn` / `jpda`에서도 기본 `fusion.tie_break` `ground`는 실행 타깃의
+  액터 종류를 읽습니다(§6). 센싱 데이터셋 내보내기(§10)에는 아직 연관 / 진단 필드가
+  없습니다.
+- 재추적(§6)은 행 하나를 측정 하나로 융합하고(정점 통합 없음), 표시 없는 행에 붙이는
+  참값 게이트 표시는 평가 보조입니다. 그 결과에는 에코, 배경, 검출이 없고, 솔브에 기대는
+  소비자(채널 내보내기, H0 앙상블)는 이를 거절합니다.
+- 센싱 데이터셋(§10): 레이블은 레이 트레이서가 줍니다(오라클 연관). `split.unit` 기본값은
+  `frame`이라 한 실행의 이웃 프레임끼리는 분할을 넘어 상관이 있습니다. 누출 없는 분할에는
+  `split.unit` `result`나 `trajectory`(§10)를 쓰세요.
+- RCS seed(§6): `random_components`를 켜면 `per_frame` / `per_cpi`는 그 기계가 처음 보는
+  seed마다 에코 커널을 다시 컴파일합니다(RTX 4070 SUPER에서 프레임당 약 0.15–0.2 s).
+  SEAM은 Sionna를 고치지 않고는 이를 피할 수 없습니다.
 - ISAC 트레이드오프(§7):
   - 고도 스윕이 없으면 코드북은 방위각 전용이라 세로 행은 늘 정면을 봅니다. λ/2 간격
     4행 패널은 패널 면에서 30° 벗어난 방향에 세로 널이 있고, 25°에서 35° 사이 어디서든
@@ -1518,7 +2167,7 @@ curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/simulate/sensing-bac
 
 | 필드 | 기본값 | 의미 |
 |---|---|---|
-| `source.result_id`, `source.frame_index` | 필수 | 앙상블이 노드 운동 상태, 액터 자세, 표적을 가져올 시나리오 결과와 프레임. 그 프레임에 센싱이 있어야 합니다. |
+| `source.result_id`, `source.frame_index` | 필수 | 앙상블이 노드 운동 상태, 액터 자세, 표적을 가져올 시나리오 결과와 프레임. 그 프레임에 센싱이 있어야 합니다. 재추적 결과(§6)는 400으로 답하고 원본을 밝힙니다. 원본을 쓰세요. |
 | `n_realizations` | 필수(1–200) | realization 0은 공칭입니다. |
 | `noise_frames_per_realization` | 필수(1–100,000) | realization마다 정의되는 H0 잡음 프레임 m = 0 … n−1. 필요할 때 뽑습니다. |
 | `seed` | `0` | 섭동 추첨과 잡음의 seed. |

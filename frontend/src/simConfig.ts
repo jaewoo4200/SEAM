@@ -52,7 +52,9 @@ export function defaultSimConfig(): SimulationConfig {
 /**
  * Merge a possibly-partial stored config onto the full default set so every
  * field is present and typed. Unknown extra keys are dropped (we rebuild the
- * object field-by-field), keeping the PUT body StrictModel-clean.
+ * object field-by-field), keeping the PUT body StrictModel-clean. The
+ * optional `deterministic` flag is kept only when true (the backend leaves it
+ * out of dumps while false).
  */
 export function normalizeConfig(
   raw: Partial<SimulationConfig> | null | undefined,
@@ -90,6 +92,9 @@ export function normalizeConfig(
       raw.max_returned_paths_per_tx ?? raw.max_num_paths_per_src ?? d.max_returned_paths_per_tx,
     bandwidth_hz: raw.bandwidth_hz ?? d.bandwidth_hz,
     noise_figure_db: raw.noise_figure_db ?? d.noise_figure_db,
+    // v0.1.17 (#32(a)): carried only while on, so a v0.1.16 body stays
+    // unchanged and open / pick / save keep a stored deterministic config.
+    ...(raw.deterministic ? { deterministic: true } : {}),
     radio_map: {
       cell_size_m: rm?.cell_size_m ?? d.radio_map.cell_size_m,
       height_m: rm?.height_m ?? d.radio_map.height_m,

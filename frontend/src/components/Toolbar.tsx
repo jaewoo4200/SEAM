@@ -13,6 +13,8 @@ import type {
   ImportAodtResponse,
   ImportJobStatus,
   SensingDatasetFormat,
+  SensingDatasetLayout,
+  SensingDatasetSplitUnit,
 } from "../types/api";
 
 // Leaflet (~150 kB) is only needed once the OSM import tab opens.
@@ -623,11 +625,26 @@ const DATASET_FORMATS: { id: SensingDatasetFormat; label: string; title: string 
   { id: "parquet", label: "parquet", title: "Needs pyarrow on the backend (pip install \"seam-studio[parquet]\")" },
 ];
 
+const SPLIT_UNIT_HINT =
+  "Train / val / test split (0.8 / 0.1 / 0.1). Frame: every row of one frame together " +
+  "(adjacent frames of one flight still land in different splits); Result: every frame of " +
+  "a run together; Trajectory: every run flying the same target trajectory together " +
+  "(copies of one flight never leak across splits)";
+
+const LAYOUT_HINT =
+  "Combined: one links table (v0.1.16). Separate: observations.* (what a receiver " +
+  "measures: measurements NaN unless detected, plus the truth-blind CFAR detections, " +
+  "per link the first max_detections_per_link) and truth.* (labels, solver truth, " +
+  "estimates), joined on result / frame / TX / RX / row; truth-scored run summaries " +
+  "(detection rates, label balance, achieved P_FA) go to truth_summary.json, and the " +
+  "manifest keeps the run constants and every file's sha256";
+
 /** Options of the sensing-dataset export: which stored scenario runs (all
  *  checked = every run with sensing frames, result_ids null; a partial pick
  *  skips its runs without sensing frames, named in the notice), the file
- *  formats and the optional echo table. Export closes the dialog; the store
- *  POSTs, downloads the zip and reports errors in the error banner. */
+ *  formats, the optional echo table, the split unit and the layout. Export
+ *  closes the dialog; the store POSTs, downloads the zip and reports errors
+ *  in the error banner. */
 function SensingDatasetModal({ onClose }: { onClose: () => void }) {
   const scene = useAppStore((s) => s.scene);
   const scenario = useAppStore((s) => s.scenario);
@@ -637,6 +654,9 @@ function SensingDatasetModal({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState<string[]>(() => runs.map((r) => r.result_id));
   const [formats, setFormats] = useState<SensingDatasetFormat[]>(["npz"]);
   const [echoes, setEchoes] = useState(false);
+  // v0.1.17 (#29): "none" = no split (one split "all", the key not sent).
+  const [splitUnit, setSplitUnit] = useState<SensingDatasetSplitUnit | "none">("none");
+  const [layout, setLayout] = useState<SensingDatasetLayout>("combined");
 
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
@@ -661,6 +681,11 @@ function SensingDatasetModal({ onClose }: { onClose: () => void }) {
       ...(all ? {} : { skip_without_sensing: true }),
       formats: DATASET_FORMATS.map((f) => f.id).filter((f) => formats.includes(f)),
       include_echo_paths: echoes,
+      // Omitted at their defaults: a pre-v0.1.17 backend rejects unknown keys.
+      ...(splitUnit !== "none"
+        ? { split: splitUnit === "frame" ? {} : { unit: splitUnit } }
+        : {}),
+      ...(layout !== "combined" ? { layout } : {}),
     });
   };
 
@@ -762,6 +787,30 @@ function SensingDatasetModal({ onClose }: { onClose: () => void }) {
             onChange={(e) => setEchoes(e.target.checked)}
           />
           Include echo paths
+        </label>
+        <label className="confirm-field" title={SPLIT_UNIT_HINT}>
+          <span>Split</span>
+          <select
+            value={splitUnit}
+            disabled={busy}
+            onChange={(e) => setSplitUnit(e.target.value as SensingDatasetSplitUnit | "none")}
+          >
+            <option value="none">None (one split "all")</option>
+            <option value="frame">By frame</option>
+            <option value="result">By run (leak-proof)</option>
+            <option value="trajectory">By trajectory (leak-proof)</option>
+          </select>
+        </label>
+        <label className="confirm-field" title={LAYOUT_HINT}>
+          <span>Layout</span>
+          <select
+            value={layout}
+            disabled={busy}
+            onChange={(e) => setLayout(e.target.value as SensingDatasetLayout)}
+          >
+            <option value="combined">Combined (links table)</option>
+            <option value="separate">Observations / truth files</option>
+          </select>
         </label>
         {formats.length === 0 && <p className="hint sensing-miss">Pick at least one format.</p>}
         <div className="confirm-actions">

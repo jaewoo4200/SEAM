@@ -55,6 +55,8 @@ import type {
   SensingDatasetExportResult,
   SensingResultSet,
   SensingTrackOptions,
+  FusionOptions,
+  TrackingOptions,
   SegmentationPreviewRequest,
   SegmentationPreviewResponse,
   SegmentationRegion,
@@ -66,7 +68,11 @@ import type {
   Vec3,
 } from "../types/api";
 import { trajectorySteps } from "../trajectoryUtils";
-import { formatSensingNotice, scenarioSensingSummary } from "../utils/scenarioSensing";
+import {
+  formatSensingNotice,
+  planRetrack,
+  scenarioSensingSummary,
+} from "../utils/scenarioSensing";
 import { ACTOR_DEFAULTS } from "../actorDefaults";
 import {
   defaultViewportSettings,
@@ -810,6 +816,10 @@ export interface AppState {
     /** Sensing over time; null/absent = comm-only scenario. */
     sensing?: SensingTrackOptions | null;
   }) => Promise<void>;
+  /** Rerun the fusion + tracker of the loaded scenario (no solve) with
+   *  these options on its own truth-free detections (planRetrack; POST
+   *  .../retrack, #28). A given fusion overrides the source run's. */
+  retrackScenario: (tracking: TrackingOptions, fusion?: FusionOptions | null) => Promise<void>;
   setScenarioFrame: (frame: number) => void;
   setScenarioPlaying: (playing: boolean) => void;
   setScenarioSpeed: (speed: number) => void;
@@ -4035,6 +4045,37 @@ export const useAppStore = create<AppState>()((set, get) => {
         });
         stampResult("scenario");
         await refetchSceneInner(); // a ResultSetRef (kind 'scenario') was appended
+      });
+    },
+
+    retrackScenario: async (tracking, fusion) => {
+      const pid = get().projectId;
+      const source = get().scenario;
+      if (!pid || !source) return;
+      const association = tracking.association ?? "oracle";
+      await run("Retracking the loaded scenario…", async () => {
+        // Truth-free rows only (never the oracle picks / true SNR of a CFAR run).
+        const plan = planRetrack(source, association);
+        if (plan.rows === null) throw new Error(`Cannot retrack ${source.result_id}: ${plan.blocked}`);
+        const detections = plan.rows;
+        const result = await api.retrack(pid, source.result_id, {
+          detections,
+          tracking,
+          ...(fusion ? { fusion } : {}),
+        });
+        const summary = scenarioSensingSummary(result);
+        set({
+          scenario: result,
+          showScenario: true,
+          scenarioFrame: 0,
+          scenarioPlaying: false,
+          ...resultsMode(),
+          notice:
+            `Retrack of ${source.result_id} (${association}, ${detections.length} detections)` +
+            (summary ? formatSensingNotice(summary) : ""),
+        });
+        stampResult("scenario");
+        await refetchSceneInner(); // a ResultSetRef (kind 'scenario', backend 'retrack')
       });
     },
 

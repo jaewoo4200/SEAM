@@ -224,6 +224,82 @@ class SensingLinkReport(StrictModel):
 TrackStatus = Literal["none", "init", "tracking", "coasting", "lost"]
 
 
+class TrackInnovation(StrictModel):
+    """One scalar measurement update a track accepted in one frame
+    (sensing.tracking.diagnostics, v0.1.17, #27)."""
+
+    kind: Literal["range", "doppler"]
+    tx_id: str
+    rx_id: str
+    # z - h(x) at the prior of this scalar (sequential updates: after the
+    # frame's earlier scalars) [m or Hz], and its variance S = H P H^T + R
+    # (ukf: the sigma-point variance + R).
+    nu: float
+    s: float
+    # jpda: the association probability of the measurement (absent: 1).
+    beta: Optional[float] = Field(default=None, exclude_if=_is_none)
+
+
+class AssociationMeasurement(StrictModel):
+    """One unlabelled measurement of a non-oracle association frame (#26)."""
+
+    # Position in AssociationFrame.measurements.
+    index: int = Field(ge=0)
+    # cfar: SensingFrame.detections index; threshold: SensingFrame.links
+    # index; retrack: the request's detection row.
+    source_index: Optional[int] = Field(default=None, ge=0)
+    tx_id: str
+    rx_id: str
+    range_sum_m: float
+    doppler_hz: Optional[float] = None
+    # The SNR R is built from: the CFAR estimate (snr_est_db), the link's
+    # snr_db in threshold mode (equal to the true SNR there), a retrack
+    # row's snr_db.
+    snr_db: Optional[float] = None
+    # The measurement sigmas the gate and the update use (r_inflation applied).
+    sigma_range_m: float
+    sigma_doppler_hz: float
+    # Evaluation only (never read by the association): the target whose
+    # direct echo this is, "multipath:<target>" for a multipath echo, None
+    # for a false alarm / clutter / direct path.
+    origin: Optional[str] = None
+
+
+class AssociationTrack(StrictModel):
+    """One track of a non-oracle association frame (#26)."""
+
+    track_id: str
+    # Evaluation only: the target the track reports for (set at its start
+    # from the origins of the measurements it was fused from; None = a
+    # false track).
+    label: Optional[str] = None
+    status: TrackStatus
+    # Measurement indices the track took this frame (nn / gnn: at most one
+    # per link; jpda: every gated one with beta > 0; a started track: the
+    # fused ones).
+    assigned: list[int] = Field(default_factory=list)
+    # jpda: the association probability of each assigned measurement.
+    beta: Optional[list[float]] = Field(default=None, exclude_if=_is_none)
+    # sensing.tracking.diagnostics: the prediction the gate used (state;
+    # 21 upper-triangle covariance entries, TargetEstimate.track_covariance
+    # order). None for a track started this frame.
+    predicted_state: Optional[list[float]] = Field(default=None, exclude_if=_is_none)
+    predicted_covariance: Optional[list[float]] = Field(default=None, exclude_if=_is_none)
+
+
+class AssociationFrame(StrictModel):
+    """Measurement-to-track association of one frame (tracking.association
+    nn / gnn / jpda, v0.1.17, #26)."""
+
+    method: Literal["nn", "gnn", "jpda"]
+    measurements: list[AssociationMeasurement] = Field(default_factory=list)
+    # Every track alive at the frame's start, then the tracks started in it.
+    tracks: list[AssociationTrack] = Field(default_factory=list)
+    # Measurements no track took (initiation candidates).
+    unassigned: list[int] = Field(default_factory=list)
+    initiated: list[str] = Field(default_factory=list)
+
+
 class TargetEstimate(StrictModel):
     """Multistatic position/velocity estimate of one target in one frame."""
 
@@ -262,6 +338,28 @@ class TargetEstimate(StrictModel):
     # Scalar measurements (range, Doppler) accepted / gated out this frame.
     track_updates: Optional[int] = Field(default=None, ge=0)
     track_gated: Optional[int] = Field(default=None, ge=0)
+    # v0.1.17 (#26), tracking.association nn / gnn / jpda only: the track
+    # this target is reported from (AssociationFrame.tracks) and, scored
+    # against the truth (evaluation only), the measurements it took this
+    # frame, how many of them are not this target's direct echo, and how
+    # many of this target's direct-echo measurements it did not take.
+    track_id: Optional[str] = Field(default=None, exclude_if=_is_none)
+    assoc_measurements: Optional[list[int]] = Field(default=None, exclude_if=_is_none)
+    assoc_assigned: Optional[int] = Field(default=None, ge=0, exclude_if=_is_none)
+    assoc_misassociated: Optional[int] = Field(default=None, ge=0, exclude_if=_is_none)
+    assoc_missed: Optional[int] = Field(default=None, ge=0, exclude_if=_is_none)
+    # v0.1.17 (#27), tracking.diagnostics only: the posterior covariance (21
+    # upper-triangle entries of the 6x6 P over [x, y, z, vx, vy, vz],
+    # row-major: P00, P01, ..., P05, P11, ..., P55), the accepted scalar
+    # innovations, NIS = sum nu^2 / s over them and its dof; evaluation only
+    # (from position_true / velocity_true): NEES of the 6-D state and of the
+    # position.
+    track_covariance: Optional[list[float]] = Field(default=None, exclude_if=_is_none)
+    track_innovation: Optional[list[TrackInnovation]] = Field(default=None, exclude_if=_is_none)
+    track_nis: Optional[float] = Field(default=None, exclude_if=_is_none)
+    track_nis_dof: Optional[int] = Field(default=None, ge=0, exclude_if=_is_none)
+    track_nees: Optional[float] = Field(default=None, exclude_if=_is_none)
+    track_nees_pos: Optional[float] = Field(default=None, exclude_if=_is_none)
 
 
 class SensingNodeState(StrictModel):
@@ -330,6 +428,13 @@ class SensingFrame(StrictModel):
     # sensing.detection.mode "cfar" (v0.1.16): every link's stored
     # detections, link by link (tx-major), strongest statistic first.
     detections: Optional[list[SensingDetection]] = Field(default=None, exclude_if=_is_none)
+    # Seed of this frame's echo (RCSSolver) solve (v0.1.17, #17): set when
+    # sensing.rcs_seed_policy is not "fixed" or sensing.rcs_seed is set;
+    # None = config.seed, as every frame before v0.1.17.
+    rcs_seed: Optional[int] = Field(default=None, exclude_if=_is_none)
+    # sensing.tracking.association nn / gnn / jpda (v0.1.17, #26): the
+    # frame's unlabelled measurements and which track took which.
+    association: Optional[AssociationFrame] = Field(default=None, exclude_if=_is_none)
 
 
 class EnsembleMaterialDraw(StrictModel):

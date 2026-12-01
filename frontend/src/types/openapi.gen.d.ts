@@ -1225,6 +1225,33 @@ export interface paths {
         patch: operations["label_result_api_projects__project_id__results__result_id__label_patch"];
         trace?: never;
     };
+    "/api/projects/{project_id}/results/{result_id}/retrack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retrack Result
+         * @description Rerun the fusion + tracker of a stored scenario result (no solve) on
+         *     external detections (#28): each row a range sum / Doppler / estimated SNR
+         *     on one TX -> sensing-RX link of one stored frame. Node states, constants
+         *     and options come from the source run (``tracking`` / ``association`` /
+         *     ``fusion`` override them), the truth only scores; R comes from the rows'
+         *     sigma_* or snr_db. Stored as a new scenario result (backend "retrack",
+         *     metadata.retrack); 400 for a source without sensing frames or a row
+         *     naming an unknown frame, link or target.
+         */
+        post: operations["retrack_result_api_projects__project_id__results__result_id__retrack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/rf/assign": {
         parameters: {
             query?: never;
@@ -2463,6 +2490,75 @@ export interface components {
             /** Rf Material Id */
             rf_material_id: string;
         };
+        /**
+         * AssociationFrame
+         * @description Measurement-to-track association of one frame (tracking.association
+         *     nn / gnn / jpda, v0.1.17, #26).
+         */
+        AssociationFrame: {
+            /** Initiated */
+            initiated?: string[];
+            /** Measurements */
+            measurements?: components["schemas"]["AssociationMeasurement"][];
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "nn" | "gnn" | "jpda";
+            /** Tracks */
+            tracks?: components["schemas"]["AssociationTrack"][];
+            /** Unassigned */
+            unassigned?: number[];
+        };
+        /**
+         * AssociationMeasurement
+         * @description One unlabelled measurement of a non-oracle association frame (#26).
+         */
+        AssociationMeasurement: {
+            /** Doppler Hz */
+            doppler_hz?: number | null;
+            /** Index */
+            index: number;
+            /** Origin */
+            origin?: string | null;
+            /** Range Sum M */
+            range_sum_m: number;
+            /** Rx Id */
+            rx_id: string;
+            /** Sigma Doppler Hz */
+            sigma_doppler_hz: number;
+            /** Sigma Range M */
+            sigma_range_m: number;
+            /** Snr Db */
+            snr_db?: number | null;
+            /** Source Index */
+            source_index?: number | null;
+            /** Tx Id */
+            tx_id: string;
+        };
+        /**
+         * AssociationTrack
+         * @description One track of a non-oracle association frame (#26).
+         */
+        AssociationTrack: {
+            /** Assigned */
+            assigned?: number[];
+            /** Beta */
+            beta?: number[] | null;
+            /** Label */
+            label?: string | null;
+            /** Predicted Covariance */
+            predicted_covariance?: number[] | null;
+            /** Predicted State */
+            predicted_state?: number[] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "init" | "tracking" | "coasting" | "lost";
+            /** Track Id */
+            track_id: string;
+        };
         /** BackendCapabilities */
         BackendCapabilities: {
             /** Available */
@@ -2807,6 +2903,26 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
+        /**
+         * BistaticDirectPath
+         * @description TX -> bistatic sensing RX direct path (#25). keep: v0.1.16;
+         *     reference_cancel: the direct path scaled to its power + residual_db
+         *     (free-space LoS synthesized from the nodes when no background was
+         *     solved).
+         */
+        BistaticDirectPath: {
+            /**
+             * Mode
+             * @default keep
+             * @enum {string}
+             */
+            mode: "keep" | "reference_cancel";
+            /**
+             * Residual Db
+             * @default -40
+             */
+            residual_db: number;
+        };
         /** Body_import_project_api_projects_import_post */
         Body_import_project_api_projects_import_post: {
             /**
@@ -3081,7 +3197,7 @@ export interface components {
          */
         ChannelExportOptions: {
             /** Components */
-            components?: ("echo" | "background_h0" | "background_h1" | "total")[];
+            components?: ("echo" | "background_h0" | "background_h1" | "total" | "direct")[];
             /**
              * Kind
              * @default cfr
@@ -3338,6 +3454,29 @@ export interface components {
             phase_rad: number;
             /** Power Dbm */
             power_dbm: number;
+        };
+        /**
+         * ColocatedDirectPath
+         * @description TX leakage into a sensing RX within COLOCATED_SENSING_RX_M (1 m) of
+         *     its TX (#25). keep: the v0.1.16 map (the background's LoS path as solved;
+         *     no direct path without a background) - as solved: an RX at the TX position
+         *     has no traced LoS (no leakage), one 1 um to 1 m away the full free-space
+         *     leakage; ideal_cancel: no direct path; residual: the
+         *     direct path scaled to its power + residual_db (a fixed -30 dB coupling
+         *     when no LoS was solved).
+         */
+        ColocatedDirectPath: {
+            /**
+             * Mode
+             * @default keep
+             * @enum {string}
+             */
+            mode: "keep" | "ideal_cancel" | "residual";
+            /**
+             * Residual Db
+             * @default -60
+             */
+            residual_db: number;
         };
         /** CompileResult */
         CompileResult: {
@@ -3644,6 +3783,15 @@ export interface components {
             /** Position */
             position: number[];
         };
+        /**
+         * DirectPathOptions
+         * @description Direct-path / self-interference residual of the delay-Doppler map,
+         *     the H0 calibration and the channel export (#25, services/direct_path).
+         */
+        DirectPathOptions: {
+            bistatic?: components["schemas"]["BistaticDirectPath"];
+            colocated?: components["schemas"]["ColocatedDirectPath"];
+        };
         /** DisambiguationCandidate */
         DisambiguationCandidate: {
             /** Level Offset Db */
@@ -3805,6 +3953,22 @@ export interface components {
             paths: components["schemas"]["RayPath"][][];
             /** Warnings */
             warnings: string[];
+        };
+        /**
+         * FusionOptions
+         * @description Which equally good Gauss-Newton root the fusion reports when there is
+         *     no prior (track prediction or last fix): exactly three links have mirror
+         *     roots, and noisy ranges tie roots within the range noise (#26).
+         */
+        FusionOptions: {
+            /** Prior Z M */
+            prior_z_m?: number | null;
+            /**
+             * Tie Break
+             * @default ground
+             * @enum {string}
+             */
+            tie_break: "highest" | "ground" | "prior";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -5268,6 +5432,17 @@ export interface components {
             provider: string;
         };
         /**
+         * RCSSolverOptions
+         * @description sionna.rt.rcs.RCSSolver construction (#32(a)).
+         */
+        RCSSolverOptions: {
+            /**
+             * Deterministic
+             * @default false
+             */
+            deterministic: boolean;
+        };
+        /**
          * RFBinding
          * @description RF side of the dual binding, with mandatory provenance tracking.
          */
@@ -5595,6 +5770,51 @@ export interface components {
             keep_latest: number;
             /** Kinds */
             kinds?: ("paths" | "radio_map" | "mesh_radio_map" | "trajectory" | "scenario" | "channel" | "playback" | "sensing" | "isac" | "sensing_coverage" | "sensing_background_ensemble")[] | null;
+        };
+        /**
+         * RetrackDetection
+         * @description One external detection of a stored scenario frame (#28): a range sum
+         *     and Doppler on one TX -> sensing-RX link. R comes from sigma_* when
+         *     given, else from snr_db (the detector's estimated SNR) by the
+         *     measurement-noise rule (cell / sqrt(2 SNR)); never from the truth. Both
+         *     are then scaled by sqrt(tracking.r_inflation), and an omitted
+         *     ``tracking`` reuses the source run's r_inflation (stored association
+         *     measurements already carry inflated sigmas: re-feed them with
+         *     r_inflation 1). Each row is one measurement: rows are not
+         *     peak-consolidated, so CFAR rows must be one per map peak (as
+         *     association.measurements), not the cell-level SensingFrame.detections.
+         */
+        RetrackDetection: {
+            /** Doppler Hz */
+            doppler_hz?: number | null;
+            /** Frame Index */
+            frame_index: number;
+            /** Range Sum M */
+            range_sum_m: number;
+            /** Rx Id */
+            rx_id: string;
+            /** Sigma Doppler Hz */
+            sigma_doppler_hz?: number | null;
+            /** Sigma Range M */
+            sigma_range_m?: number | null;
+            /** Snr Db */
+            snr_db?: number | null;
+            /** Tx Id */
+            tx_id: string;
+        };
+        /**
+         * RetrackRequest
+         * @description Body for POST /projects/{id}/results/{result_id}/retrack (#28): rerun
+         *     the fusion + tracker (no solve) on a stored scenario result's frames
+         *     with external detections; stored as a new scenario result.
+         */
+        RetrackRequest: {
+            /** Association */
+            association?: ("oracle" | "nn" | "gnn" | "jpda") | null;
+            /** Detections */
+            detections: components["schemas"]["RetrackDetection"][];
+            fusion?: components["schemas"]["FusionOptions"] | null;
+            tracking?: components["schemas"]["TrackingOptions"] | null;
         };
         /** RuleGenerationRequest */
         RuleGenerationRequest: {
@@ -6110,6 +6330,12 @@ export interface components {
              * @default false
              */
             include_echo_paths: boolean;
+            /**
+             * Layout
+             * @default combined
+             * @enum {string}
+             */
+            layout: "combined" | "separate";
             /** Result Ids */
             result_ids?: string[] | null;
             /**
@@ -6184,8 +6410,10 @@ export interface components {
         };
         /**
          * SensingDatasetSplit
-         * @description Frame-level train/val/test split: every row of one (result, frame)
-         *     lands in the same split.
+         * @description Train/val/test split over units: every row of one unit lands in the
+         *     same split. frame: one (result, frame); result: every frame of one
+         *     result; trajectory: every result flying the same target trajectory
+         *     (v0.1.17, #29; services/sensing_dataset_export.split_unit_keys).
          */
         SensingDatasetSplit: {
             /**
@@ -6203,6 +6431,12 @@ export interface components {
              * @default 0.8
              */
             train: number;
+            /**
+             * Unit
+             * @default frame
+             * @enum {string}
+             */
+            unit: "frame" | "result" | "trajectory";
             /**
              * Val
              * @default 0.1
@@ -6240,6 +6474,7 @@ export interface components {
         };
         /** SensingFrame */
         SensingFrame: {
+            association?: components["schemas"]["AssociationFrame"] | null;
             /** Background H0 */
             background_h0?: components["schemas"]["RayPath"][] | null;
             /** Background H1 */
@@ -6255,6 +6490,8 @@ export interface components {
             links?: components["schemas"]["SensingLinkReport"][];
             /** Nodes */
             nodes?: components["schemas"]["SensingNodeState"][] | null;
+            /** Rcs Seed */
+            rcs_seed?: number | null;
         };
         /**
          * SensingLinkReport
@@ -6367,6 +6604,7 @@ export interface components {
             include_comm_paths: boolean;
             /** Max Depth */
             max_depth?: number | null;
+            rcs_solver?: components["schemas"]["RCSSolverOptions"];
             /** Rx Ids */
             rx_ids?: string[] | null;
             /**
@@ -6468,11 +6706,13 @@ export interface components {
             cpi_s: number;
             detection?: components["schemas"]["DetectionOptions"] | null;
             detector?: components["schemas"]["DetectorOptions"];
+            direct_path?: components["schemas"]["DirectPathOptions"];
             /**
              * Enabled
              * @default false
              */
             enabled: boolean;
+            fusion?: components["schemas"]["FusionOptions"];
             /**
              * Include Comm Paths
              * @default false
@@ -6494,6 +6734,15 @@ export interface components {
             noise_seed: number;
             /** Pfa */
             pfa?: number | null;
+            /** Rcs Seed */
+            rcs_seed?: number | null;
+            /**
+             * Rcs Seed Policy
+             * @default fixed
+             * @enum {string}
+             */
+            rcs_seed_policy: "fixed" | "per_frame" | "per_cpi";
+            rcs_solver?: components["schemas"]["RCSSolverOptions"];
             /**
              * Samples Per Sp
              * @default 1000000
@@ -6636,6 +6885,11 @@ export interface components {
              * @default 100000000
              */
             bandwidth_hz: number;
+            /**
+             * Deterministic
+             * @default false
+             */
+            deterministic: boolean;
             /**
              * Diffraction
              * @default false
@@ -6865,6 +7119,14 @@ export interface components {
          * @description Multistatic position/velocity estimate of one target in one frame.
          */
         TargetEstimate: {
+            /** Assoc Assigned */
+            assoc_assigned?: number | null;
+            /** Assoc Measurements */
+            assoc_measurements?: number[] | null;
+            /** Assoc Misassociated */
+            assoc_misassociated?: number | null;
+            /** Assoc Missed */
+            assoc_missed?: number | null;
             /** Gdop */
             gdop?: number | null;
             /**
@@ -6899,8 +7161,22 @@ export interface components {
             status: "ok" | "insufficient_links" | "diverged";
             /** Target Id */
             target_id: string;
+            /** Track Covariance */
+            track_covariance?: number[] | null;
             /** Track Gated */
             track_gated?: number | null;
+            /** Track Id */
+            track_id?: string | null;
+            /** Track Innovation */
+            track_innovation?: components["schemas"]["TrackInnovation"][] | null;
+            /** Track Nees */
+            track_nees?: number | null;
+            /** Track Nees Pos */
+            track_nees_pos?: number | null;
+            /** Track Nis */
+            track_nis?: number | null;
+            /** Track Nis Dof */
+            track_nis_dof?: number | null;
             /** Track Position */
             track_position?: number[] | null;
             /** Track Position Error M */
@@ -6923,25 +7199,76 @@ export interface components {
             velocity_true: number[];
         };
         /**
+         * TrackInnovation
+         * @description One scalar measurement update a track accepted in one frame
+         *     (sensing.tracking.diagnostics, v0.1.17, #27).
+         */
+        TrackInnovation: {
+            /** Beta */
+            beta?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "range" | "doppler";
+            /** Nu */
+            nu: number;
+            /** Rx Id */
+            rx_id: string;
+            /** S */
+            s: number;
+            /** Tx Id */
+            tx_id: string;
+        };
+        /**
          * TrackingOptions
          * @description Constant-velocity EKF over the scenario frames (services/sensing_track).
          */
         TrackingOptions: {
+            /**
+             * Association
+             * @default oracle
+             * @enum {string}
+             */
+            association: "oracle" | "nn" | "gnn" | "jpda";
+            /**
+             * Association Gate Chi2
+             * @default 9.21
+             */
+            association_gate_chi2: number;
+            /** Association Measurements */
+            association_measurements?: ("range" | "doppler")[];
             /**
              * Coast Max Frames
              * @default 10
              */
             coast_max_frames: number;
             /**
+             * Diagnostics
+             * @default false
+             */
+            diagnostics: boolean;
+            /**
              * Enabled
              * @default false
              */
             enabled: boolean;
             /**
+             * Filter
+             * @default ekf
+             * @enum {string}
+             */
+            filter: "ekf" | "iekf" | "ukf";
+            /**
              * Gate Chi2
              * @default 16
              */
             gate_chi2: number;
+            /**
+             * Iekf Iterations
+             * @default 3
+             */
+            iekf_iterations: number;
             /**
              * Init From
              * @default fusion
@@ -6958,6 +7285,22 @@ export interface components {
              * @default 2
              */
             process_accel_sigma_m_s2: number;
+            /**
+             * Process Model
+             * @default dwna
+             * @enum {string}
+             */
+            process_model: "dwna" | "singer";
+            /**
+             * R Inflation
+             * @default 1
+             */
+            r_inflation: number;
+            /**
+             * Singer Tau S
+             * @default 2
+             */
+            singer_tau_s: number;
             /**
              * Use As Prior
              * @default true
@@ -9427,6 +9770,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultSetRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retrack_result_api_projects__project_id__results__result_id__retrack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetrackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioResultSet"];
                 };
             };
             /** @description Validation Error */

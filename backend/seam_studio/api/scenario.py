@@ -2,6 +2,8 @@
 
 POST /projects/{pid}/simulate/scenario  -> ScenarioResultSet (persisted)
 GET  /projects/{pid}/results/scenario   -> stored ScenarioResultSet
+POST /projects/{pid}/results/{rid}/retrack -> ScenarioResultSet (persisted:
+     the fusion + tracker of a stored run on external detections, #28)
 POST /projects/{pid}/live/state         -> LiveStateResponse
 
 The scenario endpoint runs the time-stepped actor simulation and stores the
@@ -20,6 +22,7 @@ from seam_studio.api.deps import get_store, load_scene_or_404
 from seam_studio.api.simulate import (
     _load_result,
     _persist_result,
+    _provenance_hashes,
     _resolve_config,
     _solve_guard,
 )
@@ -30,10 +33,10 @@ from seam_studio.schemas.actors import (
     ScenarioResultSet,
     ScenarioSimulateRequest,
 )
-from seam_studio.schemas.sensing import MAX_MC_TOTAL_TRIALS
 from seam_studio.schemas.results import TrajectoryResultSet
+from seam_studio.schemas.sensing import MAX_MC_TOTAL_TRIALS, RetrackRequest
 from seam_studio.schemas.simulation import SimulateRequest, SimulationConfig
-from seam_studio.services import availability
+from seam_studio.services import availability, solve_ctx
 from seam_studio.services.scenario import _pair_metrics, receiver_tracks, run_scenario
 from seam_studio.services.simulation_backends import BackendUnavailableError, resolve_backend
 from seam_studio.services.simulation_backends.sionna_backend import noise_floor_dbm
@@ -162,6 +165,56 @@ def get_scenario_result(
     return ScenarioResultSet.model_validate(
         _load_result(project_id, "scenario", result_id)
     )
+
+
+@router.post(
+    "/projects/{project_id}/results/{result_id}/retrack", response_model=ScenarioResultSet
+)
+def retrack_result(
+    project_id: str, result_id: str, request: RetrackRequest
+) -> ScenarioResultSet:
+    """Rerun the fusion + tracker of a stored scenario result (no solve) on
+    external detections (#28): each row a range sum / Doppler / estimated SNR
+    on one TX -> sensing-RX link of one stored frame. Node states, constants
+    and options come from the source run (``tracking`` / ``association`` /
+    ``fusion`` override them), the truth only scores; R comes from the rows'
+    sigma_* or snr_db. Stored as a new scenario result (backend "retrack",
+    metadata.retrack); 400 for a source without sensing frames or a row
+    naming an unknown frame, link or target."""
+    from seam_studio.services.sensing_retrack import (
+        RETRACK_BACKEND,
+        RetrackError,
+        prepare_retrack,
+        run_retrack,
+    )
+
+    store = get_store()
+    scene = load_scene_or_404(store, project_id)
+    raw = _load_result(project_id, "scenario", result_id)
+    try:
+        source = ScenarioResultSet.model_validate(raw)
+    except ValueError:
+        raise HTTPException(status_code=404, detail=f"not a valid scenario result: {result_id}")
+    # Validation stays outside the guard so a 4xx never announces a solve.
+    try:
+        setup = prepare_retrack(
+            scene, source, request, scene_hash=_provenance_hashes(scene, None)["scene_hash"]
+        )
+    except RetrackError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    project_dir = store.resolve(project_id)
+    with _solve_guard(project_id, "scenario"):
+        try:
+            result = run_retrack(setup, tick=solve_ctx.tick)
+        except RetrackError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        # A retrack is no solve: it neither prunes nor (see _prune_refs) is
+        # ever pruned by the SEAM_AUTO_PRUNE_KEEP window, so it never evicts
+        # the run it was replayed from.
+        return _persist_result(
+            project_id, scene, project_dir, "scenario", RETRACK_BACKEND,
+            source.simulation_config_id, result, config=setup.config, auto_prune=False,
+        )
 
 
 @router.post("/projects/{project_id}/live/state", response_model=LiveStateResponse)

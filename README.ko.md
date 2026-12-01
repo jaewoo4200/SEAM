@@ -204,7 +204,10 @@ bash scripts/start.sh     # 2. 백엔드+프론트 실행
   [docs/guides/sensing.md](docs/guides/sensing.ko.md) 참조.
 - **신호 수준 센싱(트랙 B)** — OFDM 수비학(적분 이득이 파일럿 격자와 CPI를 따름),
   H0/H1 배경 경로, 슬로타임 채널 내보내기, 달성 P_FA를 보고하는 지연–도플러 CFAR,
-  재질·위치·CFO 섭동을 seed로 정하는 H0 보정 앙상블을 제공합니다. 모두 기본은 꺼짐입니다.
+  재질·위치·CFO 섭동을 seed로 정하는 H0 보정 앙상블을 제공합니다. v0.1.17은 진실 없는
+  추적 연관(NN/GNN/JPDA), EKF 일관성 진단(NIS/NEES), 외부 검출 재추적(retrack) 경로,
+  직접파·자기간섭 잔류 모델, 결정적 솔버, 관측·참값 파일을 분리하는 누출 방지 데이터셋
+  분할을 더합니다. 모두 기본은 꺼짐입니다.
   [docs/guides/sensing.md](docs/guides/sensing.ko.md) 참조.
 - **AI 모델 픽커** — LM Studio/Ollama에 로드된 모델을 자동 발견해 제안·에이전트에
   쓸 모델을 UI에서 바꿉니다. 어떤 모델이 답했는지 provenance에 기록됩니다.
@@ -347,7 +350,7 @@ cd frontend && npm run build                          # 타입체크 + 빌드
              Mapping for Wireless Digital Twins},
   url     = {https://github.com/jaewoo4200/SEAM},
   doi     = {10.5281/zenodo.23207109},
-  version = {0.1.16},
+  version = {0.1.17},
   year    = {2026}
 }
 ```

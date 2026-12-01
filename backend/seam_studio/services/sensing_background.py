@@ -168,11 +168,14 @@ def solve_background(
     actor_states: Optional[list] = None,
     actor_velocities: Optional[dict[str, list[float]]] = None,
     material_scales: Optional[dict[str, tuple[float, float]]] = None,
+    solver_inputs_out: Optional[list] = None,
 ) -> tuple[list[RayPath], list[str], float, int]:
     """One background solve: (paths, warnings, solve_s, dropped). ``config``
     is the sensing config (TX -> sensing RX); the mechanisms come from
     ``options``. Every path gets target_id None and a float doppler_hz (the
-    solver's Doppler, else 0.0); paths come in canonical order."""
+    solver's Doppler, else 0.0); paths come in canonical order.
+    ``solver_inputs_out`` (a list) receives the solve's metadata
+    ``solver_inputs`` block (#34)."""
     cfg = background_config(config, options)
     t0 = time.perf_counter()
     result = backend.simulate_background(
@@ -187,6 +190,8 @@ def solve_background(
     solve_s = time.perf_counter() - t0
     if result.metadata.get("solve_failed"):
         raise BackgroundSolveError("; ".join(result.warnings) or "background solve failed")
+    if solver_inputs_out is not None and result.metadata.get("solver_inputs") is not None:
+        solver_inputs_out.append(result.metadata["solver_inputs"])
     # Paths the backend dropped before converting them (sionna).
     pre_dropped = int(result.metadata.get("background_dropped_paths", 0))
     dop = result.metadata.get("doppler_hz")
@@ -310,6 +315,8 @@ class BackgroundFrame:
     stored_h1: Optional[list[RayPath]]
     meta: BackgroundMeta
     warnings: list[str] = field(default_factory=list)
+    # metadata["solver_inputs"] of the solves this frame ran (cache hits: none).
+    solver_inputs: list[dict] = field(default_factory=list)
 
 
 class BackgroundRunner:
@@ -385,6 +392,7 @@ class BackgroundRunner:
         stored: dict[str, Optional[list[RayPath]]] = {"h0": None, "h1": None}
         metas: dict[str, Optional[BackgroundHypothesisMeta]] = {"h0": None, "h1": None}
         warnings: list[str] = []
+        inputs: list[dict] = []
         static = self.options.cache == "static_nodes"
         for hyp in self.hypotheses:
             key = background_cache_key(
@@ -416,6 +424,7 @@ class BackgroundRunner:
                     self.backend, self.project_dir, frame_scene, self.library, self.config,
                     self.options, targets, hyp,
                     actor_states=actor_states, actor_velocities=actor_velocities,
+                    solver_inputs_out=inputs,
                 )
             except BackgroundSolveError as exc:
                 # Not cached: a transient failure must not empty every later frame.
@@ -470,6 +479,7 @@ class BackgroundRunner:
             stored_h1=stored["h1"],
             meta=bg_meta,
             warnings=warnings,
+            solver_inputs=inputs,
         )
 
     def run_warnings(self) -> list[str]:

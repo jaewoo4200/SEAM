@@ -84,6 +84,7 @@ import type {
   RadioMapSweepResult,
   ResultLabelRequest,
   ResultSetRef,
+  RetrackRequest,
   SceneImportResult,
   ISACRequest,
   ISACResultSet,
@@ -424,6 +425,15 @@ export const api = {
     request<ScenarioResultSet>(
       "GET",
       `/projects/${pid}/results/scenario${resultId ? `?result_id=${encodeURIComponent(resultId)}` : ""}`,
+    ),
+  // Retrack (#28, v0.1.17): the fusion + tracker of a stored scenario run on
+  // external detections (no solve); stored as a new scenario result
+  // (backend "retrack", metadata.retrack).
+  retrack: (pid: string, resultId: string, req: RetrackRequest) =>
+    request<ScenarioResultSet>(
+      "POST",
+      `/projects/${pid}/results/${encodeURIComponent(resultId)}/retrack`,
+      req,
     ),
 
   // channel analysis: link budget + CIR/CFR + 38.901 path-loss comparison.
