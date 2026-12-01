@@ -47,16 +47,30 @@ GOLDEN = Path(__file__).parent / "data" / "trackb_p1_v0116_golden.json"
 # compared exactly. A float passes when |a - g| <= RTOL * max(|g|, s), with
 # s the largest |value| of the same field (so a value near zero inside a
 # field of metres is held to the field's scale, not to itself).
-# Why 1e-9: CI runs ubuntu with Python 3.11 and 3.14, this machine Windows.
-# glibc and the UCRT differ by at most a couple of ulp (~2e-16 relative) in
-# sin / cos / exp / log / atan2 / hypot, and numpy builds may pick other SIMD
-# loops. The values here pass through Gauss-Newton fusion (<= ~10
-# iterations, GDOP up to ~5), 8 sequential EKF frames and FFT maps, which
-# amplify such last-bit differences by about 1e3 at most (to ~1e-12). 1e-9
-# leaves a 1000x margin above that and sits 1000x below a 1e-6 relative
-# change, which must fail (checked with a throwaway monkeypatch, see
-# _workspace/p1_review/notes/HARNESS.md).
+# Why 1e-9: CI runs ubuntu with Python 3.11 and 3.14, the golden data was
+# generated on Windows. glibc and the UCRT differ by at most a couple of ulp
+# (~2e-16 relative) in sin / cos / exp / log / atan2 / hypot, and numpy
+# builds may pick other SIMD loops. Closed-form values (link reports, CFAR
+# maps and detections, node kinematics) amplify such last-bit differences to
+# ~1e-12 at most; 1e-9 leaves a 1000x margin and sits 1000x below a 1e-6
+# relative change, which must fail.
 RTOL = 1e-9
+
+# Solver outputs get their own tolerance. The Gauss-Newton fusion stops when
+# its step falls under a fixed threshold, so a last-bit difference can end it
+# one iteration earlier or later: on the ubuntu CI the iteration counts of
+# the EKF case differ from Windows (5 vs 6, 4 vs 7, ...) and the fix, its
+# errors, the GDOP and the tracks seeded from it move by up to 5e-7 m or m/s
+# (the solver's own convergence error, not round-off). 1e-5 of the field
+# scale is 20x or more above that and still fails a 1e-4 relative change of
+# the filter (checked with a throwaway monkeypatch).
+RTOL_SOLVED = 1e-5
+SOLVED_PREFIXES = (
+    "position_est", "velocity_est", "position_error", "velocity_error", "gdop",
+    "rms_residual", "track_position", "track_velocity", "median_", "p90_",
+)
+# The stop iteration of the fusion: platform-dependent, so not compared.
+PLATFORM_DEPENDENT_FIELDS = frozenset({"iterations"})
 
 C = 299_792_458.0
 TRPS = {
@@ -237,12 +251,23 @@ def _scale(values) -> float:
     return max(flat, default=0.0)
 
 
+def _field(path: str) -> str:
+    """The field a JSON path ends in: "ekf.estimates.gdop[3]" -> "gdop"."""
+    return path.rsplit(".", 1)[-1].split("[", 1)[0]
+
+
+def _rtol(path: str) -> float:
+    return RTOL_SOLVED if _field(path).startswith(SOLVED_PREFIXES) else RTOL
+
+
 def _mismatches(golden, actual, path: str, scale: float, out: list[str]) -> None:
+    if _field(path) in PLATFORM_DEPENDENT_FIELDS:
+        return
     if isinstance(golden, float) and isinstance(actual, float):
         if math.isnan(golden) or math.isnan(actual):
             if not (math.isnan(golden) and math.isnan(actual)):
                 out.append(f"{path}: {golden!r} != {actual!r}")
-        elif abs(actual - golden) > RTOL * max(abs(golden), scale):
+        elif abs(actual - golden) > _rtol(path) * max(abs(golden), scale):
             out.append(f"{path}: {golden!r} != {actual!r} (rel {abs(actual / golden - 1):.3g})"
                        if golden else f"{path}: {golden!r} != {actual!r}")
     elif type(golden) is not type(actual):
@@ -269,7 +294,7 @@ def assert_matches_golden(golden, actual, name: str) -> None:
     actual = json.loads(json.dumps(actual))
     out: list[str] = []
     _mismatches(golden, actual, name, 0.0, out)
-    assert not out, f"{len(out)} value(s) differ from v0.1.16:\n" + "\n".join(out[:20])
+    assert not out, f"{len(out)} value(s) differ from v0.1.16:\n" + "\n".join(out[:80])
 
 
 @pytest.fixture(scope="module")
@@ -321,3 +346,27 @@ def test_comparison_rejects_a_one_ppm_change():
     with pytest.raises(AssertionError, match="type"):
         assert_matches_golden(golden, {**golden, "n": [1.0, 2]}, "t")
     assert_matches_golden(golden, noisy, "t")
+
+
+def test_comparison_holds_solver_outputs_to_the_solver_tolerance():
+    """Fusion outputs move by the solver's convergence error between
+    platforms (seen on the ubuntu CI: up to 5e-7), so they pass at that size
+    and fail at 1e-4; the stop iteration is not compared; a measurement next
+    to them is still held to 1e-9."""
+    # Arrange
+    golden = {"position_est": [[100.0, 80.0, 45.0]], "gdop": [1.5],
+              "iterations": [6], "measured_range_m": [250.0]}
+
+    def changed(**fields) -> dict:
+        return {**golden, **fields}
+
+    # Act / Assert
+    assert_matches_golden(golden, changed(position_est=[[100.0 + 5e-7, 80.0, 45.0]]), "t")
+    assert_matches_golden(golden, changed(gdop=[1.5 * (1 + 3e-6)]), "t")
+    assert_matches_golden(golden, changed(iterations=[4]), "t")
+    with pytest.raises(AssertionError, match="position_est"):
+        assert_matches_golden(golden, changed(position_est=[[100.0 * (1 + 1e-4), 80.0, 45.0]]), "t")
+    with pytest.raises(AssertionError, match="gdop"):
+        assert_matches_golden(golden, changed(gdop=[1.5 * (1 + 1e-4)]), "t")
+    with pytest.raises(AssertionError, match="measured_range_m"):
+        assert_matches_golden(golden, changed(measured_range_m=[250.0 * (1 + 1e-6)]), "t")
