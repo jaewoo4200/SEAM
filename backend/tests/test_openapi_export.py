@@ -33,6 +33,11 @@ WAVE0_ROUTES = [
     ("GET", "/projects/{project_id}/results/isac"),
     ("POST", "/projects/{project_id}/simulate/sensing-coverage"),
     ("GET", "/projects/{project_id}/results/sensing-coverage"),
+    # Scene undo / redo (the Undo and Redo buttons; restore is the v0.1.17 route).
+    ("GET", "/projects/{project_id}/scene/history"),
+    ("POST", "/projects/{project_id}/scene/restore"),
+    ("POST", "/projects/{project_id}/scene/undo"),
+    ("POST", "/projects/{project_id}/scene/redo"),
 ]
 
 # Being implemented by sibling agents this wave - assert-if-present only.
