@@ -309,3 +309,17 @@ def test_frame_rays_re_solve_with_the_stored_candidate_budget(env, limit):
 
     assert resp.status_code == 200, resp.text
     assert spy.budgets == [5000, 5000]
+
+
+def test_scratch_leaves_out_exports_no_solve_reads(env):
+    # export/ (datasets, renders, rfdata, ...) can hold thousands of files;
+    # linking or, across volumes, copying them on every call is wasted work.
+    store, project_dir, _monkeypatch = env
+    exported = project_dir / "export" / "datasets" / "ds1"
+    exported.mkdir(parents=True)
+    (exported / "sample_0000.npz").write_bytes(b"\0" * 1024)
+
+    with frame_rays_api._preview_workspace(project_dir) as scratch:
+        assert (scratch / "visual" / "scene.glb").is_file()
+        assert not (scratch / "export").exists()
+    assert (exported / "sample_0000.npz").is_file()

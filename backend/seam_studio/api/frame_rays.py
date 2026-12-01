@@ -100,7 +100,7 @@ def _velocities(before, after, dt):
 # writes, and only into rf/ and mapping/. Those two are copied into a scratch
 # project; the rest is shared by link, except folders no solve reads.
 _COMPILE_OUTPUTS = ("rf", "mapping")
-_NOT_READ_BY_SOLVES = ("results", "history", "ai")
+_NOT_READ_BY_SOLVES = ("results", "history", "ai", "export")
 
 
 def _link_or_copy(src, dst):
