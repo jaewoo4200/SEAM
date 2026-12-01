@@ -184,13 +184,9 @@ def frame_rays(project_id: str, kind: Literal["scenario", "trajectory"],
                         config = next((c for c in scene.simulation_configs
                                        if c.id == raw["simulation_config_id"]), SimulationConfig())
                         warnings["The saved result has no solver settings. Using the current project settings."] = None
-                    if snapshot and "max_returned_paths_per_tx" not in snapshot:
-                        # Earlier releases sent the UI path count to Sionna's
-                        # candidate buffer rather than limiting validated rays.
-                        config = config.model_copy(update={
-                            "max_num_paths_per_src": max(config.max_num_paths_per_src,
-                                                        SimulationConfig().max_num_paths_per_src)
-                        })
+                    # The stored max_num_paths_per_src is the candidate budget
+                    # the run solved with; re-solving with it keeps its rays
+                    # and its GPU memory bound.
                     if raw["backend"] in ("sionna", "mock"):
                         config = config.model_copy(update={"backend": raw["backend"]})
                     try:

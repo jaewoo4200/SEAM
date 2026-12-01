@@ -273,3 +273,39 @@ def test_engine_result_with_a_missing_engine_is_a_clear_409(env):
     assert resp.status_code == 409, resp.text
     assert "no_such_engine" in resp.text or "not available" in resp.text
     assert _tree(project_dir) == before
+
+
+class _BudgetSpy(MockBackend):
+    """Records the candidate budget each re-solve runs with."""
+
+    name = "mock"
+
+    def __init__(self):
+        self.budgets: list[int] = []
+
+    def simulate_paths(self, project_dir, scene, library, config, *args, **kwargs):
+        self.budgets.append(config.max_num_paths_per_src)
+        return MockBackend.simulate_paths(self, project_dir, scene, library, config)
+
+
+@pytest.mark.parametrize("limit", [None, 1])
+def test_frame_rays_re_solve_with_the_stored_candidate_budget(env, limit):
+    # The stored max_num_paths_per_src is the budget the run used (it bounds
+    # GPU memory); a result without a returned-path limit (every v0.1.16 /
+    # v0.1.17 result and every GUI run without one) must not get 1e6 instead.
+    store, project_dir, monkeypatch = env
+    client = TestClient(_test_app())
+    run = client.post(f"{BASE}/simulate/scenario", json={
+        "config": {"backend": "mock", "max_num_paths_per_src": 5000},
+        "num_frames": 2, "dt_s": 0.5, "include_paths": False,
+    })
+    assert run.status_code == 200, run.text
+    spy = _BudgetSpy()
+    _use(monkeypatch, spy)
+    body = {} if limit is None else {"max_returned_paths_per_tx": limit}
+
+    resp = client.post(f"{BASE}/results/scenario/{run.json()['result_id']}/frame-rays",
+                       json=body)
+
+    assert resp.status_code == 200, resp.text
+    assert spy.budgets == [5000, 5000]

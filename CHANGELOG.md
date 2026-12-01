@@ -68,6 +68,9 @@ described in the GitHub release notes.
   empty = all; also optional on `frame-rays`) only when the user sets it, so
   an untouched stored config keeps the `config_snapshot` / `sim_config_hash`
   of v0.1.16 and v0.1.17.
+- `frame-rays` re-solves with the result's stored `max_num_paths_per_src`;
+  it no longer raises the candidate budget to the default when the stored
+  config has no `max_returned_paths_per_tx`.
 
 ## [0.1.17] - 2026-12-01
 
