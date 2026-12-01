@@ -27,6 +27,8 @@ from seam_studio.services.scene_history import (
 
 HISTORY_KEEP = 20
 SNAPSHOT_GLOB = "scene.*.json"
+# Marker in redo/ (not matched by SNAPSHOT_GLOB): see write_redo_marker.
+REDO_MARKER = "state.json"
 _STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
 # Bound of the in-process digest cache (entries are ~100 bytes each).
 _DIGEST_CACHE_MAX = 1024
@@ -100,6 +102,26 @@ def push_snapshot(folder: Path, scene_file: Path) -> None:
 def clear_snapshots(folder: Path) -> None:
     for snap in snapshots(folder):
         snap.unlink(missing_ok=True)
+
+
+def write_redo_marker(folder: Path, digest: str) -> None:
+    """Record the authored digest of the scene an undo / redo just wrote.
+    The redo stack in ``folder`` is valid only while the scene still has it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = folder / f"{REDO_MARKER}.tmp"
+    tmp.write_text(json.dumps({"authored_digest": digest}), encoding="utf-8")
+    tmp.replace(folder / REDO_MARKER)
+
+
+def redo_is_current(folder: Path, digest: str) -> bool:
+    """True when the redo stack was pushed over the scene whose authored
+    digest is ``digest``. An authored edit by a version that ignores redo/
+    (v0.1.17), or a missing or unreadable marker, makes it stale."""
+    try:
+        marker = json.loads((folder / REDO_MARKER).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(marker, dict) and marker.get("authored_digest") == digest
 
 
 def read_on_disk(scene_file: Path) -> tuple[Optional[Scene], Optional[int]]:

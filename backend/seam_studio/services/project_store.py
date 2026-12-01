@@ -54,8 +54,10 @@ from seam_studio.services.history_ring import effective_depth as _effective_dept
 from seam_studio.services.history_ring import next_target as _next_target
 from seam_studio.services.history_ring import push_snapshot as _push_snapshot
 from seam_studio.services.history_ring import read_on_disk as _read_on_disk
+from seam_studio.services.history_ring import redo_is_current as _redo_is_current
 from seam_studio.services.history_ring import scene_lock as _scene_lock
 from seam_studio.services.history_ring import snapshots as _snapshots
+from seam_studio.services.history_ring import write_redo_marker as _write_redo_marker
 from seam_studio.services.scene_history import (
     authored_digest,
     same_authored,
@@ -391,8 +393,11 @@ class ProjectStore:
             current,
             self._hidden_scaffold(project_dir),
         )
-        redo = _effective_depth(
-            _snapshots(self._redo_dir(project_dir)), current, _ScaffoldRule(None)
+        redo_dir = self._redo_dir(project_dir)
+        redo = (
+            _effective_depth(_snapshots(redo_dir), current, _ScaffoldRule(None))
+            if _redo_is_current(redo_dir, current)
+            else 0
         )
         return undo, redo
 
@@ -415,8 +420,16 @@ class ProjectStore:
         )
 
     def redo_scene(self, project_id: str) -> tuple[Scene, Scene]:
-        """Redo the newest undone edit; the mirror image of ``undo_scene``."""
+        """Redo the newest undone edit; the mirror image of ``undo_scene``.
+
+        The redo stack is dropped (NothingToStepError) when the scene's
+        authored content is no longer the one the last undo / redo wrote,
+        e.g. after an edit by v0.1.17, which does not clear redo/."""
         project_dir = self.resolve(project_id)
+        redo_dir = self._redo_dir(project_dir)
+        with _scene_lock(project_dir):
+            if not _redo_is_current(redo_dir, authored_digest(self.load_scene(project_id))):
+                _clear_snapshots(redo_dir)
         return self._step(
             project_id,
             source=self._redo_dir(project_dir),
@@ -441,6 +454,7 @@ class ProjectStore:
             snapshot.unlink(missing_ok=True)
             restored = with_authored_from(target, current)
             saved = self._write_scene(project_id, restored, record_history=False)
+            _write_redo_marker(self._redo_dir(project_dir), authored_digest(saved))
         return current, saved
 
     def restore_scene(self, project_id: str, steps: int = 1) -> Scene:
