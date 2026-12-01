@@ -139,6 +139,7 @@ def test_current_projection_is_solved_in_place_without_writing(env):
     assert len(paths) == 3 and all(paths)
     assert backend.dirs == [project_dir] * 3
     assert _tree(project_dir) == before
+    assert frame_rays_api.SCRATCH_COMPILE_NOTE not in resp.json()["warnings"]
 
 
 def test_stale_projection_compiles_in_a_scratch_copy_that_is_removed(env):
@@ -160,7 +161,11 @@ def test_stale_projection_compiles_in_a_scratch_copy_that_is_removed(env):
     # The recompile went to the scratch copy of rf/, never through to the
     # real projection (rf/ is copied, not linked).
     assert _tree(project_dir) == before
-    assert any("recompiled" in w for w in resp.json()["warnings"])
+    warnings = resp.json()["warnings"]
+    assert any("recompiled" in w for w in warnings)
+    # The recompile happened in the scratch copy; say that the project's own
+    # projection is still out of date.
+    assert frame_rays_api.SCRATCH_COMPILE_NOTE in warnings
 
 
 def test_missing_projection_compiles_in_a_scratch_copy(env):
@@ -176,6 +181,7 @@ def test_missing_projection_compiles_in_a_scratch_copy(env):
     assert not (project_dir / SCENE_XML_REL).exists()
     assert _tree(project_dir) == before
     assert not backend.dirs[0].exists()
+    assert frame_rays_api.SCRATCH_COMPILE_NOTE in resp.json()["warnings"]
 
 
 @pytest.mark.parametrize("fail, status", [("warning", 409), ("raise", 500)])

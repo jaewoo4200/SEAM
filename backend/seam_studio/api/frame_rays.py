@@ -101,6 +101,11 @@ def _velocities(before, after, dt):
 # project; the rest is shared by link, except folders no solve reads.
 _COMPILE_OUTPUTS = ("rf", "mapping")
 _NOT_READ_BY_SOLVES = ("results", "history", "ai", "export")
+# The backend's "recompiled" note then describes the temporary copy.
+SCRATCH_COMPILE_NOTE = (
+    "The project's RF projection is out of date; these rays were compiled in a "
+    "temporary copy, and the project itself is recompiled on its next solve."
+)
 
 
 def _link_or_copy(src, dst):
@@ -195,7 +200,10 @@ def frame_rays(project_id: str, kind: Literal["scenario", "trajectory"],
                         raise HTTPException(409, str(exc)) from exc
                     project_dir = store.resolve(project_id)
                     if backend.name == "sionna":
-                        project_dir = _solve_dir(resources, project_dir, scene, library)
+                        solve_dir = _solve_dir(resources, project_dir, scene, library)
+                        if solve_dir != project_dir:
+                            warnings[SCRATCH_COMPILE_NOTE] = None
+                        project_dir = solve_dir
                     warnings["Reconstructed rays use recorded positions with the current geometry, materials and device settings."] = None
                     if kind == "trajectory" and any(row.positions.keys() - row.orientations.keys() for row in frames):
                         warnings["Where the trajectory omits antenna orientation, the preview uses the current device orientation."] = None
