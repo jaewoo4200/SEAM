@@ -228,3 +228,20 @@ test("nothing left is a plain notice for both directions", () => {
   assert.equal(nothingLeftNotice("undo"), "Nothing left to undo");
   assert.equal(nothingLeftNotice("redo"), "Nothing left to redo");
 });
+
+// ------------------------------------------- held keys and the toast view
+
+test("a held Ctrl+Z (key auto-repeat) steps once, not once per repeat", () => {
+  const base = {
+    key: "z",
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    target: "viewport" as const,
+    dialogOpen: false,
+  };
+  assert.equal(historyShortcut({ ...base, repeat: false }), "undo");
+  assert.equal(historyShortcut({ ...base, repeat: true }), null);
+  assert.equal(historyShortcut({ ...base, shiftKey: true, repeat: true }), null);
+});

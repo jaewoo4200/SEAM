@@ -103,12 +103,16 @@ export interface HistoryKeyInput {
   altKey: boolean;
   target: KeyTargetKind;
   dialogOpen: boolean;
+  /** Auto-repeat of a held key. */
+  repeat?: boolean;
 }
 
 /** Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y = redo. Text fields
- *  keep the browser's own undo; an open dialog keeps the scene untouched. */
+ *  keep the browser's own undo; an open dialog keeps the scene untouched.
+ *  A held key steps once: its auto-repeats would each walk one more step. */
 export function historyShortcut(input: HistoryKeyInput): "undo" | "redo" | null {
   if (!(input.ctrlKey || input.metaKey) || input.altKey) return null;
+  if (input.repeat === true) return null;
   if (input.target === "editable" || input.dialogOpen) return null;
   const k = input.key.toLowerCase();
   if (k === "z") return input.shiftKey ? "redo" : "undo";

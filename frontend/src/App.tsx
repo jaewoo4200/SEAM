@@ -91,6 +91,7 @@ export default function App() {
         altKey: e.altKey,
         target,
         dialogOpen,
+        repeat: e.repeat,
       });
       if (step) {
         e.preventDefault();
@@ -234,7 +235,7 @@ export default function App() {
         <div className="undo-fab-group">
           <button
             className="undo-fab"
-            disabled={undoDepth <= 0}
+            disabled={undoDepth <= 0 || busy !== null}
             onClick={() => void undo()}
             title={`Undo last scene change (${SHORTCUT_MOD}+Z)`}
           >
@@ -242,7 +243,7 @@ export default function App() {
           </button>
           <button
             className="undo-fab"
-            disabled={redoDepth <= 0}
+            disabled={redoDepth <= 0 || busy !== null}
             onClick={() => void redo()}
             title={`Redo the undone change (${SHORTCUT_MOD}+Shift+Z)`}
           >

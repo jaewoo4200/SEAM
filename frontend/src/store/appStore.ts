@@ -105,6 +105,11 @@ declare global {
 // Monotonic pick-request token (module scope: survives store updates).
 let pickCounter = 0;
 
+// Settles when every scene PUT sent so far has answered (putSceneTracked).
+let pendingSceneSaves: Promise<unknown> = Promise.resolve();
+// True from an undo / redo request until its step has answered (historyStep).
+let historyStepPending = false;
+
 export type Mode = "visual" | "rf" | "validation" | "ai" | "results";
 
 /** A button on the notice toast; see `noticeAction`. */
@@ -1077,7 +1082,10 @@ export const useAppStore = create<AppState>()((set, get) => {
    *  an undo step (and clears redo) only when the authored content changed,
    *  so the optimistic +1 / redo 0 is corrected by the server's numbers. */
   async function putSceneTracked(pid: string, next: Scene): Promise<Scene> {
-    const saved = await api.putScene(pid, next);
+    const request = api.putScene(pid, next);
+    // An undo / redo waits for every scene save already sent (historyStep).
+    pendingSceneSaves = Promise.all([pendingSceneSaves, request.catch(() => undefined)]);
+    const saved = await request;
     set({ undoDepth: Math.min(get().undoDepth + 1, HISTORY_DEPTH_CAP), redoDepth: 0 });
     void syncUndoDepth(pid);
     return saved;
@@ -1110,12 +1118,41 @@ export const useAppStore = create<AppState>()((set, get) => {
   async function historyStep(direction: HistoryDirection): Promise<void> {
     const pid = get().projectId;
     if (!pid) return;
+    // One step at a time: a second press (double click, another shortcut)
+    // while a step is pending is ignored, so presses never race each other
+    // and the client keeps the server's latest scene. A step asked for while
+    // another action runs (an Auto solve) starts once that action is done.
+    if (historyStepPending) return;
+    historyStepPending = true;
+    try {
+      while (get().busy !== null) await untilIdle();
+      await historyStepNow(pid, direction);
+    } finally {
+      historyStepPending = false;
+    }
+  }
+
+  /** Resolves the next time no action holds the busy flag. */
+  function untilIdle(): Promise<void> {
+    return new Promise((resolve) => {
+      const unsubscribe = useAppStore.subscribe((s) => {
+        if (s.busy !== null) return;
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+
+  async function historyStepNow(pid: string, direction: HistoryDirection): Promise<void> {
     const depthKey = direction === "undo" ? "undoDepth" : "redoDepth";
     if (get()[depthKey] <= 0) {
       set({ notice: nothingLeftNotice(direction) });
       return;
     }
     await run(direction === "undo" ? "Undoing…" : "Redoing…", async () => {
+      // A gizmo drop or a delete may still be saving: undo what it saved,
+      // not the scene before it (and never get its PUT a 409 afterwards).
+      await pendingSceneSaves;
       let step: SceneHistoryStep;
       try {
         step = await (direction === "undo" ? api.undoScene(pid) : api.redoScene(pid));
