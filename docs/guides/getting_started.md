@@ -125,8 +125,8 @@ Backspace never deletes. Every removal shows a notice with an **Undo**
 button. **↶ Undo** / **↷ Redo** (bottom left, or Ctrl+Z / Ctrl+Shift+Z,
 Cmd on macOS) step through your scene edits only: solves and their results
 are never undone, and the notice names what changed (for example
-"Undo: restored rx_002"). Switching to a tab without the inspector
-(Results, Validation, AI) clears the device and actor selection.
+"Undo: restored rx_002"). The selection stays highlighted when you switch
+tabs, but Delete does nothing outside Visual and RF Materials.
 
 ### Actors section
 

@@ -32,9 +32,6 @@ described in the GitHub release notes.
   removed the selected RX. Now only Delete deletes, only in the Visual and
   RF Materials tabs, only while the 3D viewport or the scene tree has the
   focus, never while a dialog is open, and the notice offers Undo.
-- No hidden selection: entering a tab without the inspector (Results,
-  Validation, AI, also the automatic jump to Results after a solve) clears
-  the device and actor selection.
 - The Undo button and Ctrl/Cmd+Z use the new undo route and the notice
   names what changed ("Undo: restored rx_002", "Undo: changed car_001").
   An empty history is a notice, not an error.

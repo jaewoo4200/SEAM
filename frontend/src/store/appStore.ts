@@ -70,7 +70,6 @@ import { trajectorySteps } from "../trajectoryUtils";
 import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
 import type { UndoOffer } from "../utils/toastView";
 import type { HistoryDirection } from "../utils/historyNotice";
-import { modeShowsInspector } from "../utils/sceneShortcuts";
 import {
   formatSensingNotice,
   planRetrack,
@@ -116,19 +115,6 @@ export type Mode = "visual" | "rf" | "validation" | "ai" | "results";
 
 /** Undo / redo depth shown by the client; matches the backend ring bound. */
 const HISTORY_DEPTH_CAP = 20;
-
-/** Selection patch for entering `mode`: tabs without the device / actor
- *  inspector drop that selection, so nothing stays selected (and deletable
- *  or editable) that the user cannot see as selected. Prim selection stays. */
-function selectionForMode(mode: Mode): {
-  selectedDeviceId?: null;
-  selectedActorId?: null;
-  highlightedWaypoint?: null;
-} {
-  return modeShowsInspector(mode)
-    ? {}
-    : { selectedDeviceId: null, selectedActorId: null, highlightedWaypoint: null };
-}
 
 // ------------------------------------------------------------ viewport pick
 // Generic click-to-place: any panel can request N world-space points from the
@@ -1035,7 +1021,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   /** Mode patch for result-producing actions: user-initiated runs jump to
    *  Results; auto reruns leave the current mode alone. */
   function resultsMode(): { mode?: Mode } {
-    return autoInFlight ? {} : { mode: "results", ...selectionForMode("results") };
+    return autoInFlight ? {} : { mode: "results" };
   }
 
   function scheduleAuto(target: AutoTarget): void {
@@ -2030,11 +2016,10 @@ export const useAppStore = create<AppState>()((set, get) => {
       // cancel and SAY so - a silently vanished crosshair reads as a bug.
       const hadPick = get().pick;
       get().cancelPick();
-      set({
-        mode,
-        ...selectionForMode(mode),
-        ...(hadPick ? { notice: `Pick cancelled (${hadPick.label})` } : {}),
-      });
+      // The device / actor selection stays: the viewport highlight, the
+      // scene tree row and the POV inset show it in every tab, and the
+      // Delete key acts only in the authoring tabs (utils/sceneShortcuts).
+      set({ mode, ...(hadPick ? { notice: `Pick cancelled (${hadPick.label})` } : {}) });
     },
 
     setImportOpen: (open) => set({ importOpen: open }),

@@ -118,8 +118,8 @@ Sample Demo에는 `tx_001`("Rooftop TX", 빨강 ▲), `rx_001`("Street RX",
 클릭) 동작합니다. Backspace로는 지워지지 않습니다. 삭제할 때마다 **Undo** 버튼이 달린
 알림이 뜹니다. **↶ Undo** / **↷ Redo**(왼쪽 아래, 또는 Ctrl+Z / Ctrl+Shift+Z,
 macOS는 Cmd)는 씬 편집만 되돌립니다. 솔브와 그 결과는 되돌려지지 않으며, 알림이 무엇이
-바뀌었는지 알려 줍니다(예: "Undo: restored rx_002"). 인스펙터가 없는 탭(Results,
-Validation, AI)으로 옮기면 디바이스·액터 선택이 해제됩니다.
+바뀌었는지 알려 줍니다(예: "Undo: restored rx_002"). 탭을 옮겨도 선택은 강조 표시로
+남지만, Visual과 RF Materials 밖에서는 Delete 키가 아무것도 지우지 않습니다.
 
 ### Actors 섹션
 
