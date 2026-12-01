@@ -284,6 +284,43 @@ export interface SceneBounds {
   max: Vec3;
 }
 
+// ---------------------------------------------------- scene undo / redo
+
+/** Ids added / removed / changed in one scene list by an undo or redo step
+ *  (backend schemas/scene_history.py). Id lists are capped at 20; the
+ *  `*_count` fields hold the full totals. */
+export interface EntityChange {
+  added: string[];
+  removed: string[];
+  changed: string[];
+  added_count: number;
+  removed_count: number;
+  changed_count: number;
+}
+
+/** Authored difference from the scene before a step to the scene after it. */
+export interface SceneChangeSummary {
+  devices: EntityChange;
+  actors: EntityChange;
+  prims: EntityChange;
+  /** Other authored Scene fields that differ ("simulation_configs", ...). */
+  fields_changed: string[];
+}
+
+/** GET /scene/history: undo steps that change authored content, and redo steps. */
+export interface SceneHistoryDepth {
+  depth: number;
+  redo_depth: number;
+}
+
+/** POST /scene/undo and /scene/redo. */
+export interface SceneHistoryStep {
+  scene: Scene;
+  change: SceneChangeSummary;
+  undo_depth: number;
+  redo_depth: number;
+}
+
 // ------------------------------------------------------------- materials
 
 export interface RFMaterial {
