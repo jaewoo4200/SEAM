@@ -51,6 +51,16 @@ described in the GitHub release notes.
 - Trajectory `include_paths` samples keep the paths of the per-TX limit
   when `max_returned_paths_per_tx` is set (unset: the strongest 100 per
   sample, as before).
+- Trajectory results of routes with `orientations_deg` (a request v0.1.17
+  already accepts) now store `orientation_deg` in every routed sample;
+  v0.1.17 and older cannot read such a result (`GET /results/trajectory`
+  and the rfdata export answer 500 there: the field is unknown to them).
+- Doppler on stored comm rays: route runs now record
+  `metadata.doppler_spread_hz` for moving UEs and static receivers (v0.1.17:
+  single-UE runs only), and the rays of trajectory samples and of scenario
+  frames with `include_paths` carry the solver's per-path `doppler_hz`
+  (v0.1.17: none). Mock solves have no comm-path Doppler, so their results
+  do not change.
 
 ### Fixed
 
