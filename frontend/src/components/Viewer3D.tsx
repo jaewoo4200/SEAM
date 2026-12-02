@@ -31,6 +31,7 @@ import {
 } from "../utils/scenarioSensing";
 import { segmentationClassColor } from "../types/api";
 import { focusDeleteScope } from "../utils/sceneShortcuts";
+import { SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
 import type {
   Actor,
   PlaybackResultSet,
@@ -2419,7 +2420,7 @@ function ViewerHotkeys() {
           // is disabled, so the hotkey explains instead of silently flipping
           // an invisible flag (audit finding).
           if (!useAppStore.getState().radioMap) {
-            useAppStore.setState({ notice: "No radio map yet — run Compute radio map first" });
+            useAppStore.setState({ notice: `No radio map yet — run ${SIMULATE_RADIO_MAP_LABEL} first` });
             break;
           }
           toggleOverlay("radioMap");

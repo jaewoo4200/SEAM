@@ -67,6 +67,7 @@ import {
   scenarioSensingSummary,
 } from "../utils/scenarioSensing";
 import { WAVEFORM_PRESETS, previewNumerology, type WaveformPresetId } from "../sensingDefaults";
+import { SIMULATE_PATHS_LABEL, SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
 
 const SELECTED_COLOR = SELECTED_PATH_COLOR;
 
@@ -5270,14 +5271,14 @@ export default function ResultExplorer() {
           disabled={!projectId || busy !== null}
           onClick={() => void simulatePaths()}
         >
-          Simulate paths
+          {SIMULATE_PATHS_LABEL}
         </button>
         <button
           disabled={!projectId || busy !== null}
           onClick={() => void simulateRadioMap()}
           title="Compute a planar radio map (shown as a heatmap in the viewer)"
         >
-          Compute radio map
+          {SIMULATE_RADIO_MAP_LABEL}
         </button>
         <button
           disabled={!projectId || busy !== null}

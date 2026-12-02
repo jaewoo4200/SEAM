@@ -6,7 +6,7 @@
  * is also macOS's "delete" and a common "go back" reflex), only in the
  * authoring tabs, and only when the focus is the 3D viewport or the scene
  * tree. A focused button, link, field or dialog never deletes: clicking
- * "Compute paths" and then pressing a key used to remove the selected RX.
+ * "Simulate paths" and then pressing a key used to remove the selected RX.
  */
 
 import type { Mode } from "../store/appStore";
@@ -19,7 +19,7 @@ export const DELETE_SCOPE_ATTR = "data-delete-scope";
 
 /** Pointer-down (capture) handler for a delete scope container: move the
  *  focus into it unless the press already lands in it or on a control, so a
- *  button clicked earlier (e.g. "Compute paths") no longer owns the keys.
+ *  button clicked earlier (e.g. "Simulate paths") no longer owns the keys.
  *  The container needs tabIndex={-1}. */
 export function focusDeleteScope(e: { currentTarget: HTMLElement; target: EventTarget | null }): void {
   const container = e.currentTarget;

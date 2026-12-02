@@ -6,6 +6,7 @@ import { PRESETS, detectPreset } from "../configPresets";
 import type { ConfigPresetId } from "../configPresets";
 import { sameSolverConfig } from "../simConfig";
 import { EpochStaleChip, NumericInput } from "./common";
+import { SIMULATE_PATHS_LABEL, SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
 
 /** Preset-select value prefix for the scene's stored configs (never a preset id). */
 const STORED_PREFIX = "stored:";
@@ -662,7 +663,7 @@ function PathsSection() {
     >
       <div className="panel-actions">
         <button className="primary" disabled={!projectId || disabled} onClick={() => void simulatePaths()}>
-          Compute paths
+          {SIMULATE_PATHS_LABEL}
         </button>
         <button disabled={disabled} onClick={() => removePaths()} title="Clear the ray overlay">
           Remove
@@ -783,7 +784,7 @@ function RadioMapSection() {
           disabled={!projectId || disabled}
           onClick={() => void simulateRadioMap()}
         >
-          Compute radio map
+          {SIMULATE_RADIO_MAP_LABEL}
         </button>
         <button disabled={disabled} onClick={() => removeRadioMap()} title="Clear the radio-map overlay">
           Remove

@@ -4,6 +4,7 @@ import { useAppStore } from "../store/appStore";
 import type { Mode } from "../store/appStore";
 import { api, ApiError } from "../api/client";
 import { PANEL_REGISTRY } from "./PanelHost";
+import { SIMULATE_PATHS_LABEL } from "../utils/solveActionLabels";
 import type {
   AISettingsUpdate,
   AodtExportSource,
@@ -300,7 +301,7 @@ export default function Toolbar() {
           disabled={disabled}
           onClick={() => void simulatePaths()}
         >
-          Simulate paths
+          {SIMULATE_PATHS_LABEL}
         </button>
       </span>
 
