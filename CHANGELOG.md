@@ -65,7 +65,11 @@ described in the GitHub release notes.
   adds, removes or changes a device or actor returns the viewport from a
   UE trajectory, scenario or playback view to the static scene (as a
   viewport move does), drops the preview poses and rays of the replaced
-  scene, and re-solves the rays when Auto update is on. The Delete key does
+  scene, and re-solves the rays when Auto update is on; a step that changes
+  no device or actor (a prim, a config, a field) keeps the rays shown in
+  Visual. Deleting a device or actor (scene tree, Delete key, Clear) leaves
+  those views the same way, so a deleted routed receiver no longer stays on
+  screen with its rays. The Delete key does
   nothing in the viewport while such a view draws the selected device or
   actor in place of its own marker; its scene-tree row still deletes it.
 - GUI: after a manual Compute paths the local scene is kept (the PR's way
@@ -84,7 +88,9 @@ described in the GitHub release notes.
   the project in place when its RF projection is current, and otherwise
   compiles in a temporary copy (`rf/` and `mapping/` copied, other files
   hard-linked, symlinked or copied) that is removed afterwards, so the
-  project folder is never written.
+  project folder is never written. The copy leaves out the v0.1.18
+  `history/`, `redo/` and `recovery/` folders and in-flight `*.tmp` files of
+  a concurrent scene save, which could otherwise fail it with a 500.
 - The GUI keeps a stored `max_num_paths_per_src` (Paths "Candidate paths /
   source") and sends `max_returned_paths_per_tx` (Paths "Keep paths / TX",
   empty = all; also optional on `frame-rays`) only when the user sets it, so
