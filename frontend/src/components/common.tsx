@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { useAppStore } from "../store/appStore";
+import { useSectionOpen } from "../utils/sectionOpenMemory";
 import type {
   AssignmentStatus,
   PathType,
@@ -49,15 +50,19 @@ export function Collapsible({
   title,
   defaultOpen = false,
   meta,
+  rememberAs,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
   /** Muted text after the title, visible while collapsed (e.g. a count). */
   meta?: ReactNode;
+  /** Session-memory key: the open flag then survives an unmount (a mode-tab
+   *  round trip), see utils/sectionOpenMemory.ts. Without it, local state. */
+  rememberAs?: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, toggle] = useSectionOpen(rememberAs, defaultOpen);
   return (
     <div style={{ marginTop: 10 }}>
       {/* A real button (not a clickable div): reachable with Tab, operated
@@ -66,7 +71,7 @@ export function Collapsible({
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         style={{
           cursor: "pointer",
           userSelect: "none",

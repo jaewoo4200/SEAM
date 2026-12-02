@@ -3949,7 +3949,12 @@ function ExportsSection() {
       Number(s.lastSensingDatasetExport !== null && s.projectId !== null),
   );
   return (
-    <Collapsible title="Exports" meta={ready > 0 ? `· ${ready} ready` : undefined}>
+    <Collapsible
+      title="Exports"
+      meta={ready > 0 ? `· ${ready} ready` : undefined}
+      // Survives the Results unmount on a mode-tab switch (review REACT-1).
+      rememberAs="results:Exports"
+    >
       {ready === 0 && (
         <p className="hint" style={{ margin: "0 0 4px" }}>
           Run Export RFData, Channel dataset (.npz) or Sensing dataset (.npz) from Actions ▾; the

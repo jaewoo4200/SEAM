@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { ReactNode } from "react";
 import { useAppStore } from "../store/appStore";
 import type { BeamformingMode, SimulationConfig } from "../types/api";
@@ -6,6 +5,7 @@ import { PRESETS, detectPreset } from "../configPresets";
 import type { ConfigPresetId } from "../configPresets";
 import { sameSolverConfig } from "../simConfig";
 import { EpochStaleChip, NumericInput } from "./common";
+import { useSectionOpen } from "../utils/sectionOpenMemory";
 import { SIMULATE_PATHS_LABEL, SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
 
 /** Preset-select value prefix for the scene's stored configs (never a preset id). */
@@ -13,7 +13,11 @@ const STORED_PREFIX = "stored:";
 
 // ------------------------------------------------------------ primitives
 
-function Section({
+/** Collapsible solver section (exported for the render tests). The open flag
+ *  lives in the session memory keyed by title, so an expanded section stays
+ *  expanded after a round trip through another mode tab (App unmounts
+ *  SolverControls outside Results); a reload starts from defaultOpen. */
+export function Section({
   title,
   actions,
   defaultOpen = true,
@@ -24,11 +28,11 @@ function Section({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, toggle] = useSectionOpen(`solver:${title}`, defaultOpen);
   return (
     <div className="solver-section">
       <div className="solver-section-head">
-        <button className="solver-caret" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button className="solver-caret" aria-expanded={open} onClick={toggle}>
           <span className="caret">{open ? "▾" : "▸"}</span>
           {title}
         </button>
