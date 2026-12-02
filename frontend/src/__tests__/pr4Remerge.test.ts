@@ -105,13 +105,33 @@ test("an undo that moves or removes an actor also drops the motion views", () =>
   assert.equal(removed.patch.showTrajectoryRays, false);
 });
 
-test("every step drops preview poses and pose rays of the replaced scene", () => {
-  const { patch, refreshPaths } = historyStepMotion(change({ fields_changed: ["environment"] }));
-  assert.equal(patch.visualPosePaths, null);
+test("every step drops the drag preview of the replaced scene", () => {
+  const { patch } = historyStepMotion(change({ fields_changed: ["environment"] }));
   assert.equal(patch.dragPathPreview, null);
-  // No device or actor changed: the motion view and its rays stay.
-  assert.equal("showTrajectoryRays" in patch, false);
-  assert.equal(refreshPaths, false);
+});
+
+test("a step that moves no device or actor keeps the motion view and the pose rays", () => {
+  // Undoing a prim edit or "Save as project default config" changes neither
+  // the poses the Visual rays were traced for nor the routed receivers, so
+  // it keeps them, as the forward edit did; nothing would retrace them.
+  for (const step of [
+    change({ fields_changed: ["simulation_configs"] }),
+    change({ fields_changed: ["environment"] }),
+    change({ prims: entity({ changed: ["wall"], changed_count: 1 }) }),
+  ]) {
+    const { patch, refreshPaths } = historyStepMotion(step);
+    assert.equal("visualPosePaths" in patch, false);
+    assert.equal("showTrajectoryRays" in patch, false);
+    assert.equal(refreshPaths, false);
+  }
+});
+
+test("a step that moves a device drops the pose rays and asks for a retrace", () => {
+  const { patch, refreshPaths } = historyStepMotion(
+    change({ devices: entity({ changed: ["rx_001"], changed_count: 1 }) }),
+  );
+  assert.equal(patch.visualPosePaths, null);
+  assert.equal(refreshPaths, true);
 });
 
 // ------------------------------------------- point 5: Delete key

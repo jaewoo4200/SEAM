@@ -31,14 +31,16 @@ function entitiesChanged(change: SceneChangeSummary): boolean {
 /**
  * The motion part of applying an undo / redo step.
  *
- * Every step replaces the scene, so preview poses and the rays traced for
- * them (`visualPosePaths`, a drag preview) belong to a scene that is gone.
- * A step that adds, removes or changes a device or actor also leaves the
+ * Every step replaces the scene, so a drag preview belongs to a scene that
+ * is gone. A step that adds, removes or changes a device or actor also drops
+ * the rays traced for the previous poses (`visualPosePaths`) and leaves the
  * motion views, as a viewport move does: a trajectory or playback view hides
  * the authored markers of its routed receivers and a scenario view draws
  * actors at frame poses, so a device or actor the step restored or moved
  * would otherwise not be shown where it now is. `refreshPaths` asks for an
- * Auto update of the rays (it runs only when Auto update is on).
+ * Auto update of the rays (it runs only when Auto update is on). Any other
+ * step (prims, configs, fields) keeps the pose rays and the motion view, as
+ * the forward edit did: no poses changed and nothing would retrace them.
  */
 export function historyStepMotion(change: SceneChangeSummary) {
   return sceneChangeMotion(entitiesChanged(change));
@@ -57,10 +59,9 @@ export function deletionMotion() {
 function sceneChangeMotion(moved: boolean) {
   return {
     patch: {
-      visualPosePaths: null,
       dragPathPreview: null,
-      ...(moved ? motionLayers("static") : {}),
-    } as { visualPosePaths: null; dragPathPreview: null } & Partial<ReturnType<typeof motionLayers>>,
+      ...(moved ? { visualPosePaths: null, ...motionLayers("static") } : {}),
+    } as { dragPathPreview: null; visualPosePaths?: null } & Partial<ReturnType<typeof motionLayers>>,
     refreshPaths: moved,
   };
 }
