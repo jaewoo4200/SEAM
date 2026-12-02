@@ -43,8 +43,9 @@ export const PANEL_REGISTRY: PanelDef[] = [
   { id: "mlDataset", title: "ML dataset", render: () => <MlDatasetSection /> },
 ];
 
-/** Docked wrapper: title bar with detach/move controls around the content. */
-function PanelCard({ def }: { def: PanelDef }) {
+/** Docked wrapper: title bar with detach/move controls around the content.
+ *  Exported for the render tests. */
+export function PanelCard({ def }: { def: PanelDef }) {
   const projectId = useAppStore((s) => s.projectId);
   const setPanelDock = useAppStore((s) => s.setPanelDock);
   const dock = useAppStore((s) => s.panelLayout[def.id]?.dock ?? "right");
@@ -55,13 +56,16 @@ function PanelCard({ def }: { def: PanelDef }) {
   return (
     <div className="dock-card">
       <div className="dock-card-header">
+        {/* Named after the card: four of five cards start collapsed, and a
+            screen reader would otherwise read only the triangle glyph. */}
         <button
           className="dock-card-collapse"
           aria-expanded={!collapsed}
+          aria-label={`${collapsed ? "Expand" : "Collapse"} ${def.title}`}
           onClick={() => setPanelCollapsed(def.id, !collapsed)}
           title={collapsed ? "Expand" : "Collapse"}
         >
-          {collapsed ? "▸" : "▾"}
+          <span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
         </button>
         <span className="dock-card-title">{def.title}</span>
         <span className="dock-card-actions">
