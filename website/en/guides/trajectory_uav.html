@@ -156,7 +156,8 @@ footer{border-top:1px solid var(--line)}
 
     <ol>
       <li>Switch to <b>Results</b> mode and find the <b>UE trajectory</b> panel (dockable,
-        like every panel — move it with ◧/◨/⧉).</li>
+        like every panel — move it with ◧/◨/⧉). On a new browser profile it starts
+        collapsed: click <b>▸</b> in its header to open it.</li>
       <li>Define the route. Three options:
         <ul>
           <li><b><code>⌖ Pick start → end in viewport</code></b> — click two points in the 3D view:
@@ -188,6 +189,12 @@ footer{border-top:1px solid var(--line)}
     <p>The result strip shows the UE id, a <em>moving UE</em> chip, the sample count and
     backend, and a <b>✕ Remove</b> button that clears the marker/trail/ray overlay
     immediately.</p>
+
+    <p>A saved run can also move the receiver inside a scenario: once a UE
+    trajectory result exists, the <b>Scenario playback</b> panel shows an <b>RX
+    trajectory</b> select. Pick the run there and <b>Simulate scenario</b> moves the
+    routed RX along it on the scenario clock while the actors follow their own
+    waypoints (<b>Actors only</b> keeps every RX fixed).</p>
 
     <h2 id="3-uav-actors">3. UAV actors</h2>
 
@@ -308,8 +315,8 @@ footer{border-top:1px solid var(--line)}
         "moved RX" next to the new rays. Both overlays remain independently
         toggleable afterwards.</li>
       <li><b>Reopening a project arrives disengaged.</b> A stored trajectory result
-        auto-loads so the transport and charts are ready, but the <b>Trajectory
-        rays</b> toggle starts off — no marker appears until you press ▶, scrub, or
+        auto-loads so the transport and charts are ready, but the <b>UE
+        trajectory</b> toggle starts off — no marker appears until you press ▶, scrub, or
         re-enable the toggle.</li>
     </ul>
 

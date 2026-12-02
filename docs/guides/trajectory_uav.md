@@ -27,7 +27,8 @@ per-step live rays you can play back in the viewer.
 ## 2. Device trajectory — the UE trajectory panel
 
 1. Switch to **Results** mode and find the **UE trajectory** panel (dockable,
-   like every panel — move it with ◧/◨/⧉).
+   like every panel — move it with ◧/◨/⧉). On a new browser profile it starts
+   collapsed: click **▸** in its header to open it.
 2. Define the route. Three options:
    - **`⌖ Pick start → end in viewport`** — click two points in the 3D view:
      first the start, then the end (Esc cancels). A dashed yellow preview line
@@ -55,6 +56,12 @@ per-step live rays you can play back in the viewer.
 The result strip shows the UE id, a *moving UE* chip, the sample count and
 backend, and a **✕ Remove** button that clears the marker/trail/ray overlay
 immediately.
+
+A saved run can also move the receiver inside a scenario: once a UE
+trajectory result exists, the **Scenario playback** panel shows an **RX
+trajectory** select. Pick the run there and **Simulate scenario** moves the
+routed RX along it on the scenario clock while the actors follow their own
+waypoints (**Actors only** keeps every RX fixed).
 
 ---
 
@@ -177,8 +184,8 @@ and a speed select (0.5×–4×). Multi-UE runs add per-UE scrub bars and a
   "moved RX" next to the new rays. Both overlays remain independently
   toggleable afterwards.
 - **Reopening a project arrives disengaged.** A stored trajectory result
-  auto-loads so the transport and charts are ready, but the **Trajectory
-  rays** toggle starts off — no marker appears until you press ▶, scrub, or
+  auto-loads so the transport and charts are ready, but the **UE
+  trajectory** toggle starts off — no marker appears until you press ▶, scrub, or
   re-enable the toggle.
 
 ![Playback engaged mid-flight: magenta per-frame rays converging on the moving rx_001 marker while the static TX and scene stay intact](../images/13_trajectory_playback.png)

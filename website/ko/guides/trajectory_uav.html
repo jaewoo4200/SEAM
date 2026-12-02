@@ -156,7 +156,8 @@ footer{border-top:1px solid var(--line)}
 
     <ol>
       <li><b>Results</b> 모드로 전환해 <b>UE trajectory</b> 패널을 찾습니다(다른 패널처럼
-        도킹 가능 — ◧/◨/⧉ 로 이동).</li>
+        도킹 가능 — ◧/◨/⧉ 로 이동). 새 브라우저 프로필에서는 접힌 채로 시작하므로
+        헤더의 <b>▸</b> 를 눌러 여세요.</li>
       <li>경로를 정의합니다. 세 가지 방법:
         <ul>
           <li><b><code>⌖ Pick start → end in viewport</code></b> — 3D 뷰에서 두 점을 클릭합니다.
@@ -187,6 +188,12 @@ footer{border-top:1px solid var(--line)}
 
     <p>결과 줄에는 UE id, <em>moving UE</em> 칩, 샘플 수와 백엔드, 그리고 마커/트레일/레이
     오버레이를 즉시 지우는 <b>✕ Remove</b> 버튼이 표시됩니다.</p>
+
+    <p>저장된 실행으로 시나리오 안에서 수신기를 움직일 수도 있습니다. UE 궤적 결과가
+    하나라도 있으면 <b>Scenario playback</b> 패널에 <b>RX trajectory</b> 셀렉트가 나타납니다.
+    거기서 실행을 고르고 <b>Simulate scenario</b> 를 누르면, 액터가 각자의 웨이포인트를 따라
+    움직이는 동안 경로가 지정된 RX가 같은 시나리오 시계에서 그 경로를 따라 움직입니다
+    (<b>Actors only</b> 는 모든 RX를 고정합니다).</p>
 
     <h2 id="3-uav-액터">3. UAV 액터</h2>
 
