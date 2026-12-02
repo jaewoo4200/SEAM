@@ -82,16 +82,22 @@ sliders yourself and the control shows **Custom**. Below them, mechanism
 checkboxes (**Line of sight**, **Specular reflection**, **Diffuse
 reflection**, **Refraction**, **Diffraction**, **Edge diffraction**,
 **Lit-region diffraction**) pick which interactions the solver traces.
+**Candidate paths / source** (`max_num_paths_per_src`) is the solver's
+search budget per source; it bounds GPU memory and time. **Keep paths / TX**
+(`max_returned_paths_per_tx`) keeps only the strongest N completed paths of
+each transmitter in the result and the ray view; leave it empty to keep all.
 
 ### Overlay toggles and filters
 
 The **Show:** row in the Results panel toggles each overlay independently —
-**Rays**, **Radio map**, **Beamforming**, **Trajectory rays**, **Scenario**.
+**Rays**, **Radio map**, **Beamforming**, **UE trajectory**, **Scenario**.
 The viewer controls filter what is drawn: **Strongest N** (or **All**),
 **Min power** (dBm), **Color by** `type`/`power`/`depth`, and **Line width by
 power**. To clear the ray overlay entirely, press **Remove** in the Paths
-section. Keep **Auto update** checked and the paths re-solve automatically
-whenever the scene changes.
+section. **Auto update** is on by default: the rays follow a device or actor
+while you drag it (unsaved preview solves) and re-solve after a move and
+after an undo or redo that changes a device or actor. Once you tick the box
+yourself, every other scene edit re-solves too.
 
 ---
 

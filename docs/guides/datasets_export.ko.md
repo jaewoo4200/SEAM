@@ -259,7 +259,7 @@ POST /api/projects/{project_id}/export/channel-npz
 와 `export_channel_npz` 프로버넌스 이벤트 한 건만 남습니다.
 
 > 솔버 자체도 내보내기가 유지하는 경로 수에서 멈추게 하려면 Paths 솔버 패널의
-> **Max paths / TX** 필드(`max_num_paths_per_src`)와 함께 쓰세요.
+> **Candidate paths / source** 필드(`max_num_paths_per_src`)와 함께 쓰세요.
 
 ---
 

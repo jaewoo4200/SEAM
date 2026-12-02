@@ -126,7 +126,12 @@ button. **↶ Undo** / **↷ Redo** (bottom left, or Ctrl+Z / Ctrl+Shift+Z,
 Cmd on macOS) step through your scene edits only: solves and their results
 are never undone, and the notice names what changed (for example
 "Undo: restored rx_002"). The selection stays highlighted when you switch
-tabs, but Delete does nothing outside Visual and RF Materials.
+tabs, but Delete does nothing outside Visual and RF Materials. While a UE
+trajectory, scenario or playback view draws a device or actor at its
+recorded pose instead of its own marker, Delete in the viewport leaves it
+alone; select its row in the scene tree to delete it there. An undo or
+redo that changes a device or actor returns the viewport to the static
+scene, so the restored marker is shown.
 
 ### Actors section
 

@@ -265,7 +265,7 @@ whose only receiver is an ephemeral probe, and no result set is persisted — on
 `export/channel_npz/` is written, plus one `export_channel_npz` provenance
 event.
 
-> Pair this with the **Max paths / TX** field in the Paths solver panel
+> Pair this with the **Candidate paths / source** field in the Paths solver panel
 > (`max_num_paths_per_src`) when you want the solver itself to stop at the same
 > path count the export keeps.
 

@@ -214,17 +214,23 @@ footer{border-top:1px solid var(--line)}
     직접 움직이면 <b>Custom</b>으로 표시됩니다. 그 아래 메커니즘 체크박스
     (<b>Line of sight</b>, <b>Specular reflection</b>, <b>Diffuse reflection</b>,
     <b>Refraction</b>, <b>Diffraction</b>, <b>Edge diffraction</b>,
-    <b>Lit-region diffraction</b>)로 솔버가 추적할 상호작용을 고릅니다.</p>
+    <b>Lit-region diffraction</b>)로 솔버가 추적할 상호작용을 고릅니다.
+    <b>Candidate paths / source</b>(<code>max_num_paths_per_src</code>)는 소스당 솔버 탐색
+    예산으로, GPU 메모리와 시간을 제한합니다. <b>Keep paths / TX</b>
+    (<code>max_returned_paths_per_tx</code>)는 송신기마다 가장 강한 완성 경로 N개만 결과와
+    레이 보기에 남깁니다. 비워 두면 전부 남깁니다.</p>
 
     <h3 id="오버레이-토글과-필터">오버레이 토글과 필터</h3>
 
     <p>Results 패널의 <b>Show:</b> 줄에서 오버레이를 각각 켜고 끕니다 — <b>Rays</b>,
-    <b>Radio map</b>, <b>Beamforming</b>, <b>Trajectory rays</b>, <b>Scenario</b>.
+    <b>Radio map</b>, <b>Beamforming</b>, <b>UE trajectory</b>, <b>Scenario</b>.
     뷰어 컨트롤로 그려지는 경로를 거를 수 있습니다: <b>Strongest N</b>(또는
     <b>All</b>), <b>Min power</b>(dBm), <b>Color by</b> <code>type</code>/<code>power</code>/<code>depth</code>,
     <b>Line width by power</b>. 레이 오버레이를 완전히 지우려면 Paths 섹션의
-    <b>Remove</b>를 누르세요. <b>Auto update</b>를 켜 두면 씬이 바뀔 때마다 경로가
-    자동으로 다시 계산됩니다.</p>
+    <b>Remove</b>를 누르세요. <b>Auto update</b>는 기본으로 켜져 있습니다. 디바이스나
+    액터를 드래그하는 동안 레이가 따라오고(저장하지 않는 미리보기 솔브), 이동을 마친 뒤와
+    디바이스나 액터를 바꾸는 Undo / Redo 뒤에 다시 계산됩니다. 체크박스를 직접 켜 두면
+    다른 씬 편집 뒤에도 다시 계산됩니다.</p>
 
     <h2 id="3-라디오맵-radio-map">3. 라디오맵 (Radio map)</h2>
 

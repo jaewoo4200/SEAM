@@ -78,16 +78,22 @@ Sionna의 경로·센싱·시나리오 솔브는 처음 선택한 TX(RX)의 안�
 (**Line of sight**, **Specular reflection**, **Diffuse reflection**,
 **Refraction**, **Diffraction**, **Edge diffraction**,
 **Lit-region diffraction**)로 솔버가 추적할 상호작용을 고릅니다.
+**Candidate paths / source**(`max_num_paths_per_src`)는 소스당 솔버 탐색
+예산으로, GPU 메모리와 시간을 제한합니다. **Keep paths / TX**
+(`max_returned_paths_per_tx`)는 송신기마다 가장 강한 완성 경로 N개만 결과와
+레이 보기에 남깁니다. 비워 두면 전부 남깁니다.
 
 ### 오버레이 토글과 필터
 
 Results 패널의 **Show:** 줄에서 오버레이를 각각 켜고 끕니다 — **Rays**,
-**Radio map**, **Beamforming**, **Trajectory rays**, **Scenario**.
+**Radio map**, **Beamforming**, **UE trajectory**, **Scenario**.
 뷰어 컨트롤로 그려지는 경로를 거를 수 있습니다: **Strongest N**(또는
 **All**), **Min power**(dBm), **Color by** `type`/`power`/`depth`,
 **Line width by power**. 레이 오버레이를 완전히 지우려면 Paths 섹션의
-**Remove**를 누르세요. **Auto update**를 켜 두면 씬이 바뀔 때마다 경로가
-자동으로 다시 계산됩니다.
+**Remove**를 누르세요. **Auto update**는 기본으로 켜져 있습니다. 디바이스나
+액터를 드래그하는 동안 레이가 따라오고(저장하지 않는 미리보기 솔브), 이동을 마친 뒤와
+디바이스나 액터를 바꾸는 Undo / Redo 뒤에 다시 계산됩니다. 체크박스를 직접 켜 두면
+다른 씬 편집 뒤에도 다시 계산됩니다.
 
 ---
 

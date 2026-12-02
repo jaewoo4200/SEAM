@@ -218,17 +218,23 @@ footer{border-top:1px solid var(--line)}
     sliders yourself and the control shows <b>Custom</b>. Below them, mechanism
     checkboxes (<b>Line of sight</b>, <b>Specular reflection</b>, <b>Diffuse
     reflection</b>, <b>Refraction</b>, <b>Diffraction</b>, <b>Edge diffraction</b>,
-    <b>Lit-region diffraction</b>) pick which interactions the solver traces.</p>
+    <b>Lit-region diffraction</b>) pick which interactions the solver traces.
+    <b>Candidate paths / source</b> (<code>max_num_paths_per_src</code>) is the solver's
+    search budget per source; it bounds GPU memory and time. <b>Keep paths / TX</b>
+    (<code>max_returned_paths_per_tx</code>) keeps only the strongest N completed paths of
+    each transmitter in the result and the ray view; leave it empty to keep all.</p>
 
     <h3 id="overlay-toggles-and-filters">Overlay toggles and filters</h3>
 
     <p>The <b>Show:</b> row in the Results panel toggles each overlay independently —
-    <b>Rays</b>, <b>Radio map</b>, <b>Beamforming</b>, <b>Trajectory rays</b>, <b>Scenario</b>.
+    <b>Rays</b>, <b>Radio map</b>, <b>Beamforming</b>, <b>UE trajectory</b>, <b>Scenario</b>.
     The viewer controls filter what is drawn: <b>Strongest N</b> (or <b>All</b>),
     <b>Min power</b> (dBm), <b>Color by</b> <code>type</code>/<code>power</code>/<code>depth</code>, and <b>Line width by
     power</b>. To clear the ray overlay entirely, press <b>Remove</b> in the Paths
-    section. Keep <b>Auto update</b> checked and the paths re-solve automatically
-    whenever the scene changes.</p>
+    section. <b>Auto update</b> is on by default: the rays follow a device or actor
+    while you drag it (unsaved preview solves) and re-solve after a move and
+    after an undo or redo that changes a device or actor. Once you tick the box
+    yourself, every other scene edit re-solves too.</p>
 
     <h2 id="3-radio-map">3. Radio map</h2>
 

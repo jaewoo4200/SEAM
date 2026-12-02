@@ -292,15 +292,17 @@ footer{border-top:1px solid var(--line)}
 
     <ul>
       <li><b>Running a trajectory engages playback.</b> A fresh <b>Simulate trajectory</b>
-        (or ⚡ from an actor) turns the <b>Trajectory rays</b> overlay toggle on and
+        (or ⚡ from an actor) turns the <b>UE trajectory</b> overlay toggle on and
         shows a <b>moving UE marker</b> (scene-scaled, slightly smaller than static
         device markers) plus that step's rays. Scrubbing the slider or pressing ▶
         moves the marker and re-draws the per-frame rays.</li>
-      <li><b>Static device markers always stay at their scene positions.</b> The moving
-        marker is an <em>overlay</em>; the RX device itself never teleports, and its
-        static marker is never hidden.</li>
+      <li><b>Static device markers stay at their scene positions.</b> The moving
+        marker is an <em>overlay</em>; the RX device itself never moves. While the
+        trajectory view is on, the moving marker stands in for the routed RX's
+        static marker, which returns when the view is off. Delete in the viewport
+        leaves the routed RX alone then (select its scene-tree row to delete it).</li>
       <li><b>Pressing <code>Simulate paths</code> fully disengages playback.</b> The viewer
-        switches to the fresh static paths result: the <b>Trajectory rays</b> toggle
+        switches to the fresh static paths result: the <b>UE trajectory</b> toggle
         turns off, playback stops, and the frame (and any per-UE scrubs) reset to
         0 — the moving marker disappears rather than lingering as a phantom
         "moved RX" next to the new rays. Both overlays remain independently

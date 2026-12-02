@@ -161,15 +161,17 @@ and a speed select (0.5×–4×). Multi-UE runs add per-UE scrub bars and a
 **KPI UE** selector. The viewer behavior is deliberately strict:
 
 - **Running a trajectory engages playback.** A fresh **Simulate trajectory**
-  (or ⚡ from an actor) turns the **Trajectory rays** overlay toggle on and
+  (or ⚡ from an actor) turns the **UE trajectory** overlay toggle on and
   shows a **moving UE marker** (scene-scaled, slightly smaller than static
   device markers) plus that step's rays. Scrubbing the slider or pressing ▶
   moves the marker and re-draws the per-frame rays.
-- **Static device markers always stay at their scene positions.** The moving
-  marker is an *overlay*; the RX device itself never teleports, and its
-  static marker is never hidden.
+- **Static device markers stay at their scene positions.** The moving
+  marker is an *overlay*; the RX device itself never moves. While the
+  trajectory view is on, the moving marker stands in for the routed RX's
+  static marker, which returns when the view is off. Delete in the viewport
+  leaves the routed RX alone then (select its scene-tree row to delete it).
 - **Pressing `Simulate paths` fully disengages playback.** The viewer
-  switches to the fresh static paths result: the **Trajectory rays** toggle
+  switches to the fresh static paths result: the **UE trajectory** toggle
   turns off, playback stops, and the frame (and any per-UE scrubs) reset to
   0 — the moving marker disappears rather than lingering as a phantom
   "moved RX" next to the new rays. Both overlays remain independently
