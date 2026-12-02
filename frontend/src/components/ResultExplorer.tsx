@@ -3935,6 +3935,33 @@ function ChannelNpzExportRow() {
   );
 }
 
+/** The three durable export rows, gathered at the bottom of the Results card
+ *  in one section that starts collapsed (UX audit 4.3): they answer exports
+ *  started from Actions ▾ and are not part of reading paths. The header
+ *  counts the rows that are ready, so a finished export is visible while the
+ *  section is closed. The rows hold no local state (all store-backed). */
+function ExportsSection() {
+  const ready = useAppStore(
+    (s) =>
+      Number(s.lastRfdataExport !== null) +
+      Number(s.lastChannelNpzExport !== null) +
+      Number(s.lastSensingDatasetExport !== null && s.projectId !== null),
+  );
+  return (
+    <Collapsible title="Exports" meta={ready > 0 ? `· ${ready} ready` : undefined}>
+      {ready === 0 && (
+        <p className="hint" style={{ margin: "0 0 4px" }}>
+          Run Export RFData, Channel dataset (.npz) or Sensing dataset (.npz) from Actions ▾; the
+          exported files are listed here.
+        </p>
+      )}
+      <RfdataExportRow />
+      <ChannelNpzExportRow />
+      <SensingDatasetExportRow />
+    </Collapsible>
+  );
+}
+
 /** Durable row for the last sensing-dataset export: the zip link plus what
  *  it holds (rows per split, detected fraction). */
 function SensingDatasetExportRow() {
@@ -5266,10 +5293,6 @@ export default function ResultExplorer() {
         />
       </div>
 
-      <RfdataExportRow />
-      <ChannelNpzExportRow />
-      <SensingDatasetExportRow />
-
       {(linkDevices.txs.length > 1 || linkDevices.rxs.length > 1) && (
         // AODT-style per-link filter chips: toggle a TX/RX to hide its links.
         <div className="link-chips">
@@ -5521,6 +5544,7 @@ export default function ResultExplorer() {
       <AbCompareSection />
       <RadioMapCompareSection />
       <RunHistorySection />
+      <ExportsSection />
       </div>
     </>
   );

@@ -48,10 +48,13 @@ export function EpochStaleChip({ kind }: { kind: ResultKind }) {
 export function Collapsible({
   title,
   defaultOpen = false,
+  meta,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
+  /** Muted text after the title, visible while collapsed (e.g. a count). */
+  meta?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -70,6 +73,9 @@ export function Collapsible({
       >
         <span style={{ fontSize: "0.8em", opacity: 0.7 }}>{open ? "▾" : "▸"}</span>
         {title}
+        {meta != null && (
+          <span style={{ fontWeight: 400, fontSize: "0.85em", opacity: 0.7 }}>{meta}</span>
+        )}
       </div>
       {open && <div style={{ marginTop: 8 }}>{children}</div>}
     </div>
