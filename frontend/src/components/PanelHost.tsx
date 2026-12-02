@@ -20,6 +20,7 @@ import {
 } from "../panelLayout";
 import type { DockTarget, FloatRect } from "../panelLayout";
 import ChannelPanel from "./ChannelPanel";
+import { PanelVisibleContext } from "./panelVisibility";
 import MetricsPanel from "./MetricsPanel";
 import {
   MlDatasetSection,
@@ -87,7 +88,7 @@ export function PanelCard({ def }: { def: PanelDef }) {
       {/* display:none (not unmount): collapsing must not kill playback
           timers or the trajectory preview publisher (audit B3). */}
       <div key={projectId ?? "none"} style={collapsed ? { display: "none" } : undefined}>
-        {def.render()}
+        <PanelVisibleContext.Provider value={!collapsed}>{def.render()}</PanelVisibleContext.Provider>
       </div>
     </div>
   );

@@ -58,6 +58,8 @@ import type {
 } from "../types/api";
 import { dopplerColor, sensingDopplerRange } from "../utils/dopplerColor";
 import { radioMapMetricLabel } from "../utils/radioMapMetric";
+import { trajPreviewFor } from "../utils/trajPreview";
+import { usePanelVisible } from "./panelVisibility";
 import { ASSOCIATION_METHODS, TRACK_FILTERS } from "../types/api";
 import {
   formatSensingChip,
@@ -490,12 +492,14 @@ export function TrajectorySection() {
 
   // Live preview of the planned path in the 3D viewer (cleared on unmount):
   // the last drawn route's polyline, or the straight start->end segment.
+  // None while the dock card is collapsed: the card stays mounted (audit B3)
+  // but a line whose owner is hidden explains nothing (review REACT-3).
   const setTrajPreview = useAppStore((s) => s.setTrajPreview);
+  const cardVisible = usePanelVisible();
   useEffect(() => {
-    const lastRoute = routes[routes.length - 1];
-    setTrajPreview(lastRoute ? (lastRoute.waypoints as Vec3[]) : [start, end]);
+    setTrajPreview(trajPreviewFor(cardVisible, routes, start, end));
     return () => setTrajPreview(null);
-  }, [start, end, routes, setTrajPreview]);
+  }, [cardVisible, start, end, routes, setTrajPreview]);
 
   const pickBoth = () => {
     requestPick({

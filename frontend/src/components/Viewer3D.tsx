@@ -2652,7 +2652,8 @@ function PickController() {
 const TRAJ_PREVIEW_SUBDIV = 16;
 
 /** Dashed preview of a planned (not yet simulated) trajectory segment,
- *  published by TrajectorySection while it is mounted.
+ *  published by TrajectorySection while it is mounted and its dock card is
+ *  expanded (utils/trajPreview.ts).
  *
  *  When "Follow terrain" is on, the backend drapes the path onto the scene
  *  surface + UE height; this reproduces that cosmetically so the dashed preview
