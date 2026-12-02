@@ -70,6 +70,7 @@ import type {
 } from "../types/api";
 import { trajectorySteps } from "../trajectoryUtils";
 import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
+import { sceneAfterSolve } from "../utils/sceneRefresh";
 import type { UndoOffer } from "../utils/toastView";
 import type { HistoryDirection } from "../utils/historyNotice";
 import {
@@ -981,12 +982,15 @@ export const useAppStore = create<AppState>()((set, get) => {
   async function refetchSceneInner(resultRefsOnly = false): Promise<void> {
     const pid = get().projectId;
     if (!pid) return;
+    // A scene save still in flight answers first, so the revision compared
+    // below is the one the client really holds.
+    if (resultRefsOnly) await pendingSceneSaves;
     const [scene] = await Promise.all([api.getScene(pid), syncUndoDepth(pid)]);
     if (get().projectId !== pid) return;
-    const current = get().scene;
-    set({ scene: resultRefsOnly && current
-      ? { ...current, result_sets: scene.result_sets, revision: scene.revision }
-      : normalizeScene(scene) });
+    // After a solve, keep the local scene only when the solve's own ref write
+    // is the sole change on the server (utils/sceneRefresh.ts).
+    const next = resultRefsOnly ? sceneAfterSolve(get().scene, scene) : scene;
+    set({ scene: next === scene ? normalizeScene(scene) : next });
   }
 
   type MotionResult = TrajectoryResultSet | ScenarioResultSet;
