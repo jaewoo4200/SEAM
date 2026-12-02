@@ -48,13 +48,17 @@ function PanelCard({ def }: { def: PanelDef }) {
   const projectId = useAppStore((s) => s.projectId);
   const setPanelDock = useAppStore((s) => s.setPanelDock);
   const dock = useAppStore((s) => s.panelLayout[def.id]?.dock ?? "right");
-  const [collapsed, setCollapsed] = useState(false);
+  // Persisted with the layout; a fresh profile starts all but Metrics
+  // collapsed (panelLayout.ts DOCKABLE_PANELS.defaultCollapsed).
+  const collapsed = useAppStore((s) => s.panelLayout[def.id]?.collapsed ?? false);
+  const setPanelCollapsed = useAppStore((s) => s.setPanelCollapsed);
   return (
     <div className="dock-card">
       <div className="dock-card-header">
         <button
           className="dock-card-collapse"
-          onClick={() => setCollapsed((c) => !c)}
+          aria-expanded={!collapsed}
+          onClick={() => setPanelCollapsed(def.id, !collapsed)}
           title={collapsed ? "Expand" : "Collapse"}
         >
           {collapsed ? "▸" : "▾"}

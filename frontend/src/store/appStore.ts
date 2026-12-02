@@ -713,6 +713,8 @@ export interface AppState {
   // dockable panels
   setPanelDock: (id: string, dock: DockTarget) => void;
   setPanelFloatRect: (id: string, rect: FloatRect) => void;
+  /** Collapse or expand a docked card (persisted with the layout). */
+  setPanelCollapsed: (id: string, collapsed: boolean) => void;
   raisePanel: (id: string) => void;
   resetPanelLayout: () => void;
 
@@ -2239,6 +2241,14 @@ export const useAppStore = create<AppState>()((set, get) => {
       const layout = { ...get().panelLayout };
       if (!layout[id]) return;
       layout[id] = { ...layout[id], float: clampRect(rect) };
+      set({ panelLayout: layout });
+      savePanelLayout({ layout, z: get().panelZ });
+    },
+
+    setPanelCollapsed: (id, collapsed) => {
+      const current = get().panelLayout[id];
+      if (!current || current.collapsed === collapsed) return;
+      const layout = { ...get().panelLayout, [id]: { ...current, collapsed } };
       set({ panelLayout: layout });
       savePanelLayout({ layout, z: get().panelZ });
     },

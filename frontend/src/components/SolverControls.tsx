@@ -27,13 +27,17 @@ function Section({
   return (
     <div className="solver-section">
       <div className="solver-section-head">
-        <button className="solver-caret" onClick={() => setOpen((o) => !o)}>
+        <button className="solver-caret" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <span className="caret">{open ? "▾" : "▸"}</span>
           {title}
         </button>
         {actions && <span className="solver-section-actions">{actions}</span>}
       </div>
-      {open && <div className="solver-section-body">{children}</div>}
+      {/* display:none (not unmount), like PanelHost: a collapsed section
+          keeps its fields' local text and anything they start. */}
+      <div className="solver-section-body" style={open ? undefined : { display: "none" }}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -708,6 +712,9 @@ function RadioMapSection() {
   return (
     <Section
       title="Radio map"
+      // Starts collapsed (UX audit 4.2): Results opens on Global + Paths.
+      // The header keeps Auto update, "every" and the stale chip visible.
+      defaultOpen={false}
       actions={
         <>
           <EpochStaleChip kind="radio_map" />

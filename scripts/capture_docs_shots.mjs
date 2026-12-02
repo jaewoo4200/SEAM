@@ -133,6 +133,25 @@ async function dismissToasts(page) {
   await sleep(200);
 }
 
+/** Open a collapsible section by its title (button.solver-caret, the Section
+ *  primitive of SolverControls / ChannelPanel / the Results card). Sections
+ *  such as Radio map, Beamforming and Exports start collapsed; an already
+ *  open one is left open (aria-expanded). Returns false when none matched. */
+async function expandSection(page, title) {
+  const found = await page.evaluate((t) => {
+    const want = t.toLowerCase();
+    const btn = [...document.querySelectorAll("button.solver-caret")].find(
+      (b) => (b.textContent ?? "").replace(/[▸▾]/g, "").trim().toLowerCase() === want,
+    );
+    if (!btn) return false;
+    if (btn.getAttribute("aria-expanded") !== "true") btn.click();
+    return true;
+  }, title);
+  if (!found) console.warn(`  [expandSection] no section titled "${title}"`);
+  await sleep(300);
+  return found;
+}
+
 /** While the entity-POV inset is mounted the main pass is hand-rendered, and a
  *  headless screenshot can catch the swap chain after a clear (black main
  *  viewport). Render one frame synchronously, freeze it as a data-URL <img>
@@ -298,6 +317,8 @@ const SHOTS = [
         await st.simulateRadioMap();
         window.__stwStore.setState({ showRadioMap: true, showPaths: false });
       });
+      // The Radio map solver section starts collapsed; show its fields.
+      await expandSection(page, "Radio map");
       await autoFrame(page, { az: -2.0, el: 0.9, pad: 0.95 });
     },
   },

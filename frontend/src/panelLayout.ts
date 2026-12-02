@@ -20,6 +20,8 @@ export interface PanelPlacement {
   dock: DockTarget;
   /** Last floating geometry; remembered even while docked. */
   float: FloatRect;
+  /** Docked card body hidden (display:none, never unmounted). */
+  collapsed: boolean;
 }
 
 export type PanelLayout = Record<string, PanelPlacement>;
@@ -32,13 +34,15 @@ export interface PanelLayoutState {
 
 /** Panels that can be detached. The registry lives in PanelHost.tsx; ids and
  *  default docks are declared here so normalization has a dependency-free
- *  source of truth. */
-export const DOCKABLE_PANELS: { id: string; defaultDock: DockTarget }[] = [
-  { id: "metrics", defaultDock: "right" },
-  { id: "trajectory", defaultDock: "right" },
-  { id: "scenario", defaultDock: "right" },
-  { id: "mlDataset", defaultDock: "right" },
-  { id: "channel", defaultDock: "right" },
+ *  source of truth. `defaultCollapsed` applies on a fresh profile only: a
+ *  fresh Results tab opens on the solver sections, the path table and the
+ *  Metrics dashboard; the other cards are one click away (UX audit 4.2). */
+export const DOCKABLE_PANELS: { id: string; defaultDock: DockTarget; defaultCollapsed: boolean }[] = [
+  { id: "metrics", defaultDock: "right", defaultCollapsed: false },
+  { id: "trajectory", defaultDock: "right", defaultCollapsed: true },
+  { id: "scenario", defaultDock: "right", defaultCollapsed: true },
+  { id: "mlDataset", defaultDock: "right", defaultCollapsed: true },
+  { id: "channel", defaultDock: "right", defaultCollapsed: true },
 ];
 
 const KEY = "stw.panelLayout.v1";
@@ -75,7 +79,9 @@ function isRect(v: unknown): v is FloatRect {
 
 /** Registry-driven normalization: stored ids not in DOCKABLE_PANELS are
  *  dropped; registry ids missing from storage get defaults (new panels appear
- *  docked). Every field is defensively coerced. */
+ *  docked). Every field is defensively coerced. A stored entry without a
+ *  boolean `collapsed` (layouts written up to v0.1.18 never had one) keeps
+ *  its card expanded, so an existing user's screen does not change. */
 export function normalizePanelLayout(raw: unknown): PanelLayoutState {
   const rawLayout =
     raw && typeof raw === "object" && "layout" in (raw as object)
@@ -94,7 +100,10 @@ export function normalizePanelLayout(raw: unknown): PanelLayoutState {
         ? entry.dock
         : def.defaultDock;
     const float = entry && isRect(entry.float) ? clampRect(entry.float) : defaultRect(i);
-    layout[def.id] = { dock, float };
+    const collapsed = entry
+      ? typeof entry.collapsed === "boolean" && entry.collapsed
+      : def.defaultCollapsed;
+    layout[def.id] = { dock, float, collapsed };
   });
 
   const known = new Set(DOCKABLE_PANELS.map((d) => d.id));
