@@ -72,11 +72,15 @@ described in the GitHub release notes.
   screen with its rays. The Delete key does
   nothing in the viewport while such a view draws the selected device or
   actor in place of its own marker; its scene-tree row still deletes it.
-- GUI: after a manual Compute paths the local scene is kept (the PR's way
+- GUI: after a manual Simulate paths the local scene is kept (the PR's way
   to avoid a 409 on the next edit) only when the solve's own result
   reference is the only change on the server; when another tab or a
   script saved meanwhile, the server scene is loaded, so the next edit can
   no longer overwrite that save.
+- GUI: the two solve buttons have one name everywhere: the Simulation
+  panel's Compute paths and Compute radio map are now Simulate paths and
+  Simulate radio map, as on the toolbar and the Results card. API names
+  and result kinds are unchanged.
 
 ### Fixed
 
