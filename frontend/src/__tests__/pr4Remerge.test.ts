@@ -8,7 +8,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { sceneAfterSolve } from "../utils/sceneRefresh";
-import type { Scene } from "../types/api";
+import { historyStepMotion } from "../utils/motionLayers";
+import type { EntityChange, Scene, SceneChangeSummary } from "../types/api";
 
 function scene(revision: number | null, over: Partial<Scene> = {}): Scene {
   return {
@@ -65,4 +66,48 @@ test("a local save answered after the solve's GET never lowers the revision", ()
 test("no local scene: the server scene is taken", () => {
   const server = scene(3);
   assert.equal(sceneAfterSolve(null, server), server);
+});
+
+// ------------------------------------------- points 4 and 6: undo / redo
+
+function entity(over: Partial<EntityChange> = {}): EntityChange {
+  return {
+    added: [], removed: [], changed: [],
+    added_count: 0, removed_count: 0, changed_count: 0, ...over,
+  };
+}
+
+function change(over: Partial<SceneChangeSummary> = {}): SceneChangeSummary {
+  return {
+    devices: entity(), actors: entity(), prims: entity(), fields_changed: [], ...over,
+  };
+}
+
+test("an undo that restores a device leaves the motion views so it is shown", () => {
+  const { patch, refreshPaths } = historyStepMotion(
+    change({ devices: entity({ added: ["rx_002"], added_count: 1 }) }),
+  );
+  // Routed receivers are hidden only while a trajectory / playback view is on.
+  assert.equal(patch.showTrajectoryRays, false);
+  assert.equal(patch.showPlayback, false);
+  assert.equal(patch.showScenario, false);
+  assert.equal(patch.trajFrame, 0);
+  assert.deepEqual(patch.trajUeFrames, {});
+  assert.equal(refreshPaths, true);
+});
+
+test("an undo that moves or removes an actor also drops the motion views", () => {
+  const moved = historyStepMotion(change({ actors: entity({ changed: ["car"], changed_count: 1 }) }));
+  assert.equal(moved.patch.showScenario, false);
+  const removed = historyStepMotion(change({ devices: entity({ removed: ["rx_001"], removed_count: 1 }) }));
+  assert.equal(removed.patch.showTrajectoryRays, false);
+});
+
+test("every step drops preview poses and pose rays of the replaced scene", () => {
+  const { patch, refreshPaths } = historyStepMotion(change({ fields_changed: ["environment"] }));
+  assert.equal(patch.visualPosePaths, null);
+  assert.equal(patch.dragPathPreview, null);
+  // No device or actor changed: the motion view and its rays stay.
+  assert.equal("showTrajectoryRays" in patch, false);
+  assert.equal(refreshPaths, false);
 });

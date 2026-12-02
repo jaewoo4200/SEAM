@@ -71,6 +71,7 @@ import type {
 import { trajectorySteps } from "../trajectoryUtils";
 import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
 import { sceneAfterSolve } from "../utils/sceneRefresh";
+import { historyStepMotion, motionLayers } from "../utils/motionLayers";
 import type { UndoOffer } from "../utils/toastView";
 import type { HistoryDirection } from "../utils/historyNotice";
 import {
@@ -230,19 +231,7 @@ export type ColorBy = "type" | "power" | "depth";
 const AUTO_DEBOUNCE_MS = 500;
 const AUTO_PATHS_KEY = "seam.motionAutoPaths.v1";
 
-export function motionLayers(source: "static" | "trajectory" | "scenario" | "playback") {
-  const trajectory = source === "trajectory";
-  const scenario = source === "scenario";
-  const playback = source === "playback";
-  return {
-    showTrajectoryRays: trajectory,
-    showScenario: scenario,
-    showPlayback: playback,
-    ...(!trajectory && { trajPlaying: false, trajFrame: 0, trajUeFrames: {} }),
-    ...(!scenario && { scenarioPlaying: false }),
-    ...(!playback && { playbackPlaying: false }),
-  };
-}
+export { motionLayers };
 
 type Pose = ScenePositions["devices"][number];
 
@@ -1216,12 +1205,17 @@ export const useAppStore = create<AppState>()((set, get) => {
   function applyHistoryStep(direction: HistoryDirection, step: SceneHistoryStep): void {
     const scene = normalizeScene(step.scene);
     const { selectedDeviceId, selectedActorId } = get();
+    // PR #4 motion state of the replaced scene (utils/motionLayers.ts).
+    const motion = historyStepMotion(step.change);
+    const epoch = get().sceneEpoch + 1;
+    pendingLivePoses = null;
     set({
+      ...motion.patch,
       scene,
       undoDepth: Math.min(step.undo_depth, HISTORY_DEPTH_CAP),
       redoDepth: Math.min(step.redo_depth, HISTORY_DEPTH_CAP),
       // A step is itself a scene change: stale result badges must show it.
-      sceneEpoch: get().sceneEpoch + 1,
+      sceneEpoch: epoch,
       notice: historyStepNotice(direction, step.change),
       undoOffer: null,
       ...(selectedDeviceId && !scene.devices.some((d) => d.id === selectedDeviceId)
@@ -1233,6 +1227,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     });
     refreshResolvedEnv();
     invalidateBeamforming();
+    // Auto update follows the restored poses (a no-op while it is off); its
+    // rays show in the Visual tab too, as after a viewport move.
+    visualPoseEpoch = motion.refreshPaths && autoEnabled("paths") ? epoch : null;
+    if (motion.refreshPaths) scheduleAuto("paths");
   }
 
   /** Shared body of undo() and redo(). */
