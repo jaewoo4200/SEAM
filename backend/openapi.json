@@ -4799,6 +4799,50 @@
         "title": "EnsembleSource",
         "type": "object"
       },
+      "EntityChange": {
+        "additionalProperties": false,
+        "description": "Ids added, removed or changed in one scene list, oldest-state first.\n\nEach id list is capped (see ``scene_history.SUMMARY_ID_CAP``); the\n``*_count`` fields always hold the full totals.",
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "added_count": {
+            "default": 0,
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "changed_count": {
+            "default": 0,
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "removed_count": {
+            "default": 0,
+            "title": "Removed Count",
+            "type": "integer"
+          }
+        },
+        "title": "EntityChange",
+        "type": "object"
+      },
       "EvidenceImage": {
         "additionalProperties": false,
         "description": "A persisted copy of an image the provider actually saw (reproducibility).\n\n``asset_path`` is project-relative (ai/evidence/<batch>/<prim>.jpg) and\nservable via GET /projects/{id}/assets/{asset_path}.",
@@ -10435,6 +10479,78 @@
         "title": "SceneBounds",
         "type": "object"
       },
+      "SceneChangeSummary": {
+        "additionalProperties": false,
+        "description": "Authored difference from the scene before a step to the scene after it.",
+        "properties": {
+          "actors": {
+            "$ref": "#/components/schemas/EntityChange"
+          },
+          "devices": {
+            "$ref": "#/components/schemas/EntityChange"
+          },
+          "fields_changed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields Changed",
+            "type": "array"
+          },
+          "prims": {
+            "$ref": "#/components/schemas/EntityChange"
+          }
+        },
+        "title": "SceneChangeSummary",
+        "type": "object"
+      },
+      "SceneHistoryDepth": {
+        "additionalProperties": false,
+        "description": "Steps available. ``depth`` (undo) keeps its v0.1.17 meaning; it counts\nonly steps that change authored content.",
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "redo_depth": {
+            "default": 0,
+            "title": "Redo Depth",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "depth"
+        ],
+        "title": "SceneHistoryDepth",
+        "type": "object"
+      },
+      "SceneHistoryStep": {
+        "additionalProperties": false,
+        "description": "Result of one undo or redo: the new current scene and what changed.",
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/SceneChangeSummary"
+          },
+          "redo_depth": {
+            "title": "Redo Depth",
+            "type": "integer"
+          },
+          "scene": {
+            "$ref": "#/components/schemas/Scene"
+          },
+          "undo_depth": {
+            "title": "Undo Depth",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene",
+          "change",
+          "undo_depth",
+          "redo_depth"
+        ],
+        "title": "SceneHistoryStep",
+        "type": "object"
+      },
       "SceneImportResult": {
         "additionalProperties": false,
         "description": "Imported project plus any non-fatal import warnings.\n\nWarnings (skipped meshes, out-of-band material remaps, degenerate faces)\nused to be written only to provenance.json where they were easy to miss —\na scene could import \"successfully\" with buildings silently dropped. The UI\nsurfaces this list as a toast right after import.",
@@ -15062,7 +15178,7 @@
   "info": {
     "description": "Unified RF-visual scene authoring, RF material assignment, Sionna RT projection compilation, and simulation result APIs.",
     "title": "SEAM Studio",
-    "version": "0.1.17"
+    "version": "0.1.18"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -18962,7 +19078,7 @@
     },
     "/api/projects/{project_id}/scene/history": {
       "get": {
-        "description": "How many undo steps are available (server-side history ring depth).\n\nThe Undo button reads this so it survives operations that reload the scene\n(split, agent segmentation) instead of relying on a client-side counter\nthat those reloads reset.",
+        "description": "How many undo (``depth``) and redo (``redo_depth``) steps are available.\n\nOnly steps that change authored content count (result references never\ndo). The Undo button reads this so it survives operations that reload the\nscene (split, agent segmentation) instead of relying on a client-side\ncounter that those reloads reset.",
         "operationId": "scene_history_depth_api_projects__project_id__scene_history_get",
         "parameters": [
           {
@@ -18980,11 +19096,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "integer"
-                  },
-                  "title": "Response Scene History Depth Api Projects  Project Id  Scene History Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SceneHistoryDepth"
                 }
               }
             },
@@ -19052,9 +19164,52 @@
         ]
       }
     },
+    "/api/projects/{project_id}/scene/redo": {
+      "post": {
+        "description": "Redo the newest undone edit; 404 when nothing is left to redo. A new\nauthored edit clears the redo stack; solves do not.",
+        "operationId": "redo_scene_api_projects__project_id__scene_redo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneHistoryStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redo Scene",
+        "tags": [
+          "scene"
+        ]
+      }
+    },
     "/api/projects/{project_id}/scene/restore": {
       "post": {
-        "description": "Undo: make the steps-th newest history snapshot the current scene.",
+        "description": "Undo ``steps`` authored edits and return the scene (v0.1.17 shape).\n\nSame behaviour as ``POST /scene/undo``: result references stay, each\nreplaced scene goes onto the redo stack. ``/scene/undo`` also says what\nchanged.",
         "operationId": "restore_scene_api_projects__project_id__scene_restore_post",
         "parameters": [
           {
@@ -19100,6 +19255,49 @@
           }
         },
         "summary": "Restore Scene",
+        "tags": [
+          "scene"
+        ]
+      }
+    },
+    "/api/projects/{project_id}/scene/undo": {
+      "post": {
+        "description": "Undo the newest authored edit; 404 when nothing is left to undo.\n\nResult references stay as they are; the replaced scene goes onto the redo\nstack. ``change`` lists the authored difference (before -> after).",
+        "operationId": "undo_scene_api_projects__project_id__scene_undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneHistoryStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Scene",
         "tags": [
           "scene"
         ]

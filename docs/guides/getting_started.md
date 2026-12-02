@@ -118,7 +118,15 @@ the drone's second leg (it starts outside it; see
 [sensing §6](sensing.md#6-sensing-over-time-detection-and-multistatic-fusion)): `tx_002`
 ("TX 2", at (30, −30, 10) m) with `tx_002_rx` ("TX 2 sensing RX") and
 `tx_003` ("TX 3", at (35, 35, 10) m) with `tx_003_rx` ("TX 3 sensing RX").
-Each row has a × delete button.
+Each row has a × delete button. In the Visual and RF Materials tabs the
+**Delete** key also removes the selected device or actor, but only while
+the scene tree or the 3D viewport has the focus (click it first);
+Backspace never deletes. Every removal shows a notice with an **Undo**
+button. **↶ Undo** / **↷ Redo** (bottom left, or Ctrl+Z / Ctrl+Shift+Z,
+Cmd on macOS) step through your scene edits only: solves and their results
+are never undone, and the notice names what changed (for example
+"Undo: restored rx_002"). The selection stays highlighted when you switch
+tabs, but Delete does nothing outside Visual and RF Materials.
 
 ### Actors section
 

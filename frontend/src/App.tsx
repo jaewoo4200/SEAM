@@ -12,9 +12,25 @@ import AISuggestionPanel from "./components/AISuggestionPanel";
 import ResultExplorer from "./components/ResultExplorer";
 import SolverControls from "./components/SolverControls";
 import { FloatingLayer, PanelHost } from "./components/PanelHost";
+import {
+  DIALOG_OPEN_SELECTOR,
+  classifyKeyTarget,
+  deleteKeyTarget,
+  historyShortcut,
+} from "./utils/sceneShortcuts";
+import { visibleToast } from "./utils/toastView";
+
+/** How long a success notice and the deletion's Undo offer stay up. */
+const NOTICE_TIMEOUT_MS = 5000;
 
 // Guard against React 18 StrictMode double-mount kicking off two boots.
 let booted = false;
+
+/** "Cmd" on macOS, "Ctrl" elsewhere, for the Undo / Redo tooltips. */
+const SHORTCUT_MOD =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+    ? "Cmd"
+    : "Ctrl";
 
 export default function App() {
   const init = useAppStore((s) => s.init);
@@ -28,8 +44,12 @@ export default function App() {
   const dismissError = useAppStore((s) => s.dismissError);
   const dismissNotice = useAppStore((s) => s.dismissNotice);
   const setImportOpen = useAppStore((s) => s.setImportOpen);
+  const undoOffer = useAppStore((s) => s.undoOffer);
+  const dismissUndoOffer = useAppStore((s) => s.dismissUndoOffer);
   const undo = useAppStore((s) => s.undo);
+  const redo = useAppStore((s) => s.redo);
   const undoDepth = useAppStore((s) => s.undoDepth);
+  const redoDepth = useAppStore((s) => s.redoDepth);
   const solveProgress = useAppStore((s) => s.solveProgress);
   const cancelSolve = useAppStore((s) => s.cancelSolve);
 
@@ -54,42 +74,56 @@ export default function App() {
   // Success notices auto-dismiss; errors stay until acted on (store contract).
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => dismissNotice(), 5000);
+    const t = setTimeout(() => dismissNotice(), NOTICE_TIMEOUT_MS);
     return () => clearTimeout(t);
   }, [notice, dismissNotice]);
-
-  // Global keyboard shortcuts: Ctrl/Cmd+Z undoes the last scene edit; Delete /
-  // Backspace removes the selected device or actor. Both are suppressed while a
-  // form field is focused so typing (and the browser's own undo) is untouched.
+  // The deletion's Undo offer has its own timer: later notices do not reset it.
   useEffect(() => {
-    function isEditableTarget(t: EventTarget | null): boolean {
-      const el = t as HTMLElement | null;
-      if (!el) return false;
-      const tag = el.tagName;
-      return (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        el.isContentEditable === true
-      );
-    }
+    if (!undoOffer) return;
+    const t = setTimeout(() => dismissUndoOffer(), NOTICE_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [undoOffer, dismissUndoOffer]);
+  const toast = visibleToast({ error, notice, undoOffer });
+
+  // Global keyboard shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y)
+  // redo, Delete removes the selected device or actor. The rules live in
+  // utils/sceneShortcuts.ts (node-tested): text fields keep the browser's
+  // undo, and Delete acts only in the authoring tabs with the focus on the
+  // viewport or the scene tree (never Backspace, a button or a dialog).
+  useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
-      if (isEditableTarget(e.target)) return;
+      const target = classifyKeyTarget(e.target instanceof Element ? (e.target as HTMLElement) : null);
+      const dialogOpen = document.querySelector(DIALOG_OPEN_SELECTOR) !== null;
       const state = useAppStore.getState();
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
+      const step = historyShortcut({
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        target,
+        dialogOpen,
+        repeat: e.repeat,
+      });
+      if (step) {
         e.preventDefault();
-        void state.undo();
-      } else if (e.key === "Delete" || e.key === "Backspace") {
-        // Remove the selected radio device / actor (geometry prims are not
-        // deletable — they are the imported scene mesh).
-        if (state.selectedDeviceId) {
-          e.preventDefault();
-          void state.deleteDevice(state.selectedDeviceId);
-        } else if (state.selectedActorId) {
-          e.preventDefault();
-          void state.deleteActor(state.selectedActorId);
-        }
+        void (step === "undo" ? state.undo() : state.redo());
+        return;
       }
+      // Geometry prims are not deletable (they are the imported scene mesh).
+      const del = deleteKeyTarget({
+        key: e.key,
+        mode: state.mode,
+        target,
+        dialogOpen,
+        hasModifier: e.ctrlKey || e.metaKey || e.altKey,
+        repeat: e.repeat,
+        selectedDeviceId: state.selectedDeviceId,
+        selectedActorId: state.selectedActorId,
+      });
+      if (!del) return;
+      e.preventDefault();
+      void (del.kind === "device" ? state.deleteDevice(del.id) : state.deleteActor(del.id));
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -190,22 +224,53 @@ export default function App() {
           )}
         </div>
       )}
-      {(error || notice) && (
-        <div className={"toast " + (error ? "toast-error" : "toast-notice")}>
-          <span>{error ?? notice}</span>
-          <button onClick={error ? dismissError : dismissNotice} title="Dismiss">
+      {toast && (
+        <div className={"toast " + (toast.kind === "error" ? "toast-error" : "toast-notice")}>
+          <span>{toast.text}</span>
+          {toast.action && (
+            <button
+              className="toast-action"
+              onClick={() => {
+                dismissUndoOffer();
+                toast.action?.run();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+          <button
+            onClick={
+              toast.kind === "error"
+                ? dismissError
+                : toast.kind === "offer"
+                  ? dismissUndoOffer
+                  : dismissNotice
+            }
+            title="Dismiss"
+          >
             ×
           </button>
         </div>
       )}
-      {projectId && undoDepth > 0 && (
-        <button
-          className="undo-fab"
-          onClick={() => void undo()}
-          title="Undo last scene change (Ctrl+Z)"
-        >
-          ↶ Undo
-        </button>
+      {projectId && (undoDepth > 0 || redoDepth > 0) && (
+        <div className="undo-fab-group">
+          <button
+            className="undo-fab"
+            disabled={undoDepth <= 0 || busy !== null}
+            onClick={() => void undo()}
+            title={`Undo last scene change (${SHORTCUT_MOD}+Z)`}
+          >
+            ↶ Undo
+          </button>
+          <button
+            className="undo-fab"
+            disabled={redoDepth <= 0 || busy !== null}
+            onClick={() => void redo()}
+            title={`Redo the undone change (${SHORTCUT_MOD}+Shift+Z)`}
+          >
+            ↷ Redo
+          </button>
+        </div>
       )}
       {solveProgress && (
         <div className="solve-progress" role="status" aria-live="polite">

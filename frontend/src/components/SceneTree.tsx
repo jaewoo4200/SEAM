@@ -4,6 +4,7 @@ import { useAppStore } from "../store/appStore";
 import { api } from "../api/client";
 import { StatusDot } from "./common";
 import type { Prim } from "../types/api";
+import { focusDeleteScope } from "../utils/sceneShortcuts";
 
 /** Two-step inline confirm: the first click arms the danger state (auto-reverts
  *  after ~4s), the second runs the action. Mirrors the inline-form style used by
@@ -235,7 +236,14 @@ export default function SceneTree() {
   }
 
   return (
-    <div className="scene-tree">
+    <div
+      className="scene-tree"
+      // Delete may act only while the tree (or the viewport) has the focus:
+      // see utils/sceneShortcuts.ts.
+      data-delete-scope="scene-tree"
+      tabIndex={-1}
+      onPointerDownCapture={focusDeleteScope}
+    >
       <div className="tree-section">Scene · {scene.name || scene.scene_id}</div>
       {tree.length === 0 && <div className="empty-state">Scene has no prims</div>}
       {tree.map((node) => (

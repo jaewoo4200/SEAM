@@ -8,9 +8,16 @@ from fastapi.responses import FileResponse
 from seam_studio.api import deps
 from seam_studio.services.events import publish_event
 from seam_studio.schemas.scene import Scene, SceneBounds
+from seam_studio.schemas.scene_history import SceneHistoryDepth, SceneHistoryStep
 from seam_studio.schemas.validation import ValidationReport
-from seam_studio.services.project_store import InvalidAssetPathError, ProjectNotFoundError
+from seam_studio.services.project_store import (
+    InvalidAssetPathError,
+    NothingToStepError,
+    ProjectNotFoundError,
+    StaleRevisionError,
+)
 from seam_studio.services.scene_bounds import compute_scene_bounds
+from seam_studio.services.scene_history import summarize_change
 from seam_studio.services.scene_validator import validate_scene
 
 router = APIRouter(tags=["scene"])
@@ -92,52 +99,88 @@ def put_scene(project_id: str, body: Scene) -> Scene:
         )
     # Optimistic concurrency: a client that round-trips the scene carries the
     # revision it fetched; a stale write (another tab / external script saved
-    # meanwhile) gets 409 instead of silently clobbering the newer state.
-    # Clients that send no revision (older tools, tests) skip the check.
-    if (
-        body.revision is not None
-        and existing.revision is not None
-        and body.revision != existing.revision
-    ):
+    # meanwhile) gets 409 instead of silently clobbering the newer state. The
+    # store compares under its scene lock. Clients that send no revision
+    # (older tools, tests) skip the check.
+    try:
+        saved = store.save_scene(project_id, body, expected_revision=body.revision)
+    except StaleRevisionError as exc:
         raise HTTPException(
-            status_code=409,
-            detail=(
-                f"scene changed on disk (revision {existing.revision}, "
-                f"you had {body.revision}) — refresh and retry"
-            ),
-        )
-    saved = store.save_scene(project_id, body)
+            status_code=409, detail=f"{exc} — refresh and retry"
+        ) from exc
     publish_event(project_id, {"type": "scene_saved", "revision": saved.revision})
     return saved
 
 
-@router.get("/projects/{project_id}/scene/history")
-def scene_history_depth(project_id: str) -> dict[str, int]:
-    """How many undo steps are available (server-side history ring depth).
+@router.get("/projects/{project_id}/scene/history", response_model=SceneHistoryDepth)
+def scene_history_depth(project_id: str) -> SceneHistoryDepth:
+    """How many undo (``depth``) and redo (``redo_depth``) steps are available.
 
-    The Undo button reads this so it survives operations that reload the scene
-    (split, agent segmentation) instead of relying on a client-side counter
-    that those reloads reset.
+    Only steps that change authored content count (result references never
+    do). The Undo button reads this so it survives operations that reload the
+    scene (split, agent segmentation) instead of relying on a client-side
+    counter that those reloads reset.
     """
     store = deps.get_store()
     deps.load_scene_or_404(store, project_id)  # 404 for unknown projects
-    return {"depth": len(store.history_snapshots(project_id))}
+    undo, redo = store.history_depth(project_id)
+    return SceneHistoryDepth(depth=undo, redo_depth=redo)
 
 
 @router.post("/projects/{project_id}/scene/restore", response_model=Scene)
 def restore_scene(project_id: str, steps: int = 1) -> Scene:
-    """Undo: make the steps-th newest history snapshot the current scene."""
+    """Undo ``steps`` authored edits and return the scene (v0.1.17 shape).
+
+    Same behaviour as ``POST /scene/undo``: result references stay, each
+    replaced scene goes onto the redo stack. ``/scene/undo`` also says what
+    changed."""
     store = deps.get_store()
     deps.load_scene_or_404(store, project_id)  # 404 for unknown projects
     try:
         scene = store.restore_scene(project_id, steps=steps)
-    except FileNotFoundError as exc:
+    except NothingToStepError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     store.append_provenance(
         project_id, {"type": "scene_restore", "steps": steps}
     )
     publish_event(project_id, {"type": "scene_saved", "revision": scene.revision})
     return scene
+
+
+def _history_step(project_id: str, direction: str) -> SceneHistoryStep:
+    store = deps.get_store()
+    deps.load_scene_or_404(store, project_id)  # 404 for unknown projects
+    step = store.undo_scene if direction == "undo" else store.redo_scene
+    try:
+        before, after = step(project_id)
+    except NothingToStepError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    change = summarize_change(before, after)
+    store.append_provenance(
+        project_id,
+        {"type": f"scene_{direction}", "change": change.model_dump(mode="json")},
+    )
+    publish_event(project_id, {"type": "scene_saved", "revision": after.revision})
+    undo_depth, redo_depth = store.history_depth(project_id)
+    return SceneHistoryStep(
+        scene=after, change=change, undo_depth=undo_depth, redo_depth=redo_depth
+    )
+
+
+@router.post("/projects/{project_id}/scene/undo", response_model=SceneHistoryStep)
+def undo_scene(project_id: str) -> SceneHistoryStep:
+    """Undo the newest authored edit; 404 when nothing is left to undo.
+
+    Result references stay as they are; the replaced scene goes onto the redo
+    stack. ``change`` lists the authored difference (before -> after)."""
+    return _history_step(project_id, "undo")
+
+
+@router.post("/projects/{project_id}/scene/redo", response_model=SceneHistoryStep)
+def redo_scene(project_id: str) -> SceneHistoryStep:
+    """Redo the newest undone edit; 404 when nothing is left to redo. A new
+    authored edit clears the redo stack; solves do not."""
+    return _history_step(project_id, "redo")
 
 
 @router.post("/projects/{project_id}/scene/validate", response_model=ValidationReport)

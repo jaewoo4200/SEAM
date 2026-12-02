@@ -100,6 +100,8 @@ import type {
   ScenarioSimulateRequest,
   Scene,
   SceneBounds,
+  SceneHistoryDepth,
+  SceneHistoryStep,
   ScenePositions,
   SpectrogramRequest,
   SpectrogramResult,
@@ -231,11 +233,16 @@ export const api = {
     request<ScenePositions>("GET", `/projects/${pid}/scene/positions`),
   sceneBounds: (pid: string) => request<SceneBounds>("GET", `/projects/${pid}/scene/bounds`),
   putScene: (pid: string, scene: Scene) => request<Scene>("PUT", `/projects/${pid}/scene`, scene),
-  // How many undo steps the server-side history ring holds (survives scene
+  // How many undo / redo steps the server-side history holds (survives scene
   // reloads that a client-side counter would miss, e.g. after a split).
+  // Only steps that change authored content count.
   sceneHistoryDepth: (pid: string) =>
-    request<{ depth: number }>("GET", `/projects/${pid}/scene/history`),
-  // Undo: make the steps-th newest history snapshot the current scene.
+    request<SceneHistoryDepth>("GET", `/projects/${pid}/scene/history`),
+  // Undo / redo one authored edit; the response says what changed. 404 =
+  // nothing left. Result references are never touched by either.
+  undoScene: (pid: string) => request<SceneHistoryStep>("POST", `/projects/${pid}/scene/undo`),
+  redoScene: (pid: string) => request<SceneHistoryStep>("POST", `/projects/${pid}/scene/redo`),
+  // v0.1.17 route kept for scripts: N undos, bare Scene response.
   restoreScene: (pid: string, steps = 1) =>
     request<Scene>("POST", `/projects/${pid}/scene/restore?steps=${steps}`),
   validateScene: (pid: string) =>

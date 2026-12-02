@@ -29,6 +29,7 @@ import {
   trueTrack,
 } from "../utils/scenarioSensing";
 import { segmentationClassColor } from "../types/api";
+import { focusDeleteScope } from "../utils/sceneShortcuts";
 import type {
   Actor,
   PlaybackResultSet,
@@ -3331,7 +3332,14 @@ export default function Viewer3D() {
   })();
 
   return (
-    <div className={"viewer3d" + (pickActive ? " picking" : "")}>
+    <div
+      className={"viewer3d" + (pickActive ? " picking" : "")}
+      // Delete may act only while the viewport (or the scene tree) has the
+      // focus: see utils/sceneShortcuts.ts.
+      data-delete-scope="viewport"
+      tabIndex={-1}
+      onPointerDownCapture={focusDeleteScope}
+    >
       <Canvas
         // Render speed <-> quality preset (viewport panel): resolution is the
         // dominant draw cost on multi-million-triangle imports. Data-lossless.

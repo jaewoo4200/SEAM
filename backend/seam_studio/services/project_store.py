@@ -31,13 +31,12 @@ import json
 import logging
 import os
 import re
-import shutil
 import threading
 import uuid
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Callable, Iterator, Optional, TypeVar
 
 import yaml
 from pydantic import ValidationError as PydanticValidationError
@@ -47,6 +46,23 @@ from seam_studio.core.paths import DEFAULT_RF_MATERIALS_FILE
 from seam_studio.schemas.materials import RFMaterialLibrary
 from seam_studio.schemas.projects import ProjectInfo
 from seam_studio.schemas.scene import Scene
+from seam_studio.services.history_ring import HISTORY_KEEP  # noqa: F401 (re-export)
+from seam_studio.services.history_ring import NothingToStepError, StaleRevisionError
+from seam_studio.services.history_ring import ScaffoldRule as _ScaffoldRule
+from seam_studio.services.history_ring import clear_snapshots as _clear_snapshots
+from seam_studio.services.history_ring import effective_depth as _effective_depth
+from seam_studio.services.history_ring import next_target as _next_target
+from seam_studio.services.history_ring import push_snapshot as _push_snapshot
+from seam_studio.services.history_ring import read_on_disk as _read_on_disk
+from seam_studio.services.history_ring import redo_is_current as _redo_is_current
+from seam_studio.services.history_ring import scene_lock as _scene_lock
+from seam_studio.services.history_ring import snapshots as _snapshots
+from seam_studio.services.history_ring import write_redo_marker as _write_redo_marker
+from seam_studio.services.scene_history import (
+    authored_digest,
+    same_authored,
+    with_authored_from,
+)
 
 # New (SEAM) format, written for all newly created projects.
 SCENE_FILENAME = "scene.seam.json"
@@ -56,11 +72,19 @@ PROJECT_SUFFIX = ".seam"
 LEGACY_SCENE_FILENAME = "scene.sionnatwin.json"
 LEGACY_PROJECT_SUFFIX = ".sionnatwin"
 
-# Bounded scene-edit history (undo ring + corrupt-scene recovery source).
+# Bounded scene-edit history (undo ring + corrupt-scene recovery source) and
+# its sibling redo stack, same layout and bound (services/history_ring.py).
 HISTORY_DIRNAME = "history"
-HISTORY_KEEP = 20
+REDO_DIRNAME = "redo"
+# Copy of the last scene the server wrote, refreshed on EVERY save (result-ref
+# writes included); the first source ``load_scene`` recovers a corrupt scene
+# file from. Kept apart from the undo ring, which only holds authored edits.
+RECOVERY_DIRNAME = "recovery"
+RECOVERY_FILENAME = "scene.last-good.json"
 
 _logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
 
 # Every scene filename we recognize, in preference order (new wins).
 SCENE_FILENAMES = (SCENE_FILENAME, LEGACY_SCENE_FILENAME)
@@ -327,48 +351,126 @@ class ProjectStore:
     def _history_dir(self, project_dir: Path) -> Path:
         return project_dir / HISTORY_DIRNAME
 
+    def _redo_dir(self, project_dir: Path) -> Path:
+        return project_dir / REDO_DIRNAME
+
+    def _recovery_file(self, project_dir: Path) -> Path:
+        return project_dir / RECOVERY_DIRNAME / RECOVERY_FILENAME
+
     def _rotate_history(self, project_dir: Path, scene_file: Path) -> None:
         """Copy the CURRENT on-disk scene into history/ before it is replaced.
 
         Bounded ring (HISTORY_KEEP): scene edits are frequent and campus scenes
         are a few MB, so the ceiling stays tens of MB per project."""
-        if not scene_file.exists():
-            return
-        hist = self._history_dir(project_dir)
-        hist.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
-        shutil.copy2(scene_file, hist / f"scene.{stamp}.json")
-        snapshots = sorted(hist.glob("scene.*.json"))
-        for old in snapshots[:-HISTORY_KEEP]:
-            old.unlink(missing_ok=True)
+        _push_snapshot(self._history_dir(project_dir), scene_file)
 
     def history_snapshots(self, project_id: str) -> list[Path]:
         """Newest-first history snapshots for a project (may be empty)."""
+        return _snapshots(self._history_dir(self.resolve(project_id)))
+
+    def redo_snapshots(self, project_id: str) -> list[Path]:
+        """Newest-first redo snapshots for a project (may be empty)."""
+        return _snapshots(self._redo_dir(self.resolve(project_id)))
+
+    def _hidden_scaffold(self, project_dir: Path) -> "_ScaffoldRule":
+        """Rule for the empty scaffold of a template / imported project.
+
+        ``create_project`` writes an empty scene (revision None) and the
+        template or importer then saves its content; v0.1.17 recorded that
+        scaffold as the oldest undo snapshot, although the user never saw it.
+        It is no undo target when provenance says the project was generated.
+        A blank project keeps it: there the empty scene is what the user saw.
+        Any empty scene the user reaches by deleting is saved through
+        ``save_scene`` and so has a revision, which this rule never matches."""
+        return _ScaffoldRule(project_dir / "provenance.json")
+
+    def history_depth(self, project_id: str) -> tuple[int, int]:
+        """(undo, redo) steps that change authored content."""
         project_dir = self.resolve(project_id)
-        hist = self._history_dir(project_dir)
-        if not hist.is_dir():
-            return []
-        return sorted(hist.glob("scene.*.json"), reverse=True)
+        current = authored_digest(self.load_scene(project_id))
+        undo = _effective_depth(
+            _snapshots(self._history_dir(project_dir)),
+            current,
+            self._hidden_scaffold(project_dir),
+        )
+        redo_dir = self._redo_dir(project_dir)
+        redo = (
+            _effective_depth(_snapshots(redo_dir), current, _ScaffoldRule(None))
+            if _redo_is_current(redo_dir, current)
+            else 0
+        )
+        return undo, redo
+
+    def undo_scene(self, project_id: str) -> tuple[Scene, Scene]:
+        """Undo one authored edit; returns (scene before, scene after).
+
+        Restores the authored fields of the newest history snapshot that
+        differs from the current scene (``scene_history.NON_AUTHORED_FIELDS``
+        such as the result references stay as they are now), pushes the
+        replaced scene onto the redo stack and writes revision current + 1.
+        Snapshots equal in authored content are dropped on the way. Raises
+        NothingToStepError when no such snapshot is left."""
+        project_dir = self.resolve(project_id)
+        return self._step(
+            project_id,
+            source=self._history_dir(project_dir),
+            sink=self._redo_dir(project_dir),
+            rule=self._hidden_scaffold(project_dir),
+            what="undo",
+        )
+
+    def redo_scene(self, project_id: str) -> tuple[Scene, Scene]:
+        """Redo the newest undone edit; the mirror image of ``undo_scene``.
+
+        The redo stack is dropped (NothingToStepError) when the scene's
+        authored content is no longer the one the last undo / redo wrote,
+        e.g. after an edit by v0.1.17, which does not clear redo/."""
+        project_dir = self.resolve(project_id)
+        redo_dir = self._redo_dir(project_dir)
+        with _scene_lock(project_dir):
+            if not _redo_is_current(redo_dir, authored_digest(self.load_scene(project_id))):
+                _clear_snapshots(redo_dir)
+        return self._step(
+            project_id,
+            source=self._redo_dir(project_dir),
+            sink=self._history_dir(project_dir),
+            rule=_ScaffoldRule(None),
+            what="redo",
+        )
+
+    def _step(
+        self, project_id: str, *, source: Path, sink: Path, rule: "_ScaffoldRule", what: str
+    ) -> tuple[Scene, Scene]:
+        project_dir = self.resolve(project_id)
+        with _scene_lock(project_dir):
+            current = self.load_scene(project_id)
+            snapshot, target = _next_target(
+                _snapshots(source), authored_digest(current), rule
+            )
+            if snapshot is None or target is None:
+                raise NothingToStepError(f"nothing to {what}")
+            scene_file = scene_file_in(project_dir) or (project_dir / SCENE_FILENAME)
+            _push_snapshot(sink, scene_file)
+            snapshot.unlink(missing_ok=True)
+            restored = with_authored_from(target, current)
+            saved = self._write_scene(project_id, restored, record_history=False)
+            _write_redo_marker(self._redo_dir(project_dir), authored_digest(saved))
+        return current, saved
 
     def restore_scene(self, project_id: str, steps: int = 1) -> Scene:
-        """Undo: load the steps-th newest history snapshot and make it current.
+        """Undo ``steps`` authored edits (the v0.1.17 restore route).
 
-        Consumed snapshots are deleted and the restore itself is NOT recorded
-        into history, so repeated restores walk strictly backward (bounded
-        undo without a redo stack)."""
-        snapshots = self.history_snapshots(project_id)
-        if steps < 1 or steps > len(snapshots):
-            raise FileNotFoundError(
-                f"no history snapshot {steps} step(s) back "
-                f"({len(snapshots)} available)"
+        Each step is one ``undo_scene``, so every replaced scene can be redone.
+        Raises NothingToStepError (a FileNotFoundError) before changing
+        anything when fewer steps are available."""
+        available, _redo = self.history_depth(project_id)
+        if steps < 1 or steps > available:
+            raise NothingToStepError(
+                f"nothing to undo {steps} step(s) back ({available} available)"
             )
-        target = snapshots[steps - 1]
-        scene = Scene.model_validate_json(target.read_text(encoding="utf-8"))
-        for consumed in snapshots[: steps]:
-            consumed.unlink(missing_ok=True)
-        self.save_scene(project_id, scene, record_history=False)
+        for _ in range(steps):
+            self.undo_scene(project_id)
         return self.load_scene(project_id)
-
 
     def load_scene(self, project_id: str) -> Scene:
         project_dir = self.resolve(project_id)
@@ -381,8 +483,13 @@ class ProjectStore:
         except PydanticValidationError:
             # A corrupt / hand-edited / schema-drifted scene.json used to make
             # the whole project permanently unopenable (every endpoint 500s).
-            # Fall back to the newest loadable history snapshot instead.
-            for snapshot in self.history_snapshots(project_id):
+            # Fall back to the last scene written (recovery copy), then to the
+            # newest loadable history snapshot.
+            recovery = self._recovery_file(project_dir)
+            sources = ([recovery] if recovery.is_file() else []) + self.history_snapshots(
+                project_id
+            )
+            for snapshot in sources:
                 try:
                     scene = Scene.model_validate_json(
                         snapshot.read_text(encoding="utf-8")
@@ -404,17 +511,81 @@ class ProjectStore:
         *,
         clear_live_overlay: bool = True,
         record_history: bool = True,
+        expected_revision: Optional[int] = None,
+    ) -> Scene:
+        """Write ``scene`` as the project's current scene.
+
+        ``record_history`` False is for writes that are no undo step: result
+        reference writes and the first save of a new project. Even when True,
+        an undo snapshot is recorded (and the redo stack cleared) only when the
+        authored content changes (``scene_history.authored_view``). The stored
+        revision is ``max(on-disk, scene.revision) + 1`` so it only grows.
+        ``expected_revision`` (the revision a client loaded) raises
+        StaleRevisionError when the file on disk moved on meanwhile."""
+        project_dir = self.resolve(project_id)
+        with _scene_lock(project_dir):
+            return self._write_scene(
+                project_id,
+                scene,
+                clear_live_overlay=clear_live_overlay,
+                record_history=record_history,
+                expected_revision=expected_revision,
+            )
+
+    def update_result_sets(
+        self, project_id: str, change: Callable[[Scene], _T]
+    ) -> tuple[Scene, _T]:
+        """Read-modify-write of the scene's result references, atomically.
+
+        Loads the scene from disk, lets ``change`` edit ``scene.result_sets``
+        in place and saves it, all under the scene lock, so a PUT or an undo
+        can never land between the read and the write and be overwritten.
+        No undo step; the live overlay is kept. Returns (saved scene, the
+        value ``change`` returned). Raises ValueError when ``change`` touched
+        authored content (a programming error: use ``save_scene``)."""
+        project_dir = self.resolve(project_id)
+        with _scene_lock(project_dir):
+            scene = self.load_scene(project_id)
+            before = authored_digest(scene)
+            value = change(scene)
+            if authored_digest(scene) != before:
+                raise ValueError("update_result_sets may change result_sets only")
+            saved = self._write_scene(
+                project_id, scene, clear_live_overlay=False, record_history=False
+            )
+        return saved, value
+
+    def _write_scene(
+        self,
+        project_id: str,
+        scene: Scene,
+        *,
+        clear_live_overlay: bool = True,
+        record_history: bool,
+        expected_revision: Optional[int] = None,
     ) -> Scene:
         project_dir = self.resolve(project_id)
         # Write back to whichever scene file the project already has; a legacy
         # project keeps its scene.sionnatwin.json (never silently migrated).
         scene_file = scene_file_in(project_dir) or (project_dir / SCENE_FILENAME)
-        if record_history:
+        on_disk, disk_revision = _read_on_disk(scene_file)
+        if (
+            expected_revision is not None
+            and disk_revision is not None
+            and expected_revision != disk_revision
+        ):
+            raise StaleRevisionError(on_disk=disk_revision, given=expected_revision)
+        authored_edit = on_disk is None or not same_authored(on_disk, scene)
+        if record_history and authored_edit and scene_file.exists():
             self._rotate_history(project_dir, scene_file)
-        # Optimistic-concurrency counter: bump from the revision the caller
-        # loaded, so a round-tripping client always carries the current value.
-        scene = scene.model_copy(update={"revision": (scene.revision or 0) + 1})
-        _atomic_write_text(scene_file, scene.model_dump_json(indent=2))
+            _clear_snapshots(self._redo_dir(project_dir))
+        # Optimistic-concurrency counter: strictly above every revision ever
+        # handed out, so a stale copy can never match the file again.
+        revision = max(disk_revision or 0, scene.revision or 0) + 1
+        scene = scene.model_copy(update={"revision": revision})
+        text = scene.model_dump_json(indent=2)
+        _atomic_write_text(scene_file, text)
+        _atomic_write_text(self._recovery_file(project_dir), text)
         # An authoritative position edit is now the truth: drop any non-persisted
         # live-state overlay so it can never resurrect stale positions on top of
         # the saved scene. Callers that only append a result-set ref / prune

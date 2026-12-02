@@ -1956,9 +1956,39 @@ h4 {
   font-size: 12px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
 }
-.undo-fab:hover {
+.undo-fab:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
+}
+.undo-fab:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* Undo + Redo side by side; the group takes the FAB's fixed corner. */
+.undo-fab-group {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  z-index: 100;
+  display: flex;
+  gap: 6px;
+}
+.undo-fab-group .undo-fab {
+  position: static;
+}
+/* Action on a notice (e.g. "Removed rx_002 · Undo"). */
+.toast .toast-action {
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 2px 10px;
+}
+/* The viewport and the scene tree take the focus on click (so Delete knows
+   where it is pressed); no focus ring for mouse focus. */
+.viewer3d:focus:not(:focus-visible),
+.scene-tree:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* Long-solve progress card (dataset/trajectory/mesh/scenario), bottom-right,

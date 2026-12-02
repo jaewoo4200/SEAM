@@ -1448,11 +1448,12 @@ export interface paths {
         };
         /**
          * Scene History Depth
-         * @description How many undo steps are available (server-side history ring depth).
+         * @description How many undo (``depth``) and redo (``redo_depth``) steps are available.
          *
-         *     The Undo button reads this so it survives operations that reload the scene
-         *     (split, agent segmentation) instead of relying on a client-side counter
-         *     that those reloads reset.
+         *     Only steps that change authored content count (result references never
+         *     do). The Undo button reads this so it survives operations that reload the
+         *     scene (split, agent segmentation) instead of relying on a client-side
+         *     counter that those reloads reset.
          */
         get: operations["scene_history_depth_api_projects__project_id__scene_history_get"];
         put?: never;
@@ -1488,6 +1489,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/scene/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo Scene
+         * @description Redo the newest undone edit; 404 when nothing is left to redo. A new
+         *     authored edit clears the redo stack; solves do not.
+         */
+        post: operations["redo_scene_api_projects__project_id__scene_redo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/scene/restore": {
         parameters: {
             query?: never;
@@ -1499,9 +1521,36 @@ export interface paths {
         put?: never;
         /**
          * Restore Scene
-         * @description Undo: make the steps-th newest history snapshot the current scene.
+         * @description Undo ``steps`` authored edits and return the scene (v0.1.17 shape).
+         *
+         *     Same behaviour as ``POST /scene/undo``: result references stay, each
+         *     replaced scene goes onto the redo stack. ``/scene/undo`` also says what
+         *     changed.
          */
         post: operations["restore_scene_api_projects__project_id__scene_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/scene/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Scene
+         * @description Undo the newest authored edit; 404 when nothing is left to undo.
+         *
+         *     Result references stay as they are; the replaced scene goes onto the redo
+         *     stack. ``change`` lists the authored difference (before -> after).
+         */
+        post: operations["undo_scene_api_projects__project_id__scene_undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3919,6 +3968,36 @@ export interface components {
             result_id: string;
         };
         /**
+         * EntityChange
+         * @description Ids added, removed or changed in one scene list, oldest-state first.
+         *
+         *     Each id list is capped (see ``scene_history.SUMMARY_ID_CAP``); the
+         *     ``*_count`` fields always hold the full totals.
+         */
+        EntityChange: {
+            /** Added */
+            added?: string[];
+            /**
+             * Added Count
+             * @default 0
+             */
+            added_count: number;
+            /** Changed */
+            changed?: string[];
+            /**
+             * Changed Count
+             * @default 0
+             */
+            changed_count: number;
+            /** Removed */
+            removed?: string[];
+            /**
+             * Removed Count
+             * @default 0
+             */
+            removed_count: number;
+        };
+        /**
          * EvidenceImage
          * @description A persisted copy of an image the provider actually saw (reproducibility).
          *
@@ -5970,6 +6049,43 @@ export interface components {
             max: number[];
             /** Min */
             min: number[];
+        };
+        /**
+         * SceneChangeSummary
+         * @description Authored difference from the scene before a step to the scene after it.
+         */
+        SceneChangeSummary: {
+            actors?: components["schemas"]["EntityChange"];
+            devices?: components["schemas"]["EntityChange"];
+            /** Fields Changed */
+            fields_changed?: string[];
+            prims?: components["schemas"]["EntityChange"];
+        };
+        /**
+         * SceneHistoryDepth
+         * @description Steps available. ``depth`` (undo) keeps its v0.1.17 meaning; it counts
+         *     only steps that change authored content.
+         */
+        SceneHistoryDepth: {
+            /** Depth */
+            depth: number;
+            /**
+             * Redo Depth
+             * @default 0
+             */
+            redo_depth: number;
+        };
+        /**
+         * SceneHistoryStep
+         * @description Result of one undo or redo: the new current scene and what changed.
+         */
+        SceneHistoryStep: {
+            change: components["schemas"]["SceneChangeSummary"];
+            /** Redo Depth */
+            redo_depth: number;
+            scene: components["schemas"]["Scene"];
+            /** Undo Depth */
+            undo_depth: number;
         };
         /**
          * SceneImportResult
@@ -10205,9 +10321,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["SceneHistoryDepth"];
                 };
             };
             /** @description Validation Error */
@@ -10254,6 +10368,37 @@ export interface operations {
             };
         };
     };
+    redo_scene_api_projects__project_id__scene_redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneHistoryStep"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restore_scene_api_projects__project_id__scene_restore_post: {
         parameters: {
             query?: {
@@ -10274,6 +10419,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Scene"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_scene_api_projects__project_id__scene_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneHistoryStep"];
                 };
             };
             /** @description Validation Error */

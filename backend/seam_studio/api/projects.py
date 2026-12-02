@@ -175,7 +175,8 @@ def duplicate_project(
     scene.scene_id = new_id
     if new_name is not None:
         scene.name = new_name
-    store.save_scene(new_id, scene)
+    # The new id / name of a copy is no undo step (undo would revert it).
+    store.save_scene(new_id, scene, record_history=False)
     store.append_provenance(
         new_id, {"type": "project_duplicated", "source_project_id": project_id}
     )

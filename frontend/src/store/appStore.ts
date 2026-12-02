@@ -66,8 +66,12 @@ import type {
   UERoute,
   ValidationReport,
   Vec3,
+  SceneHistoryStep,
 } from "../types/api";
 import { trajectorySteps } from "../trajectoryUtils";
+import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
+import type { UndoOffer } from "../utils/toastView";
+import type { HistoryDirection } from "../utils/historyNotice";
 import {
   formatSensingNotice,
   planRetrack,
@@ -103,7 +107,16 @@ declare global {
 // Monotonic pick-request token (module scope: survives store updates).
 let pickCounter = 0;
 
+// Settles when every scene PUT sent so far has answered (putSceneTracked).
+let pendingSceneSaves: Promise<unknown> = Promise.resolve();
+// True from an undo / redo request until its step has answered (historyStep).
+let historyStepPending = false;
+
 export type Mode = "visual" | "rf" | "validation" | "ai" | "results";
+
+
+/** Undo / redo depth shown by the client; matches the backend ring bound. */
+const HISTORY_DEPTH_CAP = 20;
 
 // ------------------------------------------------------------ viewport pick
 // Generic click-to-place: any panel can request N world-space points from the
@@ -533,9 +546,16 @@ export interface AppState {
   busy: string | null;
   error: string | null;
   notice: string | null;
-  /** Number of scene saves this session = how many undo steps the backend
-   *  history ring can pop. Gates the Undo control; 0 disables it. */
+  /** "Removed <id>" with an Undo button after a deletion. Its own slot, so
+   *  the notice of a later action (an Auto recompute) cannot replace it; the
+   *  toast shows it for 5 s (utils/toastView.ts). A later scene save or an
+   *  undo / redo withdraws it, since its Undo would then undo something else. */
+  undoOffer: UndoOffer | null;
+  /** Undo steps the backend history holds that change authored content
+   *  (GET /scene/history `depth`). Gates the Undo control; 0 disables it. */
   undoDepth: number;
+  /** Redo steps the backend holds (`redo_depth`); an authored edit clears them. */
+  redoDepth: number;
   /** Live progress of the in-flight solve, pushed over the event WebSocket
    *  (simulation_progress). null when no solve is reporting progress. The
    *  `kind` mirrors the solve type (trajectory/dataset/mesh_radio_map/…);
@@ -568,9 +588,12 @@ export interface AppState {
   selectManyPrims: (primIds: string[]) => void;
   selectDevice: (deviceId: string) => void;
   clearSelection: () => void;
-  /** Undo the last scene save by restoring the newest backend history
-   *  snapshot. No-op (with a notice) when nothing is left to undo. */
+  /** Undo the newest authored scene edit (POST /scene/undo). Result
+   *  references stay; the notice names what changed. A notice, not an
+   *  error, when nothing is left to undo. */
   undo: () => Promise<void>;
+  /** Redo the newest undone edit (POST /scene/redo); same contract as undo. */
+  redo: () => Promise<void>;
   /** Ask the backend to cancel the project's in-flight solve at its next
    *  checkpoint (dataset/trajectory/mesh/scenario loops). */
   cancelSolve: () => Promise<void>;
@@ -879,6 +902,7 @@ export interface AppState {
 
   dismissError: () => void;
   dismissNotice: () => void;
+  dismissUndoOffer: () => void;
   /** Surface a transient toast (the top status line). For components that do
    *  their own api calls and want the shared notice affordance. */
   notify: (message: string) => void;
@@ -942,8 +966,13 @@ export const useAppStore = create<AppState>()((set, get) => {
    *  segmentation), hiding the Undo button even though snapshots existed. */
   async function syncUndoDepth(pid: string): Promise<void> {
     try {
-      const { depth } = await api.sceneHistoryDepth(pid);
-      set({ undoDepth: Math.min(depth, 20) });
+      const { depth, redo_depth } = await api.sceneHistoryDepth(pid);
+      // Guard against a project switch racing the response.
+      if (get().projectId !== pid) return;
+      set({
+        undoDepth: Math.min(depth, HISTORY_DEPTH_CAP),
+        redoDepth: Math.min(redo_depth ?? 0, HISTORY_DEPTH_CAP),
+      });
     } catch {
       // Best-effort: leave the current counter if the probe fails.
     }
@@ -1161,16 +1190,112 @@ export const useAppStore = create<AppState>()((set, get) => {
     scheduleAuto("channel");
   }
 
-  /** PUT a mutated scene, refresh local copy, then run edit side-effects. */
-  /** Persist a scene and record that one more undo step is available this
-   *  session. The backend rotates a history snapshot on every save (ring of
-   *  HISTORY_KEEP=20), so `undo()` just pops the newest one server-side; this
-   *  client counter only gates the Undo button's enabled state. Capped at 20
-   *  to match the ring; floored at 0 by `undo()`. */
+  /** Persist a scene, then sync the Undo / Redo depths. The backend records
+   *  an undo step (and clears redo) only when the authored content changed,
+   *  so the optimistic +1 / redo 0 is corrected by the server's numbers. */
   async function putSceneTracked(pid: string, next: Scene): Promise<Scene> {
-    const saved = await api.putScene(pid, next);
-    set({ undoDepth: Math.min(get().undoDepth + 1, 20) });
+    const request = api.putScene(pid, next);
+    // An undo / redo waits for every scene save already sent (historyStep).
+    pendingSceneSaves = Promise.all([pendingSceneSaves, request.catch(() => undefined)]);
+    const saved = await request;
+    set({
+      undoDepth: Math.min(get().undoDepth + 1, HISTORY_DEPTH_CAP),
+      redoDepth: 0,
+      undoOffer: null,
+    });
+    void syncUndoDepth(pid);
     return saved;
+  }
+
+  /** Apply one undo / redo response: new scene, depths, the summary notice,
+   *  and drop a device / actor selection the step removed. */
+  function applyHistoryStep(direction: HistoryDirection, step: SceneHistoryStep): void {
+    const scene = normalizeScene(step.scene);
+    const { selectedDeviceId, selectedActorId } = get();
+    set({
+      scene,
+      undoDepth: Math.min(step.undo_depth, HISTORY_DEPTH_CAP),
+      redoDepth: Math.min(step.redo_depth, HISTORY_DEPTH_CAP),
+      // A step is itself a scene change: stale result badges must show it.
+      sceneEpoch: get().sceneEpoch + 1,
+      notice: historyStepNotice(direction, step.change),
+      undoOffer: null,
+      ...(selectedDeviceId && !scene.devices.some((d) => d.id === selectedDeviceId)
+        ? { selectedDeviceId: null }
+        : {}),
+      ...(selectedActorId && !scene.actors.some((a) => a.id === selectedActorId)
+        ? { selectedActorId: null }
+        : {}),
+    });
+    refreshResolvedEnv();
+    invalidateBeamforming();
+  }
+
+  /** Shared body of undo() and redo(). */
+  async function historyStep(direction: HistoryDirection): Promise<void> {
+    const pid = get().projectId;
+    if (!pid) return;
+    // One step at a time: a second press (double click, another shortcut)
+    // while a step is pending is ignored, so presses never race each other
+    // and the client keeps the server's latest scene. A step asked for while
+    // another action runs (an Auto solve) starts once that action is done.
+    if (historyStepPending) return;
+    historyStepPending = true;
+    try {
+      while (get().busy !== null) await untilIdle();
+      await historyStepNow(pid, direction);
+    } finally {
+      historyStepPending = false;
+    }
+  }
+
+  /** Resolves the next time no action holds the busy flag. */
+  function untilIdle(): Promise<void> {
+    return new Promise((resolve) => {
+      const unsubscribe = useAppStore.subscribe((s) => {
+        if (s.busy !== null) return;
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+
+  async function historyStepNow(pid: string, direction: HistoryDirection): Promise<void> {
+    const depthKey = direction === "undo" ? "undoDepth" : "redoDepth";
+    if (get()[depthKey] <= 0) {
+      set({ notice: nothingLeftNotice(direction) });
+      return;
+    }
+    await run(direction === "undo" ? "Undoing…" : "Redoing…", async () => {
+      // A gizmo drop or a delete may still be saving: undo what it saved,
+      // not the scene before it (and never get its PUT a 409 afterwards).
+      await pendingSceneSaves;
+      let step: SceneHistoryStep;
+      try {
+        step = await (direction === "undo" ? api.undoScene(pid) : api.redoScene(pid));
+      } catch (err) {
+        // Nothing left on the server (another tab walked it): a notice, and
+        // the button disables honestly.
+        if (err instanceof ApiError && err.status === 404) {
+          set({
+            ...(direction === "undo" ? { undoDepth: 0 } : { redoDepth: 0 }),
+            notice: nothingLeftNotice(direction),
+          });
+          return;
+        }
+        throw err;
+      }
+      applyHistoryStep(direction, step);
+      await revalidateIfOpen();
+    });
+  }
+
+  /** Notice "Removed <id>" with an Undo button. */
+  function noticeRemoved(id: string): void {
+    const text = `Removed ${id}`;
+    set({
+      undoOffer: { text, label: "Undo", run: () => void get().undo() },
+    });
   }
 
   async function putSceneAndRefresh(scene: Scene): Promise<void> {
@@ -1592,7 +1717,9 @@ export const useAppStore = create<AppState>()((set, get) => {
     busy: null,
     error: null,
     notice: null,
+    undoOffer: null,
     undoDepth: 0,
+    redoDepth: 0,
     solveProgress: null,
     highlightedWaypoint: null,
     importOpen: false,
@@ -1679,6 +1806,8 @@ export const useAppStore = create<AppState>()((set, get) => {
           // reflect server truth — a client-only counter hid it after any
           // scene reload (split) or reopen while Ctrl+Z still worked.
           undoDepth: 0,
+          redoDepth: 0,
+          undoOffer: null,
           solveProgress: null,
           highlightedWaypoint: null,
           selection: [],
@@ -1805,14 +1934,9 @@ export const useAppStore = create<AppState>()((set, get) => {
             if (get().projectId === projectId) set({ sceneBounds: b });
           })
           .catch(() => undefined);
-        // Undo depth from the server-side history ring (guarded against a
+        // Undo / redo depth from the server-side history (guarded against a
         // project switch racing the response).
-        void api
-          .sceneHistoryDepth(projectId)
-          .then(({ depth }) => {
-            if (get().projectId === projectId) set({ undoDepth: Math.min(depth, 20) });
-          })
-          .catch(() => undefined);
+        void syncUndoDepth(projectId);
         // Switching projects must stop a running live poll from the old one,
         // and the remembered channel-analysis pair belongs to the old scene.
         stopLivePoll();
@@ -2013,6 +2137,9 @@ export const useAppStore = create<AppState>()((set, get) => {
       // cancel and SAY so - a silently vanished crosshair reads as a bug.
       const hadPick = get().pick;
       get().cancelPick();
+      // The device / actor selection stays: the viewport highlight, the
+      // scene tree row and the POV inset show it in every tab, and the
+      // Delete key acts only in the authoring tabs (utils/sceneShortcuts).
       set({ mode, ...(hadPick ? { notice: `Pick cancelled (${hadPick.label})` } : {}) });
     },
 
@@ -2162,39 +2289,9 @@ export const useAppStore = create<AppState>()((set, get) => {
         highlightedWaypoint: null,
       }),
 
-    undo: async () => {
-      const pid = get().projectId;
-      if (!pid) return;
-      if (get().undoDepth <= 0) {
-        set({ notice: "Nothing to undo" });
-        return;
-      }
-      await run("Undoing…", async () => {
-        let restored: Scene;
-        try {
-          restored = normalizeScene(await api.restoreScene(pid, 1));
-        } catch (err) {
-          // The backend ring is empty (older than this session, or already
-          // walked back): reset the counter so the button disables honestly.
-          if (err instanceof ApiError && err.status === 404) {
-            set({ undoDepth: 0, notice: "Nothing left to undo" });
-            return;
-          }
-          throw err;
-        }
-        // A restore is itself a scene change: bump the epoch so stale result
-        // badges reflect it, and drop one undo step.
-        set({
-          scene: restored,
-          undoDepth: Math.max(0, get().undoDepth - 1),
-          sceneEpoch: get().sceneEpoch + 1,
-          notice: "Undid last scene change",
-        });
-        refreshResolvedEnv();
-        invalidateBeamforming();
-        await revalidateIfOpen();
-      });
-    },
+    undo: () => historyStep("undo"),
+
+    redo: () => historyStep("redo"),
 
     cancelSolve: async () => {
       const pid = get().projectId;
@@ -3733,7 +3830,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       await run(`Removing ${deviceId}…`, async () => {
         await putSceneAndRefresh({ ...scene, devices });
         if (get().selectedDeviceId === deviceId) set({ selectedDeviceId: null });
-        set({ notice: `Removed ${deviceId}` });
+        noticeRemoved(deviceId);
       });
       afterSceneEdit();
     },
@@ -3920,7 +4017,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       await run(`Removing ${actorId}…`, async () => {
         await putSceneAndRefresh({ ...scene, actors });
         if (get().selectedActorId === actorId) set({ selectedActorId: null });
-        set({ notice: `Removed ${actorId}` });
+        noticeRemoved(actorId);
       });
       afterSceneEdit();
     },
@@ -4198,6 +4295,7 @@ export const useAppStore = create<AppState>()((set, get) => {
 
     dismissError: () => set({ error: null }),
     dismissNotice: () => set({ notice: null }),
+    dismissUndoOffer: () => set({ undoOffer: null }),
     notify: (message) => set({ notice: message }),
     notifyError: (message) => set({ error: message }),
     withBusy: async <T>(label: string, fn: () => Promise<T>): Promise<T> => {

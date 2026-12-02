@@ -82,6 +82,57 @@ described in the GitHub release notes.
   it no longer raises the candidate budget to the default when the stored
   config has no `max_returned_paths_per_tx`.
 
+## [0.1.18] - 2026-12-02
+
+### Fixed
+
+- Undo no longer removes devices or empties the scene. Every solve, prune,
+  label and the first save of a template or imported project used to record
+  an undo step, so Undo first did nothing visible, then removed devices added
+  earlier, and finally restored the empty scaffold of the project. Undo now
+  steps only through authored edits (devices, actors, prims, configs,
+  environment, name, coordinates, assets), keeps the current result list, and
+  skips steps of older history rings that differ only in results. A new
+  project from the demo template starts with nothing to undo. The empty
+  scaffold of a template or imported project is never an undo target.
+- Undo can be undone: the scene an undo replaces goes onto a redo stack
+  (`<project>/redo/`, bounded like `history/`). Before, undo deleted what it
+  used.
+- Scene revisions only grow (`max(on-disk, request) + 1`), and `PUT /scene`
+  checks the revision under the store's scene lock. A stale tab could
+  overwrite an undo before, because the undo reused a revision number.
+- The Delete key no longer removes a device or actor by accident. Delete or
+  Backspace used to remove the selection from any focus that was not a text
+  field, in every tab, so clicking Compute paths and then pressing Backspace
+  removed the selected RX. Now only Delete deletes, only in the Visual and
+  RF Materials tabs, only while the 3D viewport or the scene tree has the
+  focus, never while a dialog is open, and the notice offers Undo.
+- The Undo button and Ctrl/Cmd+Z use the new undo route and the notice
+  names what changed ("Undo: restored rx_002", "Undo: changed car_001").
+  An empty history is a notice, not an error. Holding Ctrl/Cmd+Z or
+  double-clicking Undo steps once, and a step waits for scene saves still
+  in flight. The Undo offer after a deletion stays for 5 s even when an Auto
+  recompute runs.
+- A solve finishing while you edit no longer drops the edit. The result
+  reference write of every solve (and prune, label) read the scene outside
+  the scene lock and wrote it back later, so a device added or an undo made
+  in between was overwritten.
+- A corrupt scene file recovers to the last scene the server wrote
+  (`<project>/recovery/scene.last-good.json`, refreshed on every save), then
+  to the undo history as before.
+- Redo refuses to run over an edit made meanwhile by an older SEAM version,
+  which does not know `redo/`.
+
+### Added
+
+- `POST /api/projects/{id}/scene/undo` and `POST /api/projects/{id}/scene/redo`
+  return `{scene, change, undo_depth, redo_depth}`. `change` lists the
+  authored difference by id (devices, actors, prims: `added`, `removed`,
+  `changed`, capped at 20 ids, with full `*_count` totals) and
+  `fields_changed` for other scene fields. `GET /scene/history` adds
+  `redo_depth`. `POST /scene/restore` keeps its Scene response.
+- A **Redo** button next to Undo, and Ctrl/Cmd+Shift+Z (or Ctrl+Y).
+
 ## [0.1.17] - 2026-12-01
 
 ### Added

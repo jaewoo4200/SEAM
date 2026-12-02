@@ -451,7 +451,8 @@ def create_demo_project(
     export_glb(build_meshes(), project_dir / GLB_URI)
 
     scene = build_scene(scene_id=project_id, name=name)
-    store.save_scene(project_id, scene)
+    # First content of a new project: no undo step back to the empty scaffold.
+    store.save_scene(project_id, scene, record_history=False)
     ProjectStore.save_materials_to_dir(project_dir, load_default_library())
 
     # Same schema the RF compiler writes (it re-emits this file on compile,
