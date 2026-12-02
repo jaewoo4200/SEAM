@@ -19,6 +19,7 @@ from seam_studio.schemas.common import StrictModel
 from seam_studio.schemas.results import PathResultSet, RayPath, TrajectoryResultSet
 from seam_studio.schemas.simulation import SimulationConfig
 from seam_studio.services import solve_ctx
+from seam_studio.services.project_store import HISTORY_DIRNAME, RECOVERY_DIRNAME, REDO_DIRNAME
 from seam_studio.services.rf_compiler import SCENE_XML_REL
 from seam_studio.services.scenario import _solve_frame_paths
 from seam_studio.services.simulation_backends import BackendUnavailableError, resolve_backend
@@ -100,7 +101,11 @@ def _velocities(before, after, dt):
 # writes, and only into rf/ and mapping/. Those two are copied into a scratch
 # project; the rest is shared by link, except folders no solve reads.
 _COMPILE_OUTPUTS = ("rf", "mapping")
-_NOT_READ_BY_SOLVES = ("results", "history", "ai", "export")
+_NOT_READ_BY_SOLVES = ("results", HISTORY_DIRNAME, REDO_DIRNAME, RECOVERY_DIRNAME,
+                       "ai", "export")
+# A scene save takes only the scene lock, so it can run during the copy; its
+# atomic write's temporary file may be renamed away between listing and link.
+_IN_FLIGHT_WRITE = "*.tmp"
 # The backend's "recompiled" note then describes the temporary copy.
 SCRATCH_COMPILE_NOTE = (
     "The project's RF projection is out of date; these rays were compiled in a "
@@ -130,13 +135,14 @@ def _preview_workspace(project_dir):
     touching the real project. Removed on exit, also when the solve fails."""
     dest = Path(mkdtemp(prefix="seam-frame-rays-"))
     try:
+        skip_in_flight = shutil.ignore_patterns(_IN_FLIGHT_WRITE)
         for item in project_dir.iterdir():
-            if item.name in _NOT_READ_BY_SOLVES:
+            if item.name in _NOT_READ_BY_SOLVES or item.match(_IN_FLIGHT_WRITE):
                 continue
             target = dest / item.name
             if item.is_dir():
                 copy = shutil.copy2 if item.name in _COMPILE_OUTPUTS else _link_or_copy
-                shutil.copytree(item, target, copy_function=copy)
+                shutil.copytree(item, target, copy_function=copy, ignore=skip_in_flight)
             elif item.name not in _COMPILE_OUTPUTS:
                 _link_or_copy(item, target)
         yield dest

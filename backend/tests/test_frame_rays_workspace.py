@@ -329,3 +329,46 @@ def test_scratch_leaves_out_exports_no_solve_reads(env):
         assert (scratch / "visual" / "scene.glb").is_file()
         assert not (scratch / "export").exists()
     assert (exported / "sample_0000.npz").is_file()
+
+
+def test_scratch_leaves_out_undo_redo_and_recovery_folders(env):
+    # history/ (undo ring), redo/ and recovery/ (v0.1.18) are scene-edit
+    # bookkeeping that no solve reads; every save rewrites recovery/.
+    store, project_dir, _monkeypatch = env
+    scene = store.load_scene(PID)
+    store.save_scene(PID, scene.model_copy(update={"name": "renamed"}), record_history=True)
+    for name in ("history", "redo", "recovery"):
+        folder = project_dir / name
+        folder.mkdir(exist_ok=True)
+        (folder / "marker.json").write_text("{}", encoding="utf-8")
+
+    with frame_rays_api._preview_workspace(project_dir) as scratch:
+        assert (scratch / "visual" / "scene.glb").is_file()
+        for name in ("history", "redo", "recovery"):
+            assert not (scratch / name).exists(), name
+
+
+def test_scratch_skips_a_temp_file_a_concurrent_save_renames_away(env, monkeypatch):
+    # PUT /scene takes only the scene lock, so a save's atomic write
+    # (<name>.<pid>.<tid>.<uuid>.tmp, then os.replace) can run while the
+    # scratch copy is built. A .tmp listed and then renamed away must not
+    # fail the copy (it answered 500 on Windows without symlink privilege).
+    _store, project_dir, _ = env
+    tmp_name = "scene.seam.json.1.2.abc.tmp"
+    for folder in (project_dir, project_dir / "visual"):
+        (folder / tmp_name).write_text("x", encoding="utf-8")
+    real_link = frame_rays_api.os.link
+
+    def link_after_rename(src, dst, *args, **kwargs):
+        if str(src).endswith(".tmp") and Path(src).exists():
+            Path(src).unlink()
+        return real_link(src, dst, *args, **kwargs)
+
+    def refuse(*args, **kwargs):
+        raise OSError(1314, "A required privilege is not held by the client")
+
+    monkeypatch.setattr(frame_rays_api.os, "link", link_after_rename)
+    monkeypatch.setattr(frame_rays_api.os, "symlink", refuse)
+    with frame_rays_api._preview_workspace(project_dir) as scratch:
+        assert (scratch / "visual" / "scene.glb").is_file()
+        assert not list(scratch.rglob("*.tmp"))
