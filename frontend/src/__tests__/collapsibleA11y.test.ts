@@ -7,17 +7,16 @@
 import "./storeNodeGlobals";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server.browser";
+import { markup } from "./renderMarkup";
 
 import { Collapsible } from "../components/common";
 
 test("the Collapsible header is a real button that announces its state", () => {
-  const closed = renderToStaticMarkup(createElement(Collapsible, { title: "Exports" }, "rows"));
+  const closed = markup(Collapsible, { title: "Exports", children: "rows" });
   assert.match(closed, /<button[^>]*type="button"[^>]*aria-expanded="false"[^>]*>/);
   assert.match(closed, /<button[^>]*>.*Exports.*<\/button>/);
   assert.doesNotMatch(closed, /rows/);
-  const open = renderToStaticMarkup(createElement(Collapsible, { title: "Run history", defaultOpen: true }, "rows"));
+  const open = markup(Collapsible, { title: "Run history", defaultOpen: true, children: "rows" });
   assert.match(open, /aria-expanded="true"/);
   assert.match(open, /rows/);
 });
