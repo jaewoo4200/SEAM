@@ -9,6 +9,8 @@ described in the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-02
+
 ### Fixed
 
 - Undo no longer removes devices or empties the scene. Every solve, prune,
