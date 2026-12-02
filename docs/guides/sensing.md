@@ -221,11 +221,13 @@ sensing solve in **every frame**, at the frame's actor poses and velocities
 the detected links into a position/velocity estimate that is scored against
 the true actor track.
 
-**Running it.** In Results mode open **Scenario playback**, tick
-**Sensing (ISAC)** under *Include paths*, set the threshold, CPI and
+**Running it.** In Results mode open **Scenario playback** (a dock card that
+starts collapsed: click ▸ in its header), tick **Sensing (ISAC)** below
+*dt*, set the threshold, CPI and
 integrated pulses (the form defaults to 4096 since v0.1.15), pick the
-**Sensing receivers** (default **Auto**, below), and run. The checkbox stays
-disabled until at least one actor has an enabled sensing binding. The form
+**Sensing receivers** (default **Auto**, below), and run. Without an actor
+bound as a sensing target the checkbox still works, but the run solves the
+background (clutter) only, and the box says *no target: background only*. The form
 solves with the Simulation panel's config, which starts from the project's
 first stored config (`default` on the Sample Demo), so for the demo run below
 first pick the stored config **Sensing demo (3.5 GHz)** in that panel's
@@ -1276,7 +1278,8 @@ its UEs best (the **comm beam**), which one sees the targets best (the
 **sensing beam**), and what sharing slots between the two costs in rate and
 buys in detection probability.
 
-**Running it.** In Results mode open the **ISAC trade-off** panel, pick the
+**Running it.** In Results mode open the **ISAC trade-off** section of the
+Results panel, pick the
 TXs (none ticked = all), the array size, the sweep, CPI pulses, P_fa, the
 slot ratios and the sharing mode, and run. Over the API:
 
@@ -1501,7 +1504,8 @@ map puts a **virtual point target** in every cell of a horizontal grid and
 evaluates every TX × sensing-RX link (monostatic and bistatic). No RCS solve
 runs, so a whole map takes about a second.
 
-**Running it.** In Results mode open the **Sensing coverage** panel, set
+**Running it.** In Results mode open the **Sensing coverage** section of
+the Results panel, set
 the height, cell size, RCS (blank = TR 38.901 `uav-small-size`,
 −12.81 dBsm), threshold, pulses, P_fa and the array gain, and run. The
 metric selector switches the map between the four layers below. Over the

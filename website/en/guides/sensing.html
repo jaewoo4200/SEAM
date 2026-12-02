@@ -363,11 +363,13 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
     the detected links into a position/velocity estimate that is scored against
     the true actor track.</p>
 
-    <p><b>Running it.</b> In Results mode open <b>Scenario playback</b>, tick
-    <b>Sensing (ISAC)</b> under <em>Include paths</em>, set the threshold, CPI and
+    <p><b>Running it.</b> In Results mode open <b>Scenario playback</b> (a dock card that
+    starts collapsed: click ▸ in its header), tick <b>Sensing (ISAC)</b> below
+    <em>dt</em>, set the threshold, CPI and
     integrated pulses (the form defaults to 4096 since v0.1.15), pick the
-    <b>Sensing receivers</b> (default <b>Auto</b>, below), and run. The checkbox stays
-    disabled until at least one actor has an enabled sensing binding. The form
+    <b>Sensing receivers</b> (default <b>Auto</b>, below), and run. Without an actor
+    bound as a sensing target the checkbox still works, but the run solves the
+    background (clutter) only, and the box says <em>no target: background only</em>. The form
     solves with the Simulation panel's config, which starts from the project's
     first stored config (<code>default</code> on the Sample Demo), so for the demo run below
     first pick the stored config <b>Sensing demo (3.5 GHz)</b> in that panel's
@@ -1481,7 +1483,8 @@ pilot axes  f_k = (k · subcarrier_step - n_active_sc // 2) Δf,   t_j = j · sy
     <b>sensing beam</b>), and what sharing slots between the two costs in rate and
     buys in detection probability.</p>
 
-    <p><b>Running it.</b> In Results mode open the <b>ISAC trade-off</b> panel, pick the
+    <p><b>Running it.</b> In Results mode open the <b>ISAC trade-off</b> section of the
+    Results panel, pick the
     TXs (none ticked = all), the array size, the sweep, CPI pulses, P_fa, the
     slot ratios and the sharing mode, and run. Over the API:</p>
 
@@ -1715,7 +1718,8 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/isac   # latest stor
     evaluates every TX × sensing-RX link (monostatic and bistatic). No RCS solve
     runs, so a whole map takes about a second.</p>
 
-    <p><b>Running it.</b> In Results mode open the <b>Sensing coverage</b> panel, set
+    <p><b>Running it.</b> In Results mode open the <b>Sensing coverage</b> section of
+    the Results panel, set
     the height, cell size, RCS (blank = TR 38.901 <code>uav-small-size</code>,
     −12.81 dBsm), threshold, pulses, P_fa and the array gain, and run. The
     metric selector switches the map between the four layers below. Over the
