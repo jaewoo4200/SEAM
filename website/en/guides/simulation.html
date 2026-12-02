@@ -139,12 +139,17 @@ footer{border-top:1px solid var(--line)}
     <h2 id="1-results-mode-layout">1. Results mode layout</h2>
 
     <p>Click the <b>Results</b> tab in the toolbar. The right sidebar holds the
-    <b>Simulation</b> panel with three collapsible sections — <b>Global</b>, <b>Paths</b>,
-    and <b>Radio map</b> — plus the <b>Results</b> panel (path table, overlay toggles).
-    The <b>Channel analysis</b>, <b>Metrics dashboard</b>, <b>UE trajectory</b>,
-    <b>Scenario playback</b>, and <b>ML dataset</b> panels are dockable: open the
-    <b>Panels ▾</b> menu in the toolbar to float any of them or dock them to either
-    sidebar, from any mode.</p>
+    <b>Simulation</b> panel with five collapsible sections — <b>Global</b> and
+    <b>Paths</b> open, <b>Radio map</b>, <b>Beamforming</b> and <b>Live &amp; AI</b> collapsed
+    (click a section title to open it) — plus the <b>Results</b> panel (action
+    buttons, overlay toggles, path table, and further collapsible sections down
+    to <b>Run history</b> and <b>Exports</b>). The <b>Channel analysis</b>, <b>Metrics
+    dashboard</b>, <b>UE trajectory</b>, <b>Scenario playback</b>, and <b>ML dataset</b>
+    panels are dockable cards below them. On a new browser profile only Metrics
+    dashboard starts expanded; click <b>▸</b> in a card's header to open the
+    others. Open the <b>Panels ▾</b> menu in the toolbar to float any of them or
+    dock them to either sidebar, from any mode; its last row, <b>Reset panel
+    layout</b>, puts them all back.</p>
 
     <p>The <b>Global</b> section is the shared solver configuration — every solver
     (paths, radio map, beamforming, channel) reads it:</p>
@@ -164,8 +169,10 @@ footer{border-top:1px solid var(--line)}
       </tbody>
     </table>
 
-    <p>The Global section also hosts the <b>Beamforming array</b> settings (section 4)
-    and the <b>Live sync</b> toggle.</p>
+    <p>The <b>Beamforming array</b> settings have their own <b>Beamforming</b> section
+    (section 4). <b>Live sync</b> (polls the scene every 2 s and refreshes the
+    device and actor positions in the viewer) and <b>Attach viewport to AI</b> are
+    in the <b>Live &amp; AI</b> section.</p>
 
     <p><b>Device antennas.</b> Each TX and RX carries its own antenna (pattern,
     polarization, array size) in the device inspector, but Sionna RT has one
@@ -175,19 +182,20 @@ footer{border-top:1px solid var(--line)}
 
     <h2 id="2-paths">2. Paths</h2>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="Five ray paths drawn TX to RX over the 3D scene, with the Simulation panel open on the right"><figcaption>A paths solve: TX→RX polylines colored by interaction type, with the Simulation panel's Global and Paths sections.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="Ray paths drawn from the transmitters to the receivers over the 3D scene, with the Simulation panel open on the right"><figcaption>A paths solve: TX→RX polylines colored by interaction type, with the Simulation panel's Global and Paths sections.</figcaption></figure>
 
-    <p>There are two buttons that run the same solve:</p>
+    <p>Three buttons named <b>Simulate paths</b> run the same solve:</p>
 
     <ul>
-      <li>the blue <b>Simulate paths</b> button on the right of the toolbar (one-click,
-        available in any mode), and</li>
-      <li><b>Compute paths</b> inside the <b>Paths</b> section of the Simulation panel
-        (next to all the knobs, when you want to tune first).</li>
+      <li>the blue one on the right of the toolbar (one-click, available in any
+        mode),</li>
+      <li>the one inside the <b>Paths</b> section of the Simulation panel (next to all
+        the knobs, when you want to tune first), and</li>
+      <li>the first one in the action row of the Results panel.</li>
     </ul>
 
     <ol>
-      <li>Press either button. A toast reports the outcome, e.g.
+      <li>Press any of them. A toast reports the outcome, e.g.
         <code>Simulated 5 path(s) via sionna backend</code>.</li>
       <li>Rays overlay the 3D scene as TX→RX polylines, colored by interaction:
         <b>LOS cyan, reflection magenta, diffraction orange, scattering green</b>.
@@ -227,7 +235,10 @@ footer{border-top:1px solid var(--line)}
     <h3 id="overlay-toggles-and-filters">Overlay toggles and filters</h3>
 
     <p>The <b>Show:</b> row in the Results panel toggles each overlay independently —
-    <b>Rays</b>, <b>Radio map</b>, <b>Beamforming</b>, <b>UE trajectory</b>, <b>Scenario</b>.
+    <b>Rays</b>, <b>Radio map</b>, <b>Beamforming</b>, <b>UE trajectory</b>, <b>Scenario</b>,
+    <b>Playback</b>, <b>Beam lobe</b>, and <b>Sensing</b>. A toggle stays greyed out
+    until its result exists (Playback needs a project with a <code>sensor_data/</code>
+    playback pack, Beam lobe a codebook-sweep beamforming run).
     The viewer controls filter what is drawn: <b>Strongest N</b> (or <b>All</b>),
     <b>Min power</b> (dBm), <b>Color by</b> <code>type</code>/<code>power</code>/<code>depth</code>, and <b>Line width by
     power</b>. To clear the ray overlay entirely, press <b>Remove</b> in the Paths
@@ -244,15 +255,17 @@ footer{border-top:1px solid var(--line)}
     as a heatmap:</p>
 
     <ol>
-      <li>In the <b>Radio map</b> section of the Simulation panel, press
-        <b>Compute radio map</b> (or <b>Simulate radio map</b> in the Results panel).</li>
+      <li>Open the <b>Radio map</b> section of the Simulation panel (it starts
+        collapsed; click its title) and press <b>Simulate radio map</b>. The
+        <b>Simulate radio map</b> button in the Results panel runs the same solve.</li>
       <li>The heatmap appears with a <b>jet</b> colormap (blue = weak, red = strong),
-        and a colorbar legend labeled <b>Path gain</b> (dB) — or <b>RSS</b> (dBm) —
-        shows the value range in the viewport.</li>
+        and a colorbar legend in the viewport shows the value range under the
+        metric's name: <b>Path gain</b> (dB), <b>RSS</b> (dBm), or <b>SINR</b> (dB).</li>
       <li>Options: <b>Cell size</b> (m), <b>Height</b> (m), and <b>Metric</b> —
         <code>Path gain (dB)</code>, <code>RSS (dBm)</code>, or <code>SINR (multi-TX)</code>. The section has its
         own <b>Accuracy</b> / <b>Max depth</b> / <b>Samples</b> / mechanism knobs.</li>
-      <li><b>Remove</b> clears the overlay. <b>Auto update</b> recomputes on scene edits,
+      <li><b>Remove</b> clears the overlay. <b>Auto update</b> (in the section header, so
+        it is reachable while the section is closed) recomputes on scene edits,
         and the <b>every</b> select (10 s / 30 s / 1 min / 5 min) re-solves on a
         fixed period for live-sensing scenes.</li>
     </ol>
@@ -268,11 +281,12 @@ footer{border-top:1px solid var(--line)}
 
     <h2 id="4-beamforming-array">4. Beamforming array</h2>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/08_beamforming.png" alt="Beamforming result toast and the array configuration in the Global section"><figcaption>A codebook sweep result: array setup in the Global section and the summary toast.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/08_beamforming.png" alt="Beamforming result toast and the array configuration in the Beamforming section"><figcaption>A codebook sweep result: array setup in the Beamforming section and the summary toast.</figcaption></figure>
 
     <ol>
-      <li>In the <b>Global</b> section, set the <b>Beamforming array</b>:
-        <b>TX rows × cols</b> and <b>RX rows × cols</b> (1/2/4/8 each, e.g. 4 × 4).</li>
+      <li>Open the <b>Beamforming</b> section of the Simulation panel (below Radio
+        map; it starts collapsed) and set the <b>Beamforming array</b>:
+        <b>TX rows × cols</b> and <b>RX rows × cols</b> (1/2/4/8/16 each, e.g. 4 × 4).</li>
       <li>Pick a <b>Mode</b>:
         <ul>
           <li><b>codebook sweep</b> — sweeps beam angles on both ends; reveals the
@@ -287,15 +301,18 @@ footer{border-top:1px solid var(--line)}
         <code>Beamforming 4x4→4x4 (mock) · codebook 25.0 dB · best TX 0° / RX 0°</code>,
         and a result card shows the single-element reference, the gain, and — for
         a codebook sweep — a jet heatmap of gain vs TX/RX angle. The <b>Auto
-        update</b> checkbox next to the button re-runs it on scene changes.</li>
+        update</b> checkbox in the Beamforming section header re-runs it on scene
+        changes.</li>
     </ol>
 
     <h2 id="5-channel-analysis">5. Channel analysis</h2>
 
     <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/09_channel_analysis.png" alt="Floating Channel analysis panel with link budget KPIs and CIR/CFR charts"><figcaption>The Channel analysis panel floated over the viewport: link budget, CIR power-delay profile, and CFR magnitude.</figcaption></figure>
 
-    <p>The <b>Channel analysis</b> panel is dockable — reach it from <b>Panels ▾</b> and
-    float it if you want it side by side with the 3D view.</p>
+    <p>The <b>Channel analysis</b> panel is a dockable card in the right sidebar. It
+    starts collapsed on a new browser profile: click <b>▸</b> in its header, then
+    open its <b>Channel analysis</b> section. Reach it from <b>Panels ▾</b> and float
+    it if you want it side by side with the 3D view.</p>
 
     <ol>
       <li>Pick the <b>TX</b> and <b>RX</b> devices and set <b>CFR points</b> (frequency

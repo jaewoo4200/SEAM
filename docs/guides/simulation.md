@@ -13,12 +13,17 @@ installed, so you can follow along without a GPU.
 ## 1. Results mode layout
 
 Click the **Results** tab in the toolbar. The right sidebar holds the
-**Simulation** panel with three collapsible sections — **Global**, **Paths**,
-and **Radio map** — plus the **Results** panel (path table, overlay toggles).
-The **Channel analysis**, **Metrics dashboard**, **UE trajectory**,
-**Scenario playback**, and **ML dataset** panels are dockable: open the
-**Panels ▾** menu in the toolbar to float any of them or dock them to either
-sidebar, from any mode.
+**Simulation** panel with five collapsible sections — **Global** and
+**Paths** open, **Radio map**, **Beamforming** and **Live & AI** collapsed
+(click a section title to open it) — plus the **Results** panel (action
+buttons, overlay toggles, path table, and further collapsible sections down
+to **Run history** and **Exports**). The **Channel analysis**, **Metrics
+dashboard**, **UE trajectory**, **Scenario playback**, and **ML dataset**
+panels are dockable cards below them. On a new browser profile only Metrics
+dashboard starts expanded; click **▸** in a card's header to open the
+others. Open the **Panels ▾** menu in the toolbar to float any of them or
+dock them to either sidebar, from any mode; its last row, **Reset panel
+layout**, puts them all back.
 
 The **Global** section is the shared solver configuration — every solver
 (paths, radio map, beamforming, channel) reads it:
@@ -33,8 +38,10 @@ The **Global** section is the shared solver configuration — every solver
 | **Noise figure** (dB) | Receiver noise figure for SNR/SINR. |
 | **Seed** | Random seed — same seed, same rays. |
 
-The Global section also hosts the **Beamforming array** settings (section 4)
-and the **Live sync** toggle.
+The **Beamforming array** settings have their own **Beamforming** section
+(section 4). **Live sync** (polls the scene every 2 s and refreshes the
+device and actor positions in the viewer) and **Attach viewport to AI** are
+in the **Live & AI** section.
 
 **Device antennas.** Each TX and RX carries its own antenna (pattern,
 polarization, array size) in the device inspector, but Sionna RT has one
@@ -46,17 +53,18 @@ since v0.1.14 it warns, naming the devices whose antennas differ.
 
 ## 2. Paths
 
-![Five ray paths drawn TX to RX over the 3D scene, with the Simulation panel open on the right](../images/06_paths.png)
+![Ray paths drawn from the transmitters to the receivers over the 3D scene, with the Simulation panel open on the right](../images/06_paths.png)
 *A paths solve: TX→RX polylines colored by interaction type, with the Simulation panel's Global and Paths sections.*
 
-There are two buttons that run the same solve:
+Three buttons named **Simulate paths** run the same solve:
 
-- the blue **Simulate paths** button on the right of the toolbar (one-click,
-  available in any mode), and
-- **Compute paths** inside the **Paths** section of the Simulation panel
-  (next to all the knobs, when you want to tune first).
+- the blue one on the right of the toolbar (one-click, available in any
+  mode),
+- the one inside the **Paths** section of the Simulation panel (next to all
+  the knobs, when you want to tune first), and
+- the first one in the action row of the Results panel.
 
-1. Press either button. A toast reports the outcome, e.g.
+1. Press any of them. A toast reports the outcome, e.g.
    `Simulated 5 path(s) via sionna backend`.
 2. Rays overlay the 3D scene as TX→RX polylines, colored by interaction:
    **LOS cyan, reflection magenta, diffraction orange, scattering green**.
@@ -90,7 +98,10 @@ each transmitter in the result and the ray view; leave it empty to keep all.
 ### Overlay toggles and filters
 
 The **Show:** row in the Results panel toggles each overlay independently —
-**Rays**, **Radio map**, **Beamforming**, **UE trajectory**, **Scenario**.
+**Rays**, **Radio map**, **Beamforming**, **UE trajectory**, **Scenario**,
+**Playback**, **Beam lobe**, and **Sensing**. A toggle stays greyed out
+until its result exists (Playback needs a project with a `sensor_data/`
+playback pack, Beam lobe a codebook-sweep beamforming run).
 The viewer controls filter what is drawn: **Strongest N** (or **All**),
 **Min power** (dBm), **Color by** `type`/`power`/`depth`, and **Line width by
 power**. To clear the ray overlay entirely, press **Remove** in the Paths
@@ -109,15 +120,17 @@ yourself, every other scene edit re-solves too.
 A radio map sweeps a receive grid over the scene and paints received strength
 as a heatmap:
 
-1. In the **Radio map** section of the Simulation panel, press
-   **Compute radio map** (or **Simulate radio map** in the Results panel).
+1. Open the **Radio map** section of the Simulation panel (it starts
+   collapsed; click its title) and press **Simulate radio map**. The
+   **Simulate radio map** button in the Results panel runs the same solve.
 2. The heatmap appears with a **jet** colormap (blue = weak, red = strong),
-   and a colorbar legend labeled **Path gain** (dB) — or **RSS** (dBm) —
-   shows the value range in the viewport.
+   and a colorbar legend in the viewport shows the value range under the
+   metric's name: **Path gain** (dB), **RSS** (dBm), or **SINR** (dB).
 3. Options: **Cell size** (m), **Height** (m), and **Metric** —
    `Path gain (dB)`, `RSS (dBm)`, or `SINR (multi-TX)`. The section has its
    own **Accuracy** / **Max depth** / **Samples** / mechanism knobs.
-4. **Remove** clears the overlay. **Auto update** recomputes on scene edits,
+4. **Remove** clears the overlay. **Auto update** (in the section header, so
+   it is reachable while the section is closed) recomputes on scene edits,
    and the **every** select (10 s / 30 s / 1 min / 5 min) re-solves on a
    fixed period for live-sensing scenes.
 
@@ -134,11 +147,12 @@ overlay, and the value range is reported as e.g. `Path gain range −95.2 … �
 
 ## 4. Beamforming array
 
-![Beamforming result toast and the array configuration in the Global section](../images/08_beamforming.png)
-*A codebook sweep result: array setup in the Global section and the summary toast.*
+![Beamforming result toast and the array configuration in the Beamforming section](../images/08_beamforming.png)
+*A codebook sweep result: array setup in the Beamforming section and the summary toast.*
 
-1. In the **Global** section, set the **Beamforming array**:
-   **TX rows × cols** and **RX rows × cols** (1/2/4/8 each, e.g. 4 × 4).
+1. Open the **Beamforming** section of the Simulation panel (below Radio
+   map; it starts collapsed) and set the **Beamforming array**:
+   **TX rows × cols** and **RX rows × cols** (1/2/4/8/16 each, e.g. 4 × 4).
 2. Pick a **Mode**:
    - **codebook sweep** — sweeps beam angles on both ends; reveals the
      **Sweep start / Sweep stop / Sweep step** (°) fields.
@@ -150,7 +164,8 @@ overlay, and the value range is reported as e.g. `Path gain range −95.2 … �
    `Beamforming 4x4→4x4 (mock) · codebook 25.0 dB · best TX 0° / RX 0°`,
    and a result card shows the single-element reference, the gain, and — for
    a codebook sweep — a jet heatmap of gain vs TX/RX angle. The **Auto
-   update** checkbox next to the button re-runs it on scene changes.
+   update** checkbox in the Beamforming section header re-runs it on scene
+   changes.
 
 ---
 
@@ -159,8 +174,10 @@ overlay, and the value range is reported as e.g. `Path gain range −95.2 … �
 ![Floating Channel analysis panel with link budget KPIs and CIR/CFR charts](../images/09_channel_analysis.png)
 *The Channel analysis panel floated over the viewport: link budget, CIR power-delay profile, and CFR magnitude.*
 
-The **Channel analysis** panel is dockable — reach it from **Panels ▾** and
-float it if you want it side by side with the 3D view.
+The **Channel analysis** panel is a dockable card in the right sidebar. It
+starts collapsed on a new browser profile: click **▸** in its header, then
+open its **Channel analysis** section. Reach it from **Panels ▾** and float
+it if you want it side by side with the 3D view.
 
 1. Pick the **TX** and **RX** devices and set **CFR points** (frequency
    samples across the band, default 128).

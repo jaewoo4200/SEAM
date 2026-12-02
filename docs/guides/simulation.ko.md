@@ -12,12 +12,17 @@ SEAM Studio의 모든 계산은 **Results** 모드에서 이뤄집니다: 레이
 
 ## 1. Results 모드 화면 구성
 
-툴바에서 **Results** 탭을 클릭하세요. 오른쪽 사이드바에 **Global**,
-**Paths**, **Radio map** 세 개의 접이식 섹션을 가진 **Simulation** 패널과,
-경로 테이블·오버레이 토글이 있는 **Results** 패널이 놓입니다.
-**Channel analysis**, **Metrics dashboard**, **UE trajectory**,
-**Scenario playback**, **ML dataset** 패널은 도킹 가능합니다 — 어느 모드에서든
-툴바의 **Panels ▾** 메뉴에서 플로팅하거나 좌/우 사이드바로 옮길 수 있습니다.
+툴바에서 **Results** 탭을 클릭하세요. 오른쪽 사이드바에 접이식 섹션 다섯 개를
+가진 **Simulation** 패널(**Global**과 **Paths**는 펼쳐져 있고, **Radio map**,
+**Beamforming**, **Live & AI**는 접혀 있습니다. 섹션 제목을 클릭하면 펼쳐집니다)과
+**Results** 패널(실행 버튼, 오버레이 토글, 경로 테이블, 그리고 아래로 **Run
+history**와 **Exports**까지 이어지는 접이식 섹션들)이 놓입니다. **Channel
+analysis**, **Metrics dashboard**, **UE trajectory**, **Scenario playback**,
+**ML dataset** 패널은 그 아래에 놓이는 도킹 가능한 카드입니다. 새 브라우저
+프로필에서는 Metrics dashboard만 펼쳐진 채로 시작하므로, 나머지는 카드 헤더의
+**▸**를 눌러 여세요. 어느 모드에서든 툴바의 **Panels ▾** 메뉴에서 플로팅하거나
+좌/우 사이드바로 옮길 수 있고, 메뉴 마지막 행인 **Reset panel layout**은 모두
+원래 자리로 되돌립니다.
 
 **Global** 섹션은 모든 솔버(경로/라디오맵/빔포밍/채널)가 공유하는 설정입니다:
 
@@ -31,8 +36,9 @@ SEAM Studio의 모든 계산은 **Results** 모드에서 이뤄집니다: 레이
 | **Noise figure** (dB) | SNR/SINR용 수신기 잡음지수. |
 | **Seed** | 난수 시드 — 시드가 같으면 레이도 같습니다. |
 
-Global 섹션에는 **Beamforming array** 설정(4절)과 **Live sync** 토글도
-함께 있습니다.
+**Beamforming array** 설정은 별도의 **Beamforming** 섹션(4절)에 있습니다.
+**Live sync**(2초마다 씬을 폴링해 뷰어의 디바이스·액터 위치를 갱신)와 **Attach
+viewport to AI**는 **Live & AI** 섹션에 있습니다.
 
 **디바이스 안테나.** TX와 RX는 디바이스 인스펙터에서 저마다 안테나(패턴, 편파, 배열
 크기)를 갖지만, Sionna RT에는 씬 단위 TX 배열과 RX 배열이 하나씩뿐입니다. 그래서
@@ -43,16 +49,16 @@ Sionna의 경로·센싱·시나리오 솔브는 처음 선택한 TX(RX)의 안�
 
 ## 2. 경로 (Paths)
 
-![3D 씬 위에 TX에서 RX로 그려진 다섯 개의 레이 경로와 오른쪽에 열린 Simulation 패널](../images/06_paths.png)
+![3D 씬 위에 송신기에서 수신기로 그려진 레이 경로와 오른쪽에 열린 Simulation 패널](../images/06_paths.png)
 *경로 솔브 결과: 상호작용 종류별로 색이 다른 TX→RX 폴리라인과 Simulation 패널의 Global·Paths 섹션.*
 
-같은 솔브를 실행하는 버튼이 두 개 있습니다:
+같은 솔브를 실행하는 **Simulate paths** 버튼이 세 개 있습니다:
 
-- 툴바 오른쪽의 파란 **Simulate paths** 버튼(어느 모드에서든 원클릭),
-- Simulation 패널 **Paths** 섹션 안의 **Compute paths**(노브를 먼저
-  조정하고 실행할 때).
+- 툴바 오른쪽의 파란 버튼(어느 모드에서든 원클릭),
+- Simulation 패널 **Paths** 섹션 안의 버튼(노브를 먼저 조정하고 실행할 때),
+- Results 패널 실행 버튼 줄의 첫 번째 버튼.
 
-1. 둘 중 하나를 누르면 토스트가 결과를 알려줍니다(예:
+1. 어느 것을 누르든 토스트가 결과를 알려줍니다(예:
    `Simulated 5 path(s) via sionna backend`).
 2. 3D 씬 위에 TX→RX 폴리라인이 오버레이됩니다. 상호작용별 색상:
    **LOS 시안, 반사 마젠타, 회절 주황, 산란 초록**. TX 마커는 빨강,
@@ -86,7 +92,10 @@ Sionna의 경로·센싱·시나리오 솔브는 처음 선택한 TX(RX)의 안�
 ### 오버레이 토글과 필터
 
 Results 패널의 **Show:** 줄에서 오버레이를 각각 켜고 끕니다 — **Rays**,
-**Radio map**, **Beamforming**, **UE trajectory**, **Scenario**.
+**Radio map**, **Beamforming**, **UE trajectory**, **Scenario**,
+**Playback**, **Beam lobe**, **Sensing**. 토글은 해당 결과가 생기기 전까지
+회색으로 비활성입니다(Playback은 `sensor_data/` 재생 팩이 있는 프로젝트,
+Beam lobe는 코드북 스윕 빔포밍 실행이 있어야 켜집니다).
 뷰어 컨트롤로 그려지는 경로를 거를 수 있습니다: **Strongest N**(또는
 **All**), **Min power**(dBm), **Color by** `type`/`power`/`depth`,
 **Line width by power**. 레이 오버레이를 완전히 지우려면 Paths 섹션의
@@ -104,16 +113,17 @@ Results 패널의 **Show:** 줄에서 오버레이를 각각 켜고 끕니다 �
 
 라디오맵은 씬 위에 수신 격자를 깔고 수신 세기를 히트맵으로 칠합니다:
 
-1. Simulation 패널의 **Radio map** 섹션에서 **Compute radio map**을
-   누릅니다(Results 패널의 **Simulate radio map**도 동일).
-2. **jet** 컬러맵(파랑=약함, 빨강=강함) 히트맵이 나타나고, 뷰포트에
-   **Path gain**(dB) — 또는 **RSS**(dBm) — 라벨이 붙은 컬러바 범례가 값
-   범위를 보여줍니다.
+1. Simulation 패널의 **Radio map** 섹션을 펼치고(처음에는 접혀 있으니 제목을
+   클릭) **Simulate radio map**을 누릅니다. Results 패널의 **Simulate radio
+   map** 버튼도 같은 솔브를 실행합니다.
+2. **jet** 컬러맵(파랑=약함, 빨강=강함) 히트맵이 나타나고, 뷰포트의 컬러바
+   범례가 지표 이름 아래에 값 범위를 보여줍니다: **Path gain**(dB),
+   **RSS**(dBm), 또는 **SINR**(dB).
 3. 옵션: **Cell size**(m), **Height**(m), **Metric** — `Path gain (dB)`,
    `RSS (dBm)`, `SINR (multi-TX)`. 섹션에는 별도의 **Accuracy** /
    **Max depth** / **Samples** / 메커니즘 노브도 있습니다.
-4. **Remove**로 오버레이를 지웁니다. **Auto update**는 씬 편집 시
-   재계산하고, **every** 셀렉트(10 s / 30 s / 1 min / 5 min)는 라이브
+4. **Remove**로 오버레이를 지웁니다. **Auto update**(섹션 헤더에 있어서
+   섹션이 접혀 있어도 쓸 수 있습니다)는 씬 편집 시 재계산하고, **every** 셀렉트(10 s / 30 s / 1 min / 5 min)는 라이브
    센싱 씬을 위해 고정 주기로 다시 풉니다.
 
 ### 셀 맵 vs 메시 맵
@@ -129,11 +139,12 @@ Results 패널의 **Show:** 줄에서 오버레이를 각각 켜고 끕니다 �
 
 ## 4. 빔포밍 어레이 (Beamforming array)
 
-![빔포밍 결과 토스트와 Global 섹션의 어레이 설정](../images/08_beamforming.png)
-*코드북 스윕 결과: Global 섹션의 어레이 설정과 요약 토스트.*
+![빔포밍 결과 토스트와 Beamforming 섹션의 어레이 설정](../images/08_beamforming.png)
+*코드북 스윕 결과: Beamforming 섹션의 어레이 설정과 요약 토스트.*
 
-1. **Global** 섹션에서 **Beamforming array**를 설정합니다:
-   **TX rows × cols**, **RX rows × cols**(각각 1/2/4/8, 예: 4 × 4).
+1. Simulation 패널의 **Beamforming** 섹션(Radio map 아래, 처음에는 접혀 있음)을
+   펼치고 **Beamforming array**를 설정합니다:
+   **TX rows × cols**, **RX rows × cols**(각각 1/2/4/8/16, 예: 4 × 4).
 2. **Mode**를 고릅니다:
    - **codebook sweep** — 양단의 빔 각도를 스윕합니다.
      **Sweep start / Sweep stop / Sweep step**(°) 필드가 나타납니다.
@@ -144,8 +155,8 @@ Results 패널의 **Show:** 줄에서 오버레이를 각각 켜고 끕니다 �
 4. 토스트가 실행 결과를 요약합니다(예:
    `Beamforming 4x4→4x4 (mock) · codebook 25.0 dB · best TX 0° / RX 0°`).
    결과 카드에는 단일 소자 기준값과 이득이, 코드북 스윕에서는 TX/RX
-   각도별 이득의 jet 히트맵이 함께 표시됩니다. 버튼 옆 **Auto update**
-   체크박스를 켜면 씬이 바뀔 때 자동으로 다시 실행됩니다.
+   각도별 이득의 jet 히트맵이 함께 표시됩니다. Beamforming 섹션 헤더의 **Auto
+   update** 체크박스를 켜면 씬이 바뀔 때 자동으로 다시 실행됩니다.
 
 ---
 
@@ -154,8 +165,9 @@ Results 패널의 **Show:** 줄에서 오버레이를 각각 켜고 끕니다 �
 ![링크 버짓 KPI와 CIR/CFR 차트가 있는 플로팅 Channel analysis 패널](../images/09_channel_analysis.png)
 *뷰포트 위에 플로팅한 Channel analysis 패널: 링크 버짓, CIR 전력-지연 프로파일, CFR 크기.*
 
-**Channel analysis** 패널은 도킹 가능합니다 — **Panels ▾**에서 열고,
-3D 뷰와 나란히 보고 싶으면 플로팅하세요.
+**Channel analysis** 패널은 오른쪽 사이드바의 도킹 가능한 카드입니다. 새 브라우저
+프로필에서는 접혀 있으니 헤더의 **▸**를 누른 뒤 안쪽의 **Channel analysis** 섹션을
+펼치세요. **Panels ▾**에서 열고, 3D 뷰와 나란히 보고 싶으면 플로팅하세요.
 
 1. **TX**와 **RX** 디바이스를 고르고 **CFR points**(대역 내 주파수 표본
    수, 기본 128)를 설정합니다.
