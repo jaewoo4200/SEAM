@@ -60,7 +60,12 @@ export function Collapsible({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div style={{ marginTop: 10 }}>
-      <div
+      {/* A real button (not a clickable div): reachable with Tab, operated
+          with Enter / Space, announced as expandable. The inline style undoes
+          the global button chrome so it still reads as a section header. */}
+      <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         style={{
           cursor: "pointer",
@@ -69,14 +74,20 @@ export function Collapsible({
           display: "flex",
           alignItems: "center",
           gap: 6,
+          width: "100%",
+          textAlign: "left",
+          background: "transparent",
+          border: "none",
+          padding: 0,
+          color: "inherit",
         }}
       >
-        <span style={{ fontSize: "0.8em", opacity: 0.7 }}>{open ? "▾" : "▸"}</span>
+        <span aria-hidden="true" style={{ fontSize: "0.8em", opacity: 0.7 }}>{open ? "▾" : "▸"}</span>
         {title}
         {meta != null && (
           <span style={{ fontWeight: 400, fontSize: "0.85em", opacity: 0.7 }}>{meta}</span>
         )}
-      </div>
+      </button>
       {open && <div style={{ marginTop: 8 }}>{children}</div>}
     </div>
   );
