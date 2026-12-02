@@ -69,7 +69,8 @@ rearrange the layout:
 
 - **◧ / ◨** — move the panel to the left/right sidebar (dock to the other sidebar).
 - **⧉** — detach the panel into a **floating window (float)** hovering over the
-  viewport. Press again to return it to the sidebar. Floating windows can be dragged around.
+  viewport. Floating windows can be dragged around. To put one back, press **◧** or **◨**
+  in the floating window's title bar (or use **Panels ▾**).
 
 A floated panel **stays put even when you switch mode tabs** — for example, you can
 float the Channel analysis panel and keep it visible while moving between Visual↔Results
@@ -86,7 +87,9 @@ docks them all back to the right sidebar with Metrics expanded and the others co
 1. Switch to the **RF Materials** tab. Objects that don't yet have an RF material
    (building walls, windows, etc.) are highlighted in orange.
 2. In the scene, click **`/buildings/b01/walls`** (building 1 walls) or select it from the scene tree.
-3. In the dropdown of the RF material panel on the left, pick a material that fits the wall (e.g. `itu_concrete`).
+3. In the right sidebar, either click a row of the **RF material library** that fits the wall
+   (e.g. `itu_concrete`) and press **Assign to selection (1)**, or pick it from the
+   inspector's **— assign material —** dropdown under **Material authoring**.
 4. Once assigned, the overlay color changes immediately, and the inspector records the status as
    **`user_confirmed`** with the source noted as user-assigned. The value is
    saved permanently to the project folder.
