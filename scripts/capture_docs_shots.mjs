@@ -9,11 +9,18 @@
 //                                       [--out docs/images]
 //                                       [--only 06_paths,07_radio_map]
 //                                       [--shot-project vfy_shot]
+//                                       [--engine mock|sionna]
 //
+// The Sample Demo shots run on the project "sample_demo" (seed it with
+// POST /api/projects {"name": "Sample Demo", "template": "demo"}); the solves
+// use its stored config (backend "auto") unless --engine overrides it.
 // Shots that need a textured drone-scan project (UAV/trajectory/POV) run on the
-// project named by --shot-project and are skipped with a warning if it does not
-// exist. Solves persist results into whatever projects are used — point those
-// shots at a disposable duplicate, not a real project.
+// project named by --shot-project (a copy of ftc_drone_textured, the "FTC
+// Drone (textured)" project with tx_001, rx_001 and the UAV uav_001) and are
+// skipped with a warning if it does not exist; 15_osm_import needs
+// osm_test_hyu. Solves persist results into whatever projects are used — run
+// the backend on a scratch project root (SEAM_PROJECT_ROOTS) with copies, not
+// real projects.
 
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -33,6 +40,9 @@ const BASE = opt("base", "http://localhost:4610");
 const OUT = opt("out", "docs/images");
 const ONLY = opt("only", "").split(",").filter(Boolean);
 const SHOT_PROJECT = opt("shot-project", "vfy_shot");
+// Solver backend for the solves the shots trigger ("mock" | "sionna"); empty
+// keeps each project's stored config (the default "auto").
+const ENGINE = opt("engine", "");
 
 const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -72,6 +82,13 @@ async function openProject(page, id) {
     },
     { timeout: 180_000, polling: 1000 },
   );
+  if (ENGINE) {
+    await page.evaluate((backend) => {
+      const st = window.__stwStore.getState();
+      st.setPathsConfig({ backend });
+      st.setRadioMapConfig({ backend });
+    }, ENGINE);
+  }
   await sleep(800);
 }
 
@@ -123,30 +140,61 @@ async function autoFrame(page, { az = 0.8, el = 0.45, pad = 1.15 } = {}) {
 
 const store = (page, code, arg) => page.evaluate(code, arg);
 
-/** Clear any lingering error/notice toasts so they don't pollute the shot. */
-async function dismissToasts(page) {
-  await page.evaluate(() => {
+/** Clear lingering toasts so they don't pollute the shot. An error toast is
+ *  always cleared and logged (it usually means the shot is wrong); the notice
+ *  toast is kept for shots whose caption shows it (`keepNotice`). */
+async function dismissToasts(page, { keepNotice = false } = {}) {
+  const error = await page.evaluate((keep) => {
     const st = window.__stwStore.getState();
+    const err = st.error ? String(st.error) : "";
     st.dismissError?.();
-    st.dismissNotice?.();
-  });
+    if (!keep) st.dismissNotice?.();
+    return err;
+  }, keepNotice);
+  if (error) console.warn(`  [error toast] ${error.slice(0, 200)}`);
   await sleep(200);
+}
+
+/** Expand a dock card (the ▸ button in its header): every card except
+ *  Metrics starts collapsed on a fresh browser profile. */
+async function expandPanel(page, id) {
+  await store(page, (pid) => window.__stwStore.getState().setPanelCollapsed(pid, false), id);
+}
+
+/** Put a floated card back into the right dock, collapsed as on a fresh
+ *  profile, so the next shots see the default layout. */
+async function restorePanel(page, id) {
+  await store(
+    page,
+    (pid) => {
+      const st = window.__stwStore.getState();
+      st.setPanelDock(pid, "right");
+      st.setPanelCollapsed(pid, true);
+    },
+    id,
+  );
 }
 
 /** Open a collapsible section by its title (button.solver-caret, the Section
  *  primitive of SolverControls / ChannelPanel / the Results card). Sections
  *  such as Radio map, Beamforming and Exports start collapsed; an already
- *  open one is left open (aria-expanded). Returns false when none matched. */
-async function expandSection(page, title) {
-  const found = await page.evaluate((t) => {
-    const want = t.toLowerCase();
-    const btn = [...document.querySelectorAll("button.solver-caret")].find(
-      (b) => (b.textContent ?? "").replace(/[▸▾]/g, "").trim().toLowerCase() === want,
-    );
-    if (!btn) return false;
-    if (btn.getAttribute("aria-expanded") !== "true") btn.click();
-    return true;
-  }, title);
+ *  open one is left open (aria-expanded). With `scroll`, the section header is
+ *  scrolled to the top of its panel so a section low in the Simulation panel
+ *  (Radio map, Beamforming) is on screen. Returns false when none matched. */
+async function expandSection(page, title, { scroll = false } = {}) {
+  const found = await page.evaluate(
+    ({ t, scroll }) => {
+      const want = t.toLowerCase();
+      const btn = [...document.querySelectorAll("button.solver-caret")].find(
+        (b) => (b.textContent ?? "").replace(/[▸▾]/g, "").trim().toLowerCase() === want,
+      );
+      if (!btn) return false;
+      if (btn.getAttribute("aria-expanded") !== "true") btn.click();
+      if (scroll) btn.scrollIntoView({ block: "start" });
+      return true;
+    },
+    { t: title, scroll },
+  );
   if (!found) console.warn(`  [expandSection] no section titled "${title}"`);
   await sleep(300);
   return found;
@@ -303,6 +351,9 @@ const SHOTS = [
         const st = window.__stwStore.getState();
         st.setMode("results");
         await st.simulatePaths();
+        // A radio map or beamforming result stored by an earlier run would
+        // otherwise be drawn under the rays.
+        window.__stwStore.setState({ showPaths: true, showRadioMap: false, showBeamforming: false });
       });
       await autoFrame(page, { az: -2.0, el: 0.55, pad: 0.95 });
     },
@@ -317,10 +368,12 @@ const SHOTS = [
         await st.simulateRadioMap();
         window.__stwStore.setState({ showRadioMap: true, showPaths: false });
       });
-      // The Radio map solver section starts collapsed; show its fields.
-      await expandSection(page, "Radio map");
+      // The Radio map solver section starts collapsed and sits below Paths;
+      // open it and scroll it up so its fields are in the shot.
+      await expandSection(page, "Radio map", { scroll: true });
       await autoFrame(page, { az: -2.0, el: 0.9, pad: 0.95 });
     },
+    keepNotice: true, // the caption shows the completion toast
   },
   {
     name: "08_beamforming",
@@ -332,10 +385,12 @@ const SHOTS = [
         await st.runBeamforming();
         window.__stwStore.setState({ showBeamforming: true, showRadioMap: false });
       });
-      // Beamforming (array, mode, sweep) is its own collapsed section.
-      await expandSection(page, "Beamforming");
+      // Beamforming (array, mode, sweep) is its own collapsed section below
+      // Radio map; open it and scroll it up.
+      await expandSection(page, "Beamforming", { scroll: true });
       await autoFrame(page, { az: -2.0, el: 0.5, pad: 0.95 });
     },
+    keepNotice: true, // the caption shows the summary toast
   },
   {
     name: "09_channel_analysis",
@@ -355,19 +410,14 @@ const SHOTS = [
         st.setPanelFloatRect("channel", { x: 640, y: 80, w: 640, h: 820 });
         st.raisePanel("channel");
       });
+      await expandPanel(page, "channel");
       await sleep(1200);
-      // The dashboard sections are collapsed by default; expand the main one
-      // (Section renders a button.solver-caret with "▸ Channel analysis").
-      await page.evaluate(() => {
-        const btn = [...document.querySelectorAll("button.solver-caret")].find((b) =>
-          /channel analysis/i.test(b.textContent ?? ""),
-        );
-        btn?.click();
-      });
+      // The dashboard sections are collapsed by default; expand the main one.
+      await expandSection(page, "Channel analysis");
       await sleep(1200);
     },
     async after(page) {
-      await store(page, () => window.__stwStore.getState().setPanelDock("channel", "right"));
+      await restorePanel(page, "channel");
     },
   },
   {
@@ -381,10 +431,11 @@ const SHOTS = [
         st.setPanelFloatRect("mlDataset", { x: 640, y: 80, w: 620, h: 720 });
         st.raisePanel("mlDataset");
       });
+      await expandPanel(page, "mlDataset");
       await sleep(800);
     },
     async after(page) {
-      await store(page, () => window.__stwStore.getState().setPanelDock("mlDataset", "right"));
+      await restorePanel(page, "mlDataset");
     },
   },
   // ---- textured drone-scan project (disposable duplicate) ------------------
@@ -428,9 +479,11 @@ const SHOTS = [
         const st = window.__stwStore.getState();
         st.setMode("results");
         st.clearSelection();
-        // Hide the static paths overlay so the per-frame trajectory rays and
-        // the moving UE marker are the unambiguous subject of the shot.
-        window.__stwStore.setState({ showTrajectoryRays: true, showPaths: false });
+        // Since PR #4 the Rays toggle (showPaths) draws the per-frame rays of
+        // the UE trajectory view in place of the static paths, so it stays on;
+        // setTrajFrame engages the trajectory view (motionLayers) and shows
+        // the moving UE marker. The stored trajectory carries its frame paths.
+        window.__stwStore.setState({ showPaths: true, showRadioMap: false });
         st.setTrajFrame(3);
       });
       await sleep(900);
@@ -445,8 +498,9 @@ const SHOTS = [
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
-        window.__stwStore.setState({ showTrajectoryRays: false });
-        st.setTrajFrame(0);
+        // Leave the trajectory view of shot 13 (setTrajFrame would re-engage
+        // it): static markers, frame 0.
+        window.__stwStore.setState({ showTrajectoryRays: false, trajPlaying: false, trajFrame: 0 });
         st.selectDevice("tx_001");
       });
       await sleep(1500); // let the POV inset render its first frames
@@ -504,6 +558,8 @@ const browser = await puppeteer.launch({
     "--window-size=1600,1000",
     "--hide-scrollbars",
     "--force-color-profile=srgb",
+    // English browser chrome (file-input "Choose File") to match the UI.
+    "--lang=en-US",
     // Real GPU rasterization: SwiftShader presents multi-pass manual-frameloop
     // WebGL (entity-POV inset) as a black main viewport in screenshots.
     "--enable-gpu",
@@ -540,7 +596,7 @@ try {
         }
       }
       await shot.run(page);
-      await dismissToasts(page);
+      await dismissToasts(page, { keepNotice: shot.keepNotice });
       await page.screenshot({ path: dest, type: "png" });
       console.log(`ok → ${dest}`);
       if (shot.after) await shot.after(page);
