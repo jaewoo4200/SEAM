@@ -7,7 +7,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { Grid, Html, Line, OrbitControls, PerspectiveCamera, TransformControls, useGLTF } from "@react-three/drei";
 import { useAppStore } from "../store/appStore";
 import type { ResolvedEnvironment } from "../envPresets";
-import { activeDragPreview, cancelDragPosition, communicationRaySource, queueDragPosition, useCommunicationRayResult } from "../communicationRays";
+import { activeDragPreview, cancelDragPosition, communicationRaySource, motionViewActive, queueDragPosition, useCommunicationRayResult } from "../communicationRays";
 import type { Mode } from "../store/appStore";
 import { SELECTED_PATH_COLOR } from "./common";
 import { filterPaths, pathColor, powerRange, powerWidth } from "../pathFilter";
@@ -3212,12 +3212,12 @@ export default function Viewer3D() {
   const autoMotion = useAppStore((s) => s.autoPaths);
   const showPoseRays = useAppStore((s) => !!activeDragPreview(s) ||
     (s.autoPaths && !!s.pathResults && s.pathResults === s.visualPosePaths));
-  const inMotionView = mode === "results" || (mode === "visual" && showPaths && autoMotion);
   const drawRays = showPaths && (mode === "results" ||
     (mode === "visual" && (source === "paths" ? showPoseRays : autoMotion)));
-  const scenarioActive = inMotionView && source === "scenario";
-  const trajActive = inMotionView && source === "trajectory" && trajectory !== null;
-  const playbackActive = inMotionView && source === "playback" && playback !== null;
+  // One rule for the viewport and the Delete key (App.tsx): communicationRays.
+  const scenarioActive = useAppStore((s) => motionViewActive(s).scenario);
+  const trajActive = useAppStore((s) => motionViewActive(s).trajectory) && trajectory !== null;
+  const playbackActive = useAppStore((s) => motionViewActive(s).playback) && playback !== null;
   const hiddenDeviceIds = useMemo(() => trajActive ? new Set(trajectoryUeIds(trajectory)) :
     playbackActive ? new Set([playback.rx_id]) : undefined, [trajActive, playbackActive, trajectory, playback]);
   const sensingActive = sensing !== null && showSensing && mode === "results";

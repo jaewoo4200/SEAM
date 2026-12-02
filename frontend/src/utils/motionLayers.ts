@@ -51,3 +51,26 @@ export function historyStepMotion(change: SceneChangeSummary) {
     refreshPaths: moved,
   };
 }
+
+/** What the viewport draws in place of authored markers while a motion view
+ *  is on (communicationRays.viewportMotionView reads it from the store). */
+export interface ViewportMotion {
+  /** Scenario view: frame poses replace every device and actor marker. */
+  scenario: boolean;
+  /** UE trajectory view: its routed receivers (shown as route markers). */
+  trajectoryUeIds: string[] | null;
+  /** Playback view: its receiver. */
+  playbackRxId: string | null;
+}
+
+/** True when the viewport does not draw the selected device or actor (nor
+ *  its gizmo). The scene tree still shows the selection. */
+export function selectionHiddenInViewport(
+  view: ViewportMotion,
+  selection: { selectedDeviceId: string | null; selectedActorId: string | null },
+): boolean {
+  const { selectedDeviceId: device, selectedActorId: actor } = selection;
+  if (view.scenario) return device !== null || actor !== null;
+  if (device === null) return false;
+  return (view.trajectoryUeIds?.includes(device) ?? false) || view.playbackRxId === device;
+}

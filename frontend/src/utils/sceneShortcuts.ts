@@ -80,6 +80,9 @@ export interface DeleteKeyInput {
   repeat?: boolean;
   selectedDeviceId: string | null;
   selectedActorId: string | null;
+  /** The viewport does not draw the selected device (PR #4: a trajectory or
+   *  playback view shows a routed receiver as its route marker instead). */
+  selectionHiddenInViewport?: boolean;
 }
 
 export type DeleteTarget = { kind: "device" | "actor"; id: string } | null;
@@ -90,6 +93,9 @@ export function deleteKeyTarget(input: DeleteKeyInput): DeleteTarget {
   if (input.hasModifier || input.repeat === true || input.dialogOpen) return null;
   if (!modeShowsInspector(input.mode)) return null;
   if (input.target !== "viewport" && input.target !== "scene-tree") return null;
+  // A key press never acts on a selection you cannot see: in the viewport a
+  // hidden device is not shown; the scene tree still shows its row.
+  if (input.target === "viewport" && input.selectionHiddenInViewport === true) return null;
   if (input.selectedDeviceId) return { kind: "device", id: input.selectedDeviceId };
   if (input.selectedActorId) return { kind: "actor", id: input.selectedActorId };
   return null;

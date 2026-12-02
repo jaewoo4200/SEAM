@@ -19,6 +19,8 @@ import {
   historyShortcut,
 } from "./utils/sceneShortcuts";
 import { visibleToast } from "./utils/toastView";
+import { viewportMotion } from "./communicationRays";
+import { selectionHiddenInViewport } from "./utils/motionLayers";
 
 /** How long a success notice and the deletion's Undo offer stay up. */
 const NOTICE_TIMEOUT_MS = 5000;
@@ -120,6 +122,7 @@ export default function App() {
         repeat: e.repeat,
         selectedDeviceId: state.selectedDeviceId,
         selectedActorId: state.selectedActorId,
+        selectionHiddenInViewport: selectionHiddenInViewport(viewportMotion(state), state),
       });
       if (!del) return;
       e.preventDefault();

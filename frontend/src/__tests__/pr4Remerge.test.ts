@@ -8,7 +8,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { sceneAfterSolve } from "../utils/sceneRefresh";
-import { historyStepMotion } from "../utils/motionLayers";
+import { historyStepMotion, selectionHiddenInViewport } from "../utils/motionLayers";
+import { deleteKeyTarget } from "../utils/sceneShortcuts";
+import type { DeleteKeyInput } from "../utils/sceneShortcuts";
 import type { EntityChange, Scene, SceneChangeSummary } from "../types/api";
 
 function scene(revision: number | null, over: Partial<Scene> = {}): Scene {
@@ -110,4 +112,56 @@ test("every step drops preview poses and pose rays of the replaced scene", () =>
   // No device or actor changed: the motion view and its rays stay.
   assert.equal("showTrajectoryRays" in patch, false);
   assert.equal(refreshPaths, false);
+});
+
+// ------------------------------------------- point 5: Delete key
+
+function delInput(over: Partial<DeleteKeyInput> = {}): DeleteKeyInput {
+  return {
+    key: "Delete", mode: "visual", target: "viewport", dialogOpen: false,
+    hasModifier: false, repeat: false, selectedDeviceId: "rx_001", selectedActorId: null,
+    ...over,
+  };
+}
+
+test("Delete in the viewport never removes a receiver the route view hides", () => {
+  // A trajectory view draws the routed RX as a route marker; its authored
+  // marker (and the selection gizmo) is not shown in the viewport.
+  assert.equal(deleteKeyTarget(delInput({ selectionHiddenInViewport: true })), null);
+});
+
+test("Delete from the scene tree still removes it: the selected row is shown there", () => {
+  assert.deepEqual(
+    deleteKeyTarget(delInput({ target: "scene-tree", selectionHiddenInViewport: true })),
+    { kind: "device", id: "rx_001" },
+  );
+});
+
+test("a shown selection deletes from the viewport as before", () => {
+  assert.deepEqual(deleteKeyTarget(delInput()), { kind: "device", id: "rx_001" });
+  assert.deepEqual(
+    deleteKeyTarget(delInput({ selectionHiddenInViewport: false })),
+    { kind: "device", id: "rx_001" },
+  );
+});
+
+test("which selection the viewport hides in each motion view", () => {
+  const sel = { selectedDeviceId: "rx_001", selectedActorId: null };
+  const none = { scenario: false, trajectoryUeIds: null, playbackRxId: null };
+  assert.equal(selectionHiddenInViewport(none, sel), false);
+  // UE trajectory: only the routed receivers are drawn as route markers.
+  assert.equal(selectionHiddenInViewport({ ...none, trajectoryUeIds: ["rx_001"] }, sel), true);
+  assert.equal(selectionHiddenInViewport({ ...none, trajectoryUeIds: ["rx_002"] }, sel), false);
+  // Playback: its receiver.
+  assert.equal(selectionHiddenInViewport({ ...none, playbackRxId: "rx_001" }, sel), true);
+  // Scenario: frame poses replace every authored device and actor marker.
+  assert.equal(selectionHiddenInViewport({ ...none, scenario: true }, sel), true);
+  assert.equal(
+    selectionHiddenInViewport({ ...none, scenario: true }, { selectedDeviceId: null, selectedActorId: "car" }),
+    true,
+  );
+  assert.equal(
+    selectionHiddenInViewport({ ...none, scenario: true }, { selectedDeviceId: null, selectedActorId: null }),
+    false,
+  );
 });

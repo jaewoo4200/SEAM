@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { api } from "./api/client";
 import { useAppStore, type AppState } from "./store/appStore";
 import { samplesForUe, trajectoryUeIds } from "./trajectoryUtils";
+import type { ViewportMotion } from "./utils/motionLayers";
 import type { PathResultSet, PlaybackResultSet, RayPath, ScenarioResultSet, SimulationConfig, TrajectoryResultSet, Vec3 } from "./types/api";
 
 type MotionResult = TrajectoryResultSet | ScenarioResultSet | PlaybackResultSet;
@@ -32,6 +33,29 @@ export function communicationRaySource(state: AppState): DisplayResult["kind"] {
   const moving = state.showTrajectoryRays || state.trajPlaying || state.trajFrame > 0 ||
     Object.keys(state.trajUeFrames).length > 0;
   return moving && state.trajectory?.samples.length ? "trajectory" : "paths";
+}
+
+/** Which motion view the viewport draws (Viewer3D): Results always, Visual
+ *  while Paths are shown with Auto update on. */
+export function motionViewActive(state: AppState) {
+  const inMotionView = state.mode === "results" ||
+    (state.mode === "visual" && state.showPaths && state.autoPaths);
+  const source = communicationRaySource(state);
+  return {
+    scenario: inMotionView && source === "scenario",
+    trajectory: inMotionView && source === "trajectory" && state.trajectory !== null,
+    playback: inMotionView && source === "playback" && state.playback !== null,
+  };
+}
+
+/** The viewport's motion view as utils/motionLayers.selectionHiddenInViewport reads it. */
+export function viewportMotion(state: AppState): ViewportMotion {
+  const active = motionViewActive(state);
+  return {
+    scenario: active.scenario,
+    trajectoryUeIds: active.trajectory ? trajectoryUeIds(state.trajectory) : null,
+    playbackRxId: active.playback ? state.playback?.rx_id ?? null : null,
+  };
 }
 
 // Older runs and independently computed UE tables may exceed the current TX cap.
