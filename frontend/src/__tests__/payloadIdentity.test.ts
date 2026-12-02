@@ -1,4 +1,4 @@
-﻿/**
+/**
  * UI stage 0 moves and collapses controls only: the request bodies the store
  * sends for paths, radio-map, scenario and beamforming solves, built from one
  * fixed store state, must stay byte-identical to the bodies of the base
