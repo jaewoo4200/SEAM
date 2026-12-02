@@ -89,7 +89,7 @@ import {
 import type { ViewportSettings } from "../viewportSettings";
 import { CONFIG_PRESETS } from "../configPresets";
 import type { ConfigPresetId } from "../configPresets";
-import { clampRect, loadPanelLayout, savePanelLayout } from "../panelLayout";
+import { clampRect, clearPanelLayout, loadPanelLayout, savePanelLayout } from "../panelLayout";
 import type { DockTarget, FloatRect, PanelLayout } from "../panelLayout";
 
 // Loaded once at store creation; normalization guards stale localStorage.
@@ -2262,12 +2262,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     resetPanelLayout: () => {
-      try {
-        localStorage.removeItem("stw.panelLayout.v1");
-      } catch {
-        // best-effort
-      }
-      const fresh = loadPanelLayout();
+      const fresh = clearPanelLayout();
       set({ panelLayout: fresh.layout, panelZ: fresh.z });
     },
 

@@ -45,7 +45,9 @@ export const DOCKABLE_PANELS: { id: string; defaultDock: DockTarget; defaultColl
   { id: "channel", defaultDock: "right", defaultCollapsed: true },
 ];
 
-const KEY = "stw.panelLayout.v1";
+/** localStorage key of the layout (kept at v1: new fields are normalized). */
+export const PANEL_LAYOUT_KEY = "stw.panelLayout.v1";
+const KEY = PANEL_LAYOUT_KEY;
 export const FLOAT_MIN_W = 260;
 export const FLOAT_MIN_H = 140;
 
@@ -119,6 +121,18 @@ export function loadPanelLayout(): PanelLayoutState {
   } catch {
     return normalizePanelLayout(null);
   }
+}
+
+/** "Reset panel layout": forget the stored layout and return the defaults a
+ *  fresh profile gets (every card docked right, all but Metrics collapsed,
+ *  float rects cascaded). Blocked storage still yields the defaults. */
+export function clearPanelLayout(): PanelLayoutState {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked: the defaults apply to this session only.
+  }
+  return normalizePanelLayout(null);
 }
 
 export function savePanelLayout(state: PanelLayoutState): void {

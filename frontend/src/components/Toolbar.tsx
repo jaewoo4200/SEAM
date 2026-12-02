@@ -1678,6 +1678,7 @@ function PanelsMenu() {
   const layout = useAppStore((s) => s.panelLayout);
   const setPanelDock = useAppStore((s) => s.setPanelDock);
   const raisePanel = useAppStore((s) => s.raisePanel);
+  const resetPanelLayout = useAppStore((s) => s.resetPanelLayout);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
@@ -1748,6 +1749,18 @@ function PanelsMenu() {
               </div>
             );
           })}
+          <div className="panels-row panels-reset" role="menuitem">
+            <button
+              className="panels-row-main"
+              title="Dock every panel back to the right sidebar, Metrics expanded and the others collapsed (forgets the saved layout)"
+              onClick={() => {
+                resetPanelLayout();
+                setOpen(false);
+              }}
+            >
+              <span className="panels-row-title">Reset panel layout</span>
+            </button>
+          </div>
         </div>
       )}
     </span>

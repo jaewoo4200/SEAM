@@ -382,6 +382,11 @@ h4 {
   border-color: var(--accent);
   color: var(--accent);
 }
+.panels-reset {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-light);
+}
 
 /* --------------------------------------------------------- scene tree */
 
