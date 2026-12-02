@@ -57,6 +57,7 @@ import type {
   Vec3,
 } from "../types/api";
 import { dopplerColor, sensingDopplerRange } from "../utils/dopplerColor";
+import { radioMapMetricLabel } from "../utils/radioMapMetric";
 import { ASSOCIATION_METHODS, TRACK_FILTERS } from "../types/api";
 import {
   formatSensingChip,
@@ -5387,11 +5388,7 @@ export default function ResultExplorer() {
                 {" "}
                 · radio map <span className="mono">{radioMap.result_id}</span>
                 {" · "}
-                {radioMap.metric === "sinr_db"
-                  ? "SINR (dB)"
-                  : radioMap.metric === "rss_dbm"
-                    ? "RSS (dBm)"
-                    : "Path gain (dB)"}
+                {radioMapMetricLabel(radioMap.metric).title}
               </>
             )}
           </div>

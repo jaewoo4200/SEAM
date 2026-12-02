@@ -22,6 +22,7 @@ import { IsacBeamLobes } from "./IsacOverlay";
 import SensingOverlay, { SensingDopplerLegend, SensingEchoLines } from "./SensingOverlay";
 import { captureAgentViews } from "./AgentCapture";
 import { sensingDopplerRange } from "../utils/dopplerColor";
+import { radioMapMetricLabel } from "../utils/radioMapMetric";
 import {
   estimateTrackSegments,
   filteredTrackSegments,
@@ -3647,8 +3648,7 @@ function RadioMapLegend({ radioMap }: { radioMap: RadioMapResultSet }) {
   const stops = Array.from({ length: 11 }, (_, i) =>
     radioMapCss(i / 10, viewport.rmColormap),
   ).join(", ");
-  const unit = radioMap.metric === "rss_dbm" ? "dBm" : "dB";
-  const label = radioMap.metric === "rss_dbm" ? "RSS" : "Path gain";
+  const { name: label, unit } = radioMapMetricLabel(radioMap.metric);
   return (
     <div className="radiomap-legend">
       <div className="radiomap-legend-title">{label}</div>
