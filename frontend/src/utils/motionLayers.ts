@@ -41,7 +41,20 @@ function entitiesChanged(change: SceneChangeSummary): boolean {
  * Auto update of the rays (it runs only when Auto update is on).
  */
 export function historyStepMotion(change: SceneChangeSummary) {
-  const moved = entitiesChanged(change);
+  return sceneChangeMotion(entitiesChanged(change));
+}
+
+/**
+ * The motion part of deleting devices or actors (scene tree, Delete key,
+ * Clear): the same as an undo that removes them. The motion views draw their
+ * receivers and actors from the result, never from `scene.devices`, so they
+ * would keep showing the deleted ones; pose rays may run from or to them.
+ */
+export function deletionMotion() {
+  return sceneChangeMotion(true);
+}
+
+function sceneChangeMotion(moved: boolean) {
   return {
     patch: {
       visualPosePaths: null,

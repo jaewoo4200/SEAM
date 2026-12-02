@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { sceneAfterSolve } from "../utils/sceneRefresh";
-import { historyStepMotion, selectionHiddenInViewport } from "../utils/motionLayers";
+import { deletionMotion, historyStepMotion, selectionHiddenInViewport } from "../utils/motionLayers";
 import { deleteKeyTarget } from "../utils/sceneShortcuts";
 import type { DeleteKeyInput } from "../utils/sceneShortcuts";
 import type { EntityChange, Scene, SceneChangeSummary } from "../types/api";
@@ -135,6 +135,20 @@ test("Delete from the scene tree still removes it: the selected row is shown the
     deleteKeyTarget(delInput({ target: "scene-tree", selectionHiddenInViewport: true })),
     { kind: "device", id: "rx_001" },
   );
+});
+
+test("deleting a device or actor leaves the motion views, as the undo of that change does", () => {
+  // A trajectory / playback view draws its routed receiver from the result,
+  // never from scene.devices: deleting it from the scene tree must not leave
+  // a moving marker (and its rays) of a receiver that no longer exists.
+  const deleted = deletionMotion();
+  assert.equal(deleted.patch.showTrajectoryRays, false);
+  assert.equal(deleted.patch.showPlayback, false);
+  assert.equal(deleted.patch.showScenario, false);
+  assert.equal(deleted.patch.visualPosePaths, null);
+  assert.equal(deleted.refreshPaths, true);
+  const undone = historyStepMotion(change({ devices: entity({ removed: ["rx_001"], removed_count: 1 }) }));
+  assert.deepEqual(deleted, undone);
 });
 
 test("a shown selection deletes from the viewport as before", () => {

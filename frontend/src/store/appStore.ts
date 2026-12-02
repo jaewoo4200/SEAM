@@ -71,7 +71,7 @@ import type {
 import { trajectorySteps } from "../trajectoryUtils";
 import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
 import { sceneAfterSolve } from "../utils/sceneRefresh";
-import { historyStepMotion, motionLayers } from "../utils/motionLayers";
+import { deletionMotion, historyStepMotion, motionLayers } from "../utils/motionLayers";
 import type { UndoOffer } from "../utils/toastView";
 import type { HistoryDirection } from "../utils/historyNotice";
 import {
@@ -1230,6 +1230,18 @@ export const useAppStore = create<AppState>()((set, get) => {
     // Auto update follows the restored poses (a no-op while it is off); its
     // rays show in the Visual tab too, as after a viewport move.
     visualPoseEpoch = motion.refreshPaths && autoEnabled("paths") ? epoch : null;
+    if (motion.refreshPaths) scheduleAuto("paths");
+  }
+
+  /** After devices or actors were deleted: leave the motion views (they draw
+   *  routed receivers and actors from the result, not from the scene) and
+   *  drop pose rays, as the undo of the same change does (applyHistoryStep);
+   *  Auto update then retraces the rays for the remaining devices. */
+  function afterEntityRemoval(): void {
+    const motion = deletionMotion();
+    set(motion.patch);
+    afterSceneEdit();
+    visualPoseEpoch = motion.refreshPaths && autoEnabled("paths") ? get().sceneEpoch : null;
     if (motion.refreshPaths) scheduleAuto("paths");
   }
 
@@ -3829,22 +3841,28 @@ export const useAppStore = create<AppState>()((set, get) => {
       const scene = get().scene;
       if (!scene) return;
       const devices = scene.devices.filter((d) => d.id !== deviceId);
+      let removed = false;
       await run(`Removing ${deviceId}…`, async () => {
         await putSceneAndRefresh({ ...scene, devices });
+        removed = true;
         if (get().selectedDeviceId === deviceId) set({ selectedDeviceId: null });
         noticeRemoved(deviceId);
       });
-      afterSceneEdit();
+      if (removed) afterEntityRemoval();
+      else afterSceneEdit();
     },
 
     clearDevices: async () => {
       const scene = get().scene;
       if (!scene || scene.devices.length === 0) return;
+      let removed = false;
       await run("Clearing radio devices…", async () => {
         await putSceneAndRefresh({ ...scene, devices: [] });
+        removed = true;
         set({ selectedDeviceId: null, notice: "Cleared all radio devices" });
       });
-      afterSceneEdit();
+      if (removed) afterEntityRemoval();
+      else afterSceneEdit();
     },
 
     // ---------------------------------------------------- actor editing
@@ -4016,12 +4034,15 @@ export const useAppStore = create<AppState>()((set, get) => {
       const scene = get().scene;
       if (!scene) return;
       const actors = scene.actors.filter((a) => a.id !== actorId);
+      let removed = false;
       await run(`Removing ${actorId}…`, async () => {
         await putSceneAndRefresh({ ...scene, actors });
+        removed = true;
         if (get().selectedActorId === actorId) set({ selectedActorId: null });
         noticeRemoved(actorId);
       });
-      afterSceneEdit();
+      if (removed) afterEntityRemoval();
+      else afterSceneEdit();
     },
 
     // ---------------------------------------------------- viewer filters
