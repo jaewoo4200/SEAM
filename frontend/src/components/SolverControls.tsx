@@ -315,25 +315,7 @@ function GlobalSection() {
   const setPathsConfig = useAppStore((s) => s.setPathsConfig);
   const setRadioMapConfig = useAppStore((s) => s.setRadioMapConfig);
   const busy = useAppStore((s) => s.busy);
-  const runBeamforming = useAppStore((s) => s.runBeamforming);
-  const projectId = useAppStore((s) => s.projectId);
-  const bfTxRows = useAppStore((s) => s.bfTxRows);
-  const bfTxCols = useAppStore((s) => s.bfTxCols);
-  const bfRxRows = useAppStore((s) => s.bfRxRows);
-  const bfRxCols = useAppStore((s) => s.bfRxCols);
-  const setBeamArray = useAppStore((s) => s.setBeamArray);
-  const bfMode = useAppStore((s) => s.bfMode);
-  const bfSweepStartDeg = useAppStore((s) => s.bfSweepStartDeg);
-  const bfSweepStopDeg = useAppStore((s) => s.bfSweepStopDeg);
-  const bfSweepStepDeg = useAppStore((s) => s.bfSweepStepDeg);
-  const setBeamforming = useAppStore((s) => s.setBeamforming);
-  const autoBeamforming = useAppStore((s) => s.autoBeamforming);
-  const setAuto = useAppStore((s) => s.setAuto);
   const engines = useAppStore((s) => s.engines);
-  const liveMode = useAppStore((s) => s.liveMode);
-  const setLiveMode = useAppStore((s) => s.setLiveMode);
-  const sendScreenshot = useAppStore((s) => s.sendScreenshot);
-  const setSendScreenshot = useAppStore((s) => s.setSendScreenshot);
   const disabled = busy !== null;
 
   // Global fields live on both configs so backend/frequency/etc. stay in sync.
@@ -341,22 +323,6 @@ function GlobalSection() {
     setPathsConfig(p);
     setRadioMapConfig(p);
   };
-
-  // 16 is the upper bound BeamformingRequest accepts, and the ULA size the
-  // DeepVerse-style drive datasets are recorded with.
-  const arraySizes = [1, 2, 4, 8, 16];
-  const arraySelect = (
-    value: number,
-    onChange: (v: number) => void,
-  ) => (
-    <select value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
-      {arraySizes.map((n) => (
-        <option key={n} value={n}>
-          {n}
-        </option>
-      ))}
-    </select>
-  );
 
   const applyConfigPreset = useAppStore((s) => s.applyConfigPreset);
   const loadStoredConfig = useAppStore((s) => s.loadStoredConfig);
@@ -500,7 +466,64 @@ function GlobalSection() {
         onChange={(v) => patchBoth({ seed: v })}
         clamp={(v) => Math.max(0, Math.round(v))}
       />
+    </Section>
+  );
+}
 
+/** Beamforming array, mode, sweep, run button and Auto update: its own
+ *  collapsed section (UX audit 4.4; was a sub-heading inside Global). The
+ *  values live in the store (bf*), so collapsing changes nothing that is
+ *  sent; Auto update sits in the header like Paths and Radio map. */
+function BeamformingSection() {
+  const busy = useAppStore((s) => s.busy);
+  const runBeamforming = useAppStore((s) => s.runBeamforming);
+  const projectId = useAppStore((s) => s.projectId);
+  const bfTxRows = useAppStore((s) => s.bfTxRows);
+  const bfTxCols = useAppStore((s) => s.bfTxCols);
+  const bfRxRows = useAppStore((s) => s.bfRxRows);
+  const bfRxCols = useAppStore((s) => s.bfRxCols);
+  const setBeamArray = useAppStore((s) => s.setBeamArray);
+  const bfMode = useAppStore((s) => s.bfMode);
+  const bfSweepStartDeg = useAppStore((s) => s.bfSweepStartDeg);
+  const bfSweepStopDeg = useAppStore((s) => s.bfSweepStopDeg);
+  const bfSweepStepDeg = useAppStore((s) => s.bfSweepStepDeg);
+  const setBeamforming = useAppStore((s) => s.setBeamforming);
+  const autoBeamforming = useAppStore((s) => s.autoBeamforming);
+  const setAuto = useAppStore((s) => s.setAuto);
+  const disabled = busy !== null;
+
+  // 16 is the upper bound BeamformingRequest accepts, and the ULA size the
+  // DeepVerse-style drive datasets are recorded with.
+  const arraySizes = [1, 2, 4, 8, 16];
+  const arraySelect = (
+    value: number,
+    onChange: (v: number) => void,
+  ) => (
+    <select value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+      {arraySizes.map((n) => (
+        <option key={n} value={n}>
+          {n}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <Section
+      title="Beamforming"
+      defaultOpen={false}
+      actions={
+        <label className="solver-auto">
+          <input
+            type="checkbox"
+            checked={autoBeamforming}
+            disabled={disabled}
+            onChange={(e) => setAuto("beamforming", e.target.checked)}
+          />
+          Auto update
+        </label>
+      }
+    >
       <div className="solver-subhead">Beamforming array</div>
       <div className="solver-array-grid">
         <span className="solver-array-label">TX rows × cols</span>
@@ -566,18 +589,26 @@ function GlobalSection() {
         >
           Beamforming
         </button>
-        <label className="solver-auto">
-          <input
-            type="checkbox"
-            checked={autoBeamforming}
-            disabled={disabled}
-            onChange={(e) => setAuto("beamforming", e.target.checked)}
-          />
-          Auto update
-        </label>
       </div>
+    </Section>
+  );
+}
 
-      <div className="solver-subhead">Live &amp; AI</div>
+/** Live sync and "Attach viewport to AI": a collapsed section of their own
+ *  (were a sub-heading inside Global). The header shows the LIVE badge while
+ *  Live sync polls, so the background refresh stays visible when closed. */
+function LiveAiSection() {
+  const projectId = useAppStore((s) => s.projectId);
+  const liveMode = useAppStore((s) => s.liveMode);
+  const setLiveMode = useAppStore((s) => s.setLiveMode);
+  const sendScreenshot = useAppStore((s) => s.sendScreenshot);
+  const setSendScreenshot = useAppStore((s) => s.setSendScreenshot);
+  return (
+    <Section
+      title="Live & AI"
+      defaultOpen={false}
+      actions={liveMode ? <span className="live-badge">LIVE</span> : undefined}
+    >
       <label className="solver-check">
         <input
           type="checkbox"
@@ -814,6 +845,8 @@ export default function SolverControls() {
       <GlobalSection />
       <PathsSection />
       <RadioMapSection />
+      <BeamformingSection />
+      <LiveAiSection />
       <div className="panel-actions">
         <button
           disabled={!projectId || busy !== null}

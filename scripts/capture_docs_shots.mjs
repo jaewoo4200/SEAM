@@ -332,6 +332,8 @@ const SHOTS = [
         await st.runBeamforming();
         window.__stwStore.setState({ showBeamforming: true, showRadioMap: false });
       });
+      // Beamforming (array, mode, sweep) is its own collapsed section.
+      await expandSection(page, "Beamforming");
       await autoFrame(page, { az: -2.0, el: 0.5, pad: 0.95 });
     },
   },
