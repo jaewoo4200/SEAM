@@ -47,7 +47,7 @@ bash scripts/start.sh
 ## 2. 툴바
 
 ![Sample Demo 프로젝트의 Visual 모드: 왼쪽 씬 트리, 가운데 텍스처 3D 뷰포트, 툴바의 모드 탭과 상태칩](../images/01_visual_mode.png)
-*Sample Demo 프로젝트의 Visual 모드 — 씬 트리, 디바이스 `tx_001` / `rx_001`, 액터 `car_001` / `human_001`, 그리고 툴바.*
+*Sample Demo 프로젝트의 Visual 모드 — 씬 트리, 디바이스 일곱 개(`tx_001`, `rx_001`, `tx_001_rx`, `tx_002` / `tx_002_rx`, `tx_003` / `tx_003_rx`), 액터 `car_001` / `human_001` / `uav_001`, 그리고 툴바.*
 
 상단 툴바에는 왼쪽부터 다음이 있습니다:
 
@@ -69,7 +69,8 @@ bash scripts/start.sh
    | **Results** | 경로/라디오맵/빔포밍/채널 등 모든 시뮬레이션. |
 
 5. **Panels ▾** — 도킹 가능한 패널 전체를 현재 도킹 상태와 함께 나열합니다.
-   행을 클릭하면 플로팅됩니다([5절](#5-도킹-가능한-패널) 참고).
+   행을 클릭하면 플로팅됩니다. 마지막 행인 **Reset panel layout** 은 모든 패널을
+   원래 자리로 되돌립니다([5절](#5-도킹-가능한-패널) 참고).
 6. **Env** 셀렉트 — `Auto (indoor)`, `Indoor`, `Outdoor`. `Auto`로 두면
    앱이 환경을 추론해 그에 맞는 솔버 프리셋을 적용하고, 추론된 값이
    괄호 안에 표시됩니다.
@@ -79,6 +80,7 @@ bash scripts/start.sh
      `/api/health`가 이유를 알려 줍니다. UI를 익히는 단계에서는 `Mock only`로
      충분합니다.
    - 제공자 이름(예: `rule_based`) / **AI off** — 활성화된 AI 제안 제공자.
+     옆의 **⚙** 버튼은 AI 설정(LM Studio / Ollama 엔드포인트와 기본 모델)을 엽니다.
 8. **Actions ▾** (Validate, Compile RF, Beamforming, Sensing solve, Export
    RFData, Channel dataset (.npz), Sensing dataset (.npz), AODT export
    (parquet), AODT import (parquet), Delete project…)와 파란 **Simulate paths**
@@ -184,8 +186,11 @@ trajectory, scenario, playback 보기가 디바이스나 액터를 원래 마커
 ## 5. 도킹 가능한 패널
 
 결과 패널(Metrics dashboard, Channel analysis, UE trajectory, Scenario
-playback, ML dataset)은 포토 에디터 스타일로 도킹할 수 있습니다. 각 패널
-헤더 오른쪽의 작은 버튼으로 옮깁니다:
+playback, ML dataset)은 포토 에디터 스타일로 도킹할 수 있습니다. Results 탭의
+오른쪽 사이드바에서 Simulation·Results 패널 아래에 놓입니다. 새 브라우저
+프로필에서는 **Metrics dashboard** 만 펼쳐진 채로 시작하고 나머지는 접혀
+있으므로, 패널 헤더 왼쪽의 **▸** 를 눌러 펼치세요(**▾** 를 누르면 다시 접힙니다).
+펼친 상태는 브라우저가 기억합니다. 각 패널 헤더 오른쪽의 작은 버튼으로 옮깁니다:
 
 - **◧ / ◨** — 왼쪽/오른쪽 사이드바로 도킹.
 - **⧉** — 뷰포트 위에 뜨는 **플로팅 창**으로 분리. 헤더를 드래그해 옮기고,
@@ -195,7 +200,9 @@ playback, ML dataset)은 포토 에디터 스타일로 도킹할 수 있습니�
 패널을 띄워 두면 Visual 모드에서 씬을 편집하는 동안에도 계속 보입니다.
 툴바의 **Panels ▾** 메뉴로는 어느 모드에서든 모든 패널에 접근할 수
 있습니다: 행을 클릭하면 플로팅되고(이미 떠 있으면 앞으로 가져옴), 행 옆의
-◧/◨ 버튼으로 다시 도킹합니다.
+◧/◨ 버튼으로 다시 도킹합니다. 패널이 어디 있는지 찾을 수 없게 되면 메뉴 맨 아래의
+**Reset panel layout** 을 고르세요. 모든 패널이 오른쪽 사이드바로 돌아가고,
+Metrics는 펼쳐지고 나머지는 접힙니다.
 
 ---
 

@@ -166,7 +166,7 @@ bash scripts/start.sh</code></pre>
 
     <h2 id="2-the-toolbar">2. The toolbar</h2>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/01_visual_mode.png" alt="Visual mode with the Sample Demo project: scene tree on the left, textured 3D viewport in the middle, mode tabs and status chips in the toolbar"><figcaption>Visual mode on the Sample Demo project — scene tree, devices <code>tx_001</code> / <code>rx_001</code>, actors <code>car_001</code> / <code>human_001</code>, and the toolbar.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/01_visual_mode.png" alt="Visual mode with the Sample Demo project: scene tree on the left, textured 3D viewport in the middle, mode tabs and status chips in the toolbar"><figcaption>Visual mode on the Sample Demo project — scene tree, the seven devices (<code>tx_001</code>, <code>rx_001</code>, <code>tx_001_rx</code>, <code>tx_002</code> / <code>tx_002_rx</code>, <code>tx_003</code> / <code>tx_003_rx</code>), the actors <code>car_001</code> / <code>human_001</code> / <code>uav_001</code>, and the toolbar.</figcaption></figure>
 
     <p>From left to right, the top toolbar shows:</p>
 
@@ -194,7 +194,8 @@ bash scripts/start.sh</code></pre>
         </table>
       </li>
       <li><b>Panels ▾</b> — lists every dockable panel with its current dock state;
-        click a row to float it (see <a href="#5-dockable-panels">section 5</a>).</li>
+        click a row to float it. The last row, <b>Reset panel layout</b>, puts every
+        panel back (see <a href="#5-dockable-panels">section 5</a>).</li>
       <li>The <b>Env</b> select — <code>Auto (indoor)</code>, <code>Indoor</code>, or <code>Outdoor</code>. On
         <code>Auto</code> the app infers the environment and applies matching solver
         presets; the inferred value shows in parentheses.</li>
@@ -205,7 +206,8 @@ bash scripts/start.sh</code></pre>
             CPU; <code>/api/health</code> says why when it does not). <code>Mock only</code> is fine for
             learning the UI.</li>
           <li>Provider name (e.g. <code>rule_based</code>) / <b>AI off</b> — which AI suggestion
-            provider is active.</li>
+            provider is active. The <b>⚙</b> button next to it opens the AI settings
+            (LM Studio / Ollama endpoint and default model).</li>
         </ul>
       </li>
       <li><b>Actions ▾</b> (Validate, Compile RF, Beamforming, Sensing solve, Export
@@ -329,8 +331,12 @@ bash scripts/start.sh</code></pre>
     <h2 id="5-dockable-panels">5. Dockable panels</h2>
 
     <p>Result panels (Metrics dashboard, Channel analysis, UE trajectory,
-    Scenario playback, ML dataset) are dockable, photo-editor style. Small
-    buttons on the right of each panel header move it:</p>
+    Scenario playback, ML dataset) are dockable, photo-editor style. They sit
+    in the right sidebar of the Results tab, below the Simulation and Results
+    panels. On a new browser profile only the <b>Metrics dashboard</b> starts
+    expanded; the others start collapsed, so click the <b>▸</b> at the left of a
+    panel header to open it (<b>▾</b> closes it again). The browser remembers what
+    you open. Small buttons on the right of each panel header move it:</p>
 
     <ul>
       <li><b>◧ / ◨</b> — dock to the left / right sidebar.</li>
@@ -342,7 +348,9 @@ bash scripts/start.sh</code></pre>
     panel and it stays visible while you edit the scene in Visual mode. The
     <b>Panels ▾</b> toolbar menu reaches every panel from any mode: clicking a
     row floats it (or focuses it if already floating), and the ◧/◨ buttons
-    next to each row dock it back.</p>
+    next to each row dock it back. If a panel ends up somewhere you cannot find,
+    pick <b>Reset panel layout</b> at the bottom of the menu: every panel docks back
+    to the right sidebar, with Metrics expanded and the others collapsed.</p>
 
     <h2 id="where-to-go-next">Where to go next</h2>
 

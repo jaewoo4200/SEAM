@@ -47,7 +47,7 @@ assumes the dev URL, but the packaged app looks identical.
 ## 2. The toolbar
 
 ![Visual mode with the Sample Demo project: scene tree on the left, textured 3D viewport in the middle, mode tabs and status chips in the toolbar](../images/01_visual_mode.png)
-*Visual mode on the Sample Demo project — scene tree, devices `tx_001` / `rx_001`, actors `car_001` / `human_001`, and the toolbar.*
+*Visual mode on the Sample Demo project — scene tree, the seven devices (`tx_001`, `rx_001`, `tx_001_rx`, `tx_002` / `tx_002_rx`, `tx_003` / `tx_003_rx`), the actors `car_001` / `human_001` / `uav_001`, and the toolbar.*
 
 From left to right, the top toolbar shows:
 
@@ -70,7 +70,8 @@ From left to right, the top toolbar shows:
    | **Results** | All simulations: paths, radio map, beamforming, channel, … |
 
 5. **Panels ▾** — lists every dockable panel with its current dock state;
-   click a row to float it (see [section 5](#5-dockable-panels)).
+   click a row to float it. The last row, **Reset panel layout**, puts every
+   panel back (see [section 5](#5-dockable-panels)).
 6. The **Env** select — `Auto (indoor)`, `Indoor`, or `Outdoor`. On
    `Auto` the app infers the environment and applies matching solver
    presets; the inferred value shows in parentheses.
@@ -80,7 +81,8 @@ From left to right, the top toolbar shows:
      CPU; `/api/health` says why when it does not). `Mock only` is fine for
      learning the UI.
    - Provider name (e.g. `rule_based`) / **AI off** — which AI suggestion
-     provider is active.
+     provider is active. The **⚙** button next to it opens the AI settings
+     (LM Studio / Ollama endpoint and default model).
 8. **Actions ▾** (Validate, Compile RF, Beamforming, Sensing solve, Export
    RFData, Channel dataset (.npz), Sensing dataset (.npz), AODT export
    (parquet), AODT import (parquet), Delete project…) and the blue
@@ -197,8 +199,12 @@ RF material, attached devices, and a waypoint trajectory editor.
 ## 5. Dockable panels
 
 Result panels (Metrics dashboard, Channel analysis, UE trajectory,
-Scenario playback, ML dataset) are dockable, photo-editor style. Small
-buttons on the right of each panel header move it:
+Scenario playback, ML dataset) are dockable, photo-editor style. They sit
+in the right sidebar of the Results tab, below the Simulation and Results
+panels. On a new browser profile only the **Metrics dashboard** starts
+expanded; the others start collapsed, so click the **▸** at the left of a
+panel header to open it (**▾** closes it again). The browser remembers what
+you open. Small buttons on the right of each panel header move it:
 
 - **◧ / ◨** — dock to the left / right sidebar.
 - **⧉** — detach as a **floating window** over the viewport; drag its
@@ -208,7 +214,9 @@ A floated panel survives mode-tab switches — float the Channel analysis
 panel and it stays visible while you edit the scene in Visual mode. The
 **Panels ▾** toolbar menu reaches every panel from any mode: clicking a
 row floats it (or focuses it if already floating), and the ◧/◨ buttons
-next to each row dock it back.
+next to each row dock it back. If a panel ends up somewhere you cannot find,
+pick **Reset panel layout** at the bottom of the menu: every panel docks back
+to the right sidebar, with Metrics expanded and the others collapsed.
 
 ---
 
