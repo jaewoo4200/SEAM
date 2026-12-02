@@ -61,6 +61,18 @@ described in the GitHub release notes.
   frames with `include_paths` carry the solver's per-path `doppler_hz`
   (v0.1.17: none). Mock solves have no comm-path Doppler, so their results
   do not change.
+- GUI, PR #4 with the v0.1.18 undo and Delete rules: an Undo or Redo that
+  adds, removes or changes a device or actor returns the viewport from a
+  UE trajectory, scenario or playback view to the static scene (as a
+  viewport move does), drops the preview poses and rays of the replaced
+  scene, and re-solves the rays when Auto update is on. The Delete key does
+  nothing in the viewport while such a view draws the selected device or
+  actor in place of its own marker; its scene-tree row still deletes it.
+- GUI: after a manual Compute paths the local scene is kept (the PR's way
+  to avoid a 409 on the next edit) only when the solve's own result
+  reference is the only change on the server; when another tab or a
+  script saved meanwhile, the server scene is loaded, so the next edit can
+  no longer overwrite that save.
 
 ### Fixed
 
