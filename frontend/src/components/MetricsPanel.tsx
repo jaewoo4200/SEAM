@@ -576,7 +576,7 @@ export default function MetricsPanel() {
     return (
       <div className="panel metrics-panel">
         <p className="hint">
-          Run a channel analysis (Channel panel → Analyze) to populate metrics;
+          Run a channel analysis (Channel analysis → Analyze) to populate metrics;
           trajectory charts appear after Simulate trajectory.
         </p>
       </div>

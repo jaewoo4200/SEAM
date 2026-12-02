@@ -5277,7 +5277,7 @@ export default function ResultExplorer() {
           onClick={() => void simulateRadioMap()}
           title="Compute a planar radio map (shown as a heatmap in the viewer)"
         >
-          Simulate radio map
+          Compute radio map
         </button>
         <button
           disabled={!projectId || busy !== null}

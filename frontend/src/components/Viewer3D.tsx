@@ -2419,7 +2419,7 @@ function ViewerHotkeys() {
           // is disabled, so the hotkey explains instead of silently flipping
           // an invisible flag (audit finding).
           if (!useAppStore.getState().radioMap) {
-            useAppStore.setState({ notice: "No radio map yet — run Simulate radio map first" });
+            useAppStore.setState({ notice: "No radio map yet — run Compute radio map first" });
             break;
           }
           toggleOverlay("radioMap");
