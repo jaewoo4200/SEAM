@@ -112,7 +112,8 @@ Studio builds on the same Sionna RT engine and adds:
   typing coordinates; scene bounds (`GET /scene/bounds`) pre-fill sensible
   defaults, confirmed with a dotted-line preview.
 - **Dockable panels** — move panels between sidebars or float them over the
-  viewport (◧/◨/⧉); a "Panels" launcher opens any panel from any mode.
+  viewport (◧/◨/⧉); a "Panels" launcher opens any panel from any mode, and its
+  **Reset panel layout** row puts them all back.
 - **Metrics dashboard + paper-ready export** — link KPIs (RSS/RSRP/RSSI/RSRQ/
   SNR/Shannon capacity/delay spread/Doppler…) and CIR·CFR·Doppler·path-loss
   charts in one panel; every figure is white-background Times New Roman with
