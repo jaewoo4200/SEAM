@@ -20,11 +20,15 @@ const STORED_PREFIX = "stored:";
 export function Section({
   title,
   actions,
+  collapsedActions,
   defaultOpen = true,
   children,
 }: {
   title: string;
   actions?: ReactNode;
+  /** Header content shown only while the section is collapsed (a status
+   *  the open body already shows, e.g. the LIVE badge). */
+  collapsedActions?: ReactNode;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -36,7 +40,12 @@ export function Section({
           <span className="caret">{open ? "▾" : "▸"}</span>
           {title}
         </button>
-        {actions && <span className="solver-section-actions">{actions}</span>}
+        {(actions || (!open && collapsedActions)) && (
+          <span className="solver-section-actions">
+            {actions}
+            {!open && collapsedActions}
+          </span>
+        )}
       </div>
       {/* display:none (not unmount), like PanelHost: a collapsed section
           keeps its fields' local text and anything they start. */}
@@ -612,7 +621,8 @@ function LiveAiSection() {
     <Section
       title="Live & AI"
       defaultOpen={false}
-      actions={liveMode ? <span className="live-badge">LIVE</span> : undefined}
+      // Only while collapsed: the open body shows LIVE next to Live sync.
+      collapsedActions={liveMode ? <span className="live-badge">LIVE</span> : undefined}
     >
       <label className="solver-check">
         <input
