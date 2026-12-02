@@ -18,7 +18,8 @@ come from the mock solver, which is fine for testing pipelines).
 The dataset generator lives in the **ML dataset** panel (its header renders as
 `ML DATASET`). You can reach it two ways:
 
-- **Results** mode — it is one of the dockable cards on the right.
+- **Results** mode — it is one of the dockable cards on the right. On a new
+  browser profile it starts collapsed: click **▸** in its header to open it.
 - From any mode via the toolbar **Panels ▾** menu — click the **ML dataset**
   row to float it over the viewport, or dock it left/right with the **◧ / ◨**
   buttons. A floated panel stays visible when you switch modes.
@@ -113,8 +114,10 @@ not the project's first stored config; over the API (`POST
 /api/projects/{project_id}/export/rfdata`) a `config_id` or an inline `config`
 overrides it.
 
-After the export, a dismissible row appears in **Results** — *"Exported RFData
-to `export/rfdata`"* — with a download link per file, so you don't have to dig
+After the export, a dismissible row — *"Exported RFData
+to `export/rfdata`"* — appears in the **Exports** section at the bottom of
+the **Results** panel (the section starts collapsed; its header then reads
+*Exports · 1 ready*), with a download link per file, so you don't have to dig
 through the project folder.
 
 ### AODT results-schema export
@@ -199,7 +202,8 @@ use the toolbar: **Actions ▾ → Channel dataset (.npz)**. It writes
 The UE grid is chosen for you: the **latest stored trajectory run** if the
 project has one (many UE rows), otherwise the scene's **receiver devices** —
 which is exactly what a UE list imported through `POST /import/devices` lands
-in. The transient notice and the dismissible **Results** row both say which grid
+in. The transient notice and the dismissible row in the **Exports** section of
+the **Results** panel both say which grid
 was used, together with the link count. Because the export runs one paths solve
 per UE, it reports progress in the solve-progress card and is cancellable.
 

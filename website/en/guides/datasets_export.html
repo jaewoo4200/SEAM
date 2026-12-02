@@ -146,7 +146,8 @@ footer{border-top:1px solid var(--line)}
     <code>ML DATASET</code>). You can reach it two ways:</p>
 
     <ul>
-      <li><b>Results</b> mode — it is one of the dockable cards on the right.</li>
+      <li><b>Results</b> mode — it is one of the dockable cards on the right. On a new
+        browser profile it starts collapsed: click <b>▸</b> in its header to open it.</li>
       <li>From any mode via the toolbar <b>Panels ▾</b> menu — click the <b>ML dataset</b>
         row to float it over the viewport, or dock it left/right with the <b>◧ / ◨</b>
         buttons. A floated panel stays visible when you switch modes.</li>
@@ -252,8 +253,10 @@ footer{border-top:1px solid var(--line)}
     not the project's first stored config; over the API (<code>POST /api/projects/{project_id}/export/rfdata</code>) a <code>config_id</code> or an inline <code>config</code>
     overrides it.</p>
 
-    <p>After the export, a dismissible row appears in <b>Results</b> — <em>"Exported RFData
-    to <code>export/rfdata</code>"</em> — with a download link per file, so you don't have to dig
+    <p>After the export, a dismissible row — <em>"Exported RFData
+    to <code>export/rfdata</code>"</em> — appears in the <b>Exports</b> section at the bottom of
+    the <b>Results</b> panel (the section starts collapsed; its header then reads
+    <em>Exports · 1 ready</em>), with a download link per file, so you don't have to dig
     through the project folder.</p>
 
     <h3 id="aodt-results-schema-export">AODT results-schema export</h3>
@@ -336,7 +339,8 @@ footer{border-top:1px solid var(--line)}
     <p>The UE grid is chosen for you: the <b>latest stored trajectory run</b> if the
     project has one (many UE rows), otherwise the scene's <b>receiver devices</b> —
     which is exactly what a UE list imported through <code>POST /import/devices</code> lands
-    in. The transient notice and the dismissible <b>Results</b> row both say which grid
+    in. The transient notice and the dismissible row in the <b>Exports</b> section of
+    the <b>Results</b> panel both say which grid
     was used, together with the link count. Because the export runs one paths solve
     per UE, it reports progress in the solve-progress card and is cancellable.</p>
 
