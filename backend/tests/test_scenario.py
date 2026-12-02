@@ -644,3 +644,98 @@ def test_routed_receiver_orientation_reaches_solver_inputs_frames(tmp_path):
     ]
     assert used == [[0.0, 0.0, 0.0], [90.0, 0.0, 0.0], [90.0, 0.0, 0.0]]
     assert recorded == {0: [0.0, 0.0, 0.0], 1: [90.0, 0.0, 0.0], 2: [90.0, 0.0, 0.0]}
+
+
+# ------------------------------------------- PR #4 x v0.1.18 scene bookkeeping
+
+
+def _scene_state(client, base):
+    scene = client.get(f"{base}/scene").json()
+    history = client.get(f"{base}/scene/history").json()
+    refs = [r["result_id"] for r in scene["result_sets"]]
+    authored = {k: v for k, v in scene.items() if k not in ("result_sets", "revision")}
+    return scene["revision"], refs, authored, (history["depth"], history["redo_depth"])
+
+
+def test_pr4_solves_write_refs_under_the_lock_and_add_no_undo_step(api_client, monkeypatch):
+    # v0.1.18: every result-reference write goes through
+    # ProjectStore.update_result_sets (scene lock, no undo step). The PR's
+    # routed scenario, frame-rays and preview solves must keep to that.
+    from seam_studio.services.project_store import ProjectStore
+
+    client, _root = api_client
+    base = "/api/projects/scenario_test"
+    calls = {"refs": 0, "save": 0}
+    real_refs, real_save = ProjectStore.update_result_sets, ProjectStore.save_scene
+
+    def spy_refs(self, *args, **kwargs):
+        calls["refs"] += 1
+        return real_refs(self, *args, **kwargs)
+
+    def spy_save(self, *args, **kwargs):
+        calls["save"] += 1
+        return real_save(self, *args, **kwargs)
+
+    monkeypatch.setattr(ProjectStore, "update_result_sets", spy_refs)
+    monkeypatch.setattr(ProjectStore, "save_scene", spy_save)
+    rev0, refs0, authored0, depth0 = _scene_state(client, base)
+
+    route = client.post(f"{base}/simulate/trajectory", json={
+        **MOCK_CFG, "ue_id": "rx_001", "start_m": [8, 0, 1.5], "end_m": [8, 4, 1.5],
+        "num_points": 2, "dt_s": 0.5,
+    })
+    assert route.status_code == 200, route.text
+    scenario = client.post(f"{base}/simulate/scenario", json={
+        **MOCK_CFG, "num_frames": 3, "dt_s": 0.25, "include_paths": False,
+        "trajectory_result_id": route.json()["result_id"],
+    })
+    assert scenario.status_code == 200, scenario.text
+    rev1, refs1, authored1, depth1 = _scene_state(client, base)
+    assert calls == {"refs": 2, "save": 0}
+    assert refs1 == refs0 + [route.json()["result_id"], scenario.json()["result_id"]]
+    assert authored1 == authored0 and depth1 == depth0 and rev1 > rev0
+
+    rays = client.post(
+        f"{base}/results/scenario/{scenario.json()['result_id']}/frame-rays", json={}
+    )
+    assert rays.status_code == 200, rays.text
+    preview = client.post(f"{base}/simulate/paths", json={**MOCK_CFG, "persist": False})
+    assert preview.status_code == 200, preview.text
+    drag = client.post(f"{base}/simulate/paths", json={
+        **MOCK_CFG, "preview_move": {"kind": "device", "id": "rx_001", "position": [5, 5, 1.5]},
+    })
+    assert drag.status_code == 200, drag.text
+    assert drag.json()["result_id"] == "live_preview"
+    # Read-only routes: no write at all, so the revision does not move.
+    assert calls == {"refs": 2, "save": 0}
+    assert _scene_state(client, base) == (rev1, refs1, authored1, depth1)
+
+
+def test_pr4_returned_path_limit_is_authored_only_when_set(api_client):
+    # SimulationConfig.max_returned_paths_per_tx lives in simulation_configs,
+    # which is authored content: setting it is one undo step, while the unset
+    # default stays out of the dump so an untouched scene is no change.
+    from seam_studio.schemas.simulation import SimulationConfig
+
+    client, _root = api_client
+    base = "/api/projects/scenario_test"
+    assert "max_returned_paths_per_tx" not in SimulationConfig().model_dump(mode="json")
+    scene = client.get(f"{base}/scene").json()
+    scene["simulation_configs"] = [SimulationConfig(id="default").model_dump(mode="json")]
+    first = client.put(f"{base}/scene", json=scene)
+    assert first.status_code == 200, first.text
+    depth = client.get(f"{base}/scene/history").json()["depth"]
+
+    same = client.put(f"{base}/scene", json=first.json())
+    assert same.status_code == 200, same.text
+    assert client.get(f"{base}/scene/history").json()["depth"] == depth
+
+    edited = same.json()
+    edited["simulation_configs"][0]["max_returned_paths_per_tx"] = 5
+    put = client.put(f"{base}/scene", json=edited)
+    assert put.status_code == 200, put.text
+    assert client.get(f"{base}/scene/history").json()["depth"] == depth + 1
+    undo = client.post(f"{base}/scene/undo")
+    assert undo.status_code == 200, undo.text
+    assert "max_returned_paths_per_tx" not in undo.json()["scene"]["simulation_configs"][0]
+    assert undo.json()["change"]["fields_changed"] == ["simulation_configs"]
