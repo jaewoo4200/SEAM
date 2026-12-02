@@ -16,9 +16,10 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 bash scripts/start.sh
 ```
 
-> The **button/tab names in this tutorial are exactly the real UI labels** (e.g. `Compute paths`,
+> The **button/tab names in this tutorial are exactly the real UI labels** (e.g. `Simulate paths`,
 > `Beamforming`, `Analyze`, `Simulate scenario`). The entire flow works
 > with the Mock backend alone, so you can follow along without GPU/Sionna.
+> Several sections and panels start collapsed: click a title marked **▸** to open it.
 
 ---
 
@@ -31,7 +32,7 @@ project loads automatically. (In a source checkout you can also switch to `Lab R
 Check the two status chips on the right of the toolbar:
 
 - **Sionna** / **Mock only** — ray tracing backend availability.
-- Provider name / **AI off** — AI suggestion provider status.
+- Provider name / **AI off** — AI suggestion provider status (the **⚙** button next to it opens the AI settings).
 
 Even if both are Mock/off, you can complete the entire tutorial.
 
@@ -59,16 +60,24 @@ scroll wheel to zoom. Click the window (`window_01`) and the inspector shows the
 
 ### Dockable panels
 
-Small buttons on the right of each panel header let you rearrange panel layout:
+In **Results** mode the right sidebar holds the **Simulation** and **Results** panels and,
+below them, five dockable cards: **Metrics dashboard**, **Channel analysis**,
+**UE trajectory**, **Scenario playback** and **ML dataset**. On a new browser profile only
+Metrics dashboard starts expanded; click the **▸** at the left of a card header to open the
+others (**▾** closes it again). Small buttons on the right of each card header let you
+rearrange the layout:
 
 - **◧ / ◨** — move the panel to the left/right sidebar (dock to the other sidebar).
 - **⧉** — detach the panel into a **floating window (float)** hovering over the
   viewport. Press again to return it to the sidebar. Floating windows can be dragged around.
 
 A floated panel **stays put even when you switch mode tabs** — for example, you can
-float the Simulation panel and keep it visible while moving between Visual↔Results.
+float the Channel analysis panel and keep it visible while moving between Visual↔Results
+(the Simulation and Results panels themselves stay in the sidebar).
 Useful on a narrow screen when you want to lay out only the panels you need, or when
-you want to view a results table in a large floating window.
+you want to view a dataset list or channel charts in a large floating window. The toolbar
+**Panels ▾** menu lists the five cards from any mode; its last row, **Reset panel layout**,
+docks them all back to the right sidebar with Metrics expanded and the others collapsed.
 
 ---
 
@@ -83,6 +92,10 @@ you want to view a results table in a large floating window.
    saved permanently to the project folder.
 
 > To assign multiple objects at once, multi-select in the scene tree and then bulk-assign.
+
+### Going further
+
+None of the following is needed for the 15-minute loop; come back to it later.
 
 (Optional) In the **AI Assist** tab, pressing *Suggest RF materials (all unassigned)*
 makes a rule-based provider propose candidates (e.g. `window_01 → itu_glass`, with evidence shown).
@@ -139,15 +152,18 @@ cosine≈1·dRSS≈0, it means the geometry/LoS dominates the link and the mater
 ## 3. Path simulation (Simulate paths) (2 min)
 
 1. Press the blue **Simulate paths** button on the right of the toolbar. (Or **Results** mode
-   → **Simulation** panel on the right → **Compute paths** in the **Paths** section.)
+   → **Simulation** panel on the right → **Simulate paths** in the **Paths** section, or the
+   **Simulate paths** button at the top of the **Results** panel: all three run the same solve.)
 2. After a moment, TX→RX ray polylines are overlaid on the 3D scene. AODT-style legend:
    **LOS cyan / reflection magenta / diffraction orange**, TX red / RX blue markers.
 3. The results table below shows **type / power / delay** per path. Clicking a path
    maps and displays the vertices and interactions to canonical prim ids and RF materials,
-   and a delay/power chart appears.
+   and a delay/power chart appears. The Sample Demo has three TXs and four RXs, so the
+   first solve draws rays on many links; the **Links:** chips above the table hide the links
+   of one TX or RX (**All** shows them again).
 
 ![Results mode with simulated paths and the Simulation panel](docs/images/06_paths.png)
-*Five ray paths solved on the Sionna backend; the Simulation panel on the right holds the Global / Beamforming / Paths sections.*
+*Ray paths solved on the Sample Demo; the Simulation panel on the right shows the Global and Paths sections open, and Radio map, Beamforming and Live & AI collapsed below them.*
 
 In the **Global** section of the **Simulation** panel you can adjust **Backend** (auto/mock/sionna),
 **Frequency** (default 28 GHz), **Seed**, and so on. The **Paths** section has
@@ -177,24 +193,29 @@ first config active it is **Save as project default**, as before.
 
 ## 4. Overlay toggles & radio map (2 min)
 
-**Overlay toggles:** In the viewport panel, toggle display options (paths/markers/radio map, etc.)
-on and off and see how the scene looks. To reset lighting/display, press the reset button in the viewport panel.
+**Overlay toggles:** the **Show:** row of the **Results** panel (above the path table) turns
+each overlay on and off: **Rays**, **Radio map**, **Beamforming**, **UE trajectory**,
+**Scenario**, **Playback**, **Beam lobe** and **Sensing**. A toggle stays greyed out until its
+result exists. Lighting and display settings live in the viewport panel instead: the sliders
+button at the top left of the viewport opens it, and its **Reset defaults** button restores them.
 
-**Radio map:** **Results** mode → **Simulation** panel → in the **Radio map** section press
-**Compute radio map**. Received strength over the grid is laid onto the surface with a jet colormap.
-Adjustable options:
+**Radio map:** **Results** mode → **Simulation** panel → open the **Radio map** section (it starts
+collapsed; click its title) and press **Simulate radio map**. The **Simulate radio map** button at
+the top of the **Results** panel runs the same solve. Received strength over the grid is laid onto
+the surface with a jet colormap, and the legend names the metric with its unit. Adjustable options:
 
 - **Cell size** (m) — grid cell size,
 - **Height** (m) — measurement plane height,
-- **Metric** — `path_gain_db`, `rss_dbm`, or `sinr_db`.
+- **Metric** — **Path gain (dB)**, **RSS (dBm)**, or **SINR (multi-TX)** (stored in the result as
+  `path_gain_db`, `rss_dbm` or `sinr_db`).
 
 ![Radio map heatmap with the Path gain legend](docs/images/07_radio_map.png)
 *A computed radio map drapes a jet-colormap heatmap over the scene; the legend shows the dB range.*
 
 To clear it, use **Remove**.
 
-**Multi-TX SINR·serving-cell map.** If there are multiple TX in the scene, set **Metric** to `sinr_db`
-to draw a true-SINR (`S/(I+N)`) map that reflects co-channel interference. In this case the result also
+**Multi-TX SINR·serving-cell map.** If there are multiple TX in the scene, set **Metric** to
+**SINR (multi-TX)** (`sinr_db`) to draw a true-SINR (`S/(I+N)`) map that reflects co-channel interference. In this case the result also
 carries the **serving TX** of each cell (the strongest TX at that cell) (`serving_tx`), so you can
 color-distinguish which cell is served by which base station (in a single-TX scene, SINR falls back to SNR).
 
@@ -203,7 +224,8 @@ re-solve the whole map — specify that region's center/size (`center_xy`/`size_
 smaller **Cell size**. Cells that weren't computed are left blank rather than fabricating a value.
 
 **Mesh radio map (surface coverage).** To paint coverage **onto actual wall/floor/road surfaces** instead
-of a horizontal plane, select the target prims and run **Mesh radio map**
+of a horizontal plane, select the target prims, open the **Mesh radio map** section of the
+**Results** panel and press **Run mesh radio map**
 (`POST /api/projects/{id}/simulate/mesh-radio-map`). It places a probe receiver at each triangle's center,
 lifted slightly along the face normal, and solves; if the triangles exceed the budget (`max_triangles`,
 default 2000) it samples one every k. The 3D view drapes the color directly over the facades/floors, so
@@ -213,11 +235,12 @@ you can spot coverage blind spots right on the surface.
 
 ## 5. Beamforming — codebook sweep (Beamforming) (2 min)
 
-1. In the **Global** section of the **Simulation** panel, set the **Beamforming array**
-   (**TX rows × cols**, **RX rows × cols**; e.g. 4 × 4).
-2. Setting **Mode** to **codebook sweep** reveals the **Sweep start / stop / step** (°) fields.
+1. Open the **Beamforming** section of the **Simulation** panel (below Radio map; it starts
+   collapsed) and set the **Beamforming array** (**TX rows × cols**, **RX rows × cols**; e.g. 4 × 4).
+2. Setting **Mode** to **codebook sweep** reveals the **Sweep start** / **Sweep stop** / **Sweep step** (°) fields.
    It sweeps the angle range to find the best beam. (Other modes: **TX-MRT**, **SVD**.)
-3. Press the **Beamforming** button. (Also possible via toolbar **Actions ▾ → Beamforming**.)
+3. Press the **Beamforming** button in that section. (The **Beamforming** button at the top of the
+   **Results** panel and the toolbar's **Actions ▾** menu item **Beamforming** do the same.)
 4. The result gives the TX-MRT / both-ends SVD beamforming gains (about 12 dB / about 24 dB
    at 4×4). The codebook sweep heatmap lets you see the gain distribution by angle.
 
@@ -225,23 +248,24 @@ you can spot coverage blind spots right on the surface.
 
 ## 6. Channel analysis (Analyze) (1 min)
 
-In the **Channel** panel of **Results** mode:
+In the **Channel analysis** panel of **Results** mode (a dock card that starts collapsed: click
+**▸** in its header, then open its **Channel analysis** section):
 
 1. Pick **TX** and **RX** and set **CFR points** (the number of frequency-response samples).
 2. Press **Analyze**.
 3. **Link budget**, **CIR (power delay profile)**, **CFR magnitude**, and a
    **Path-loss models vs RT** (path-loss models vs ray tracing) comparison table
-   appear. To clear the results, press the channel clear button.
+   appear. To clear the results, press **Clear**.
 
 ### Live parameters — adjust parameters instantly → auto re-analysis
 
-In the **Live parameters** section of the Channel panel, you can directly adjust the following
+In the **Live parameters** block of the Channel analysis panel, you can directly adjust the following
 values via sliders/inputs: **Frequency (GHz)**, **Bandwidth (MHz)**, **TX power (dBm)**,
 **Noise figure (dB)**, **SCS (kHz)** (subcarrier spacing; 15=LTE, 30=5G FR1 default,
 60/120 also selectable). When you change a value, **if the current TX↔RX pair is already analyzed,
 it re-analyzes automatically** (debounced), and the Link budget and metrics refresh immediately. Next to
 SCS, the **N_RB** (number of resource blocks = ⌊BW/(12·SCS)⌋) at the current bandwidth is also shown.
-The **Reset** button restores these values to the current solver settings and TX device values.
+The **Reset to config** button restores these values to the current solver settings and TX device values.
 
 ### 3GPP measurement metrics (one-line summary)
 
@@ -283,7 +307,7 @@ comparison** charts are laid out.
 
 ### Viewport export buttons — Snapshot vs Render
 
-The two buttons on the right of the viewport save scene images:
+The camera and film buttons at the top left of the viewport save scene images:
 
 - **Snapshot** (camera icon) — **save PNG as you see it (WYSIWYG).** Exports the current screen (including rays·markers·overlays)
   at the full canvas resolution. Suitable for paper/slide snapshots.
@@ -296,9 +320,11 @@ The two buttons on the right of the viewport save scene images:
 ## 7. Move a device → auto update (1 min)
 
 1. Select **`rx_001`** (the receiver) in the scene tree or viewport.
-2. Edit the **X / Y / Z** position fields in the inspector and save.
-3. If you keep the **Auto update** checkbox (present in each of the Paths / Radio map / Beamforming sections)
-   on, the corresponding results are automatically recomputed every time you move the device.
+2. Edit the **X (m)** / **Y (m)** / **Z (m)** fields in the inspector and press **Apply**.
+3. The **Auto update** checkbox in the **Paths** section header is on by default, so the rays are
+   recomputed every time you move the device (and follow it while you drag the gizmo). The
+   **Radio map** and **Beamforming** sections have their own **Auto update** in their headers,
+   off by default: tick them to recompute those results on every move too.
 
 > Tip: a selected device or actor also shows an X/Y/Z translate gizmo in the
 > viewport — drag it to move the device; use the inspector's position fields
@@ -316,15 +342,18 @@ radar sites (TRPs): the rooftop TX with its co-located **TX 1 sensing RX (tx_001
 **TX 2 (tx_002)** and **TX 3 (tx_003)** on street masts, each with its own sensing RX
 ([docs/guides/sensing.md](docs/guides/sensing.md)).
 
-1. In **Results** mode, open the **Scenario playback** panel.
-2. Set **Num frames** (e.g. 20), **dt** (s), and if needed **Include paths (per frame)**.
+1. In **Results** mode, open the **Scenario playback** panel (a dock card that starts collapsed:
+   click **▸** in its header).
+2. Set **Num frames** (e.g. 20) and **dt** (s). Every frame traces its own rays. Once you have run
+   a UE trajectory (section 9), an **RX trajectory** select also appears here: it moves the
+   receiver along that route on the same clock (**Actors only** keeps it fixed).
 3. Press **Simulate scenario**.
 4. With the playback transport (▶ / ⏸, frame slider, ⟳ loop, speed 0.5×–4×), play the timeline
    and check the per-frame **Link metrics** (RSS / SINR / number of paths).
 5. (Optional) Detect and track the drone. In the **Simulation** panel's **Preset** dropdown pick
    the stored config **Sensing demo (3.5 GHz)** (`sensing_fr1`: 3.5 GHz, 20 MHz, max depth 2; at
    the default 28 GHz / 100 MHz the drone stays below the 13 dB threshold). Set **Num frames** `19` and
-   **dt** `0.5` (the drone's 9 s flight), tick **Sensing (ISAC)** under *Include paths*, keep
+   **dt** `0.5` (the drone's 9 s flight), tick **Sensing (ISAC)** below *dt*, keep
    **Integrated pulses** at `4096`, tick **Measurement noise** and **Tracking (EKF)**, and run
    again. Every frame then also solves the drone's radar echoes on the 9 TX × sensing-RX links,
    fuses them into a position and carries an EKF track; on Sionna 18 of the 19 frames detect
@@ -337,8 +366,9 @@ radar sites (TRPs): the rooftop TX with its co-located **TX 1 sensing RX (tx_001
 
 ## 9. Trajectory live rays (Simulate trajectory) (1 min)
 
-1. In the **Trajectory** section of **Results** mode, set the movement segment (**start / end**),
-   **num_points**, **dt**. You can enter start/end directly as numbers, or press
+1. In the **UE trajectory** panel of **Results** mode (a dock card that starts collapsed: click
+   **▸** in its header), set the movement segment (**Start** / **End**), **Num points** and **dt**.
+   You can enter start/end directly as numbers, or press
    **⌖ Pick start → end in viewport** to specify them by **clicking two points in the viewport** —
    the first click becomes start, the second becomes end, and you can plot the path while looking
    at the scene geometry as if drawing it.
@@ -354,14 +384,16 @@ radar sites (TRPs): the rooftop TX with its co-located **TX 1 sensing RX (tx_001
    (the received power of every TX other than the serving TX is co-channel interference, full-buffer assumption),
    and the serving cell is designated as the **serving TX** (the first TX if unspecified).
 
-(Optional) Turning on **Live sync** in the **Global** section polls the scene every 2 seconds and
-reflects the device/actor positions in the viewer.
+(Optional) Turning on **Live sync** in the **Live & AI** section (collapsed, at the bottom of the
+**Simulation** panel) polls the scene every 2 seconds and reflects the device/actor positions in
+the viewer.
 
 ---
 
 ## 10. ML dataset generation (Generate dataset) (1 min)
 
-1. In the **ML dataset** section of **Results** mode, set **Name**, **Sampling mode**
+1. In the **ML dataset** panel of **Results** mode (a dock card that starts collapsed: click **▸**
+   in its header), set **Name**, **Sampling mode**
    (`random` / `grid` / `trajectory`), **Num samples**, **CFR points**,
    **Height**, and so on.
 2. Press **Generate dataset**.
@@ -376,7 +408,7 @@ checkout, `~/.seam/projects/sample_demo.seam/` after a pip install):
 | Artifact | Path |
 |---|---|
 | ML dataset | `export/datasets/<dataset_id>/dataset.npz` + `metadata.json` |
-| RFData export (toolbar **Actions ▾ → Export RFData**) | `export/rfdata/` (scenario_meta, devices, paths, trajectory.csv, radio_map.csv, calibration_points) |
+| RFData export (toolbar **Actions ▾ → Export RFData**; the files are then listed in the **Exports** section at the bottom of the **Results** panel) | `export/rfdata/` (scenario_meta, devices, paths, trajectory.csv, radio_map.csv, calibration_points) |
 | Path results | `results/{backend}_paths_{NNN}.json` (e.g. `results/mock_paths_001.json`, `results/sionna_paths_001.json`) |
 | Compiled RF projection (**Actions ▾ → Compile RF**) | `rf/generated_scene.xml`, `rf/meshes/`, `rf/compile_manifest.json` |
 | AI suggestion log | `ai/suggestions.jsonl` |
