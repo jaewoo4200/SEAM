@@ -121,11 +121,19 @@ Sample Demo에는 `tx_001`("Rooftop TX", 빨강 ▲), `rx_001`("Street RX",
 알림이 뜹니다. **↶ Undo** / **↷ Redo**(왼쪽 아래, 또는 Ctrl+Z / Ctrl+Shift+Z,
 macOS는 Cmd)는 씬 편집만 되돌립니다. 솔브와 그 결과는 되돌려지지 않으며, 알림이 무엇이
 바뀌었는지 알려 줍니다(예: "Undo: restored rx_002"). 탭을 옮겨도 선택은 강조 표시로
-남지만, Visual과 RF Materials 밖에서는 Delete 키가 아무것도 지우지 않습니다. UE
-trajectory, scenario, playback 보기가 디바이스나 액터를 원래 마커 대신 기록된 위치에
-그리는 동안에는 뷰포트에서 Delete를 눌러도 지워지지 않습니다. 씬 트리에서 그 행을
-선택해 지우세요. 디바이스나 액터를 바꾸는 Undo / Redo는 뷰포트를 정적 씬으로
+남지만, Visual과 RF Materials 밖에서는 Delete 키가 아무것도 지우지 않습니다. 경로
+미리보기, UE 궤적, 시나리오, 재생이 디바이스나 액터를 움직이는 동안에는 뷰포트 왼쪽
+위 배너가 그것을 알려 주고(예: `Scenario · frame 5 / 20 · t = 2.11 s`) **Back to
+scene** 버튼을 보여 줍니다. 움직이는 대상은 선택할 수 있지만 기즈모가 없고, 뷰포트에서
+Delete를 눌러도 지워지지 않으며 그 이유를 알림으로 알려 줍니다. 씬 트리의 × 로는
+그대로 지울 수 있습니다. 디바이스나 액터를 바꾸는 Undo / Redo는 뷰포트를 정적 씬으로
 되돌리므로 복원된 마커가 보입니다.
+
+수신기는 자기 경로를 가질 수도 있습니다. 수신기를 선택하고 인스펙터의 **Route**
+섹션(**Draw from here**, **Pick start and end**, **Import JSON…**)을 쓰세요. 그러면
+씬 트리에서 그 수신기 뒤에 **route** 배지가 붙고, 액터에 탄 수신기에는 **on** 과 액터
+id가 붙습니다. 단계별 예시는 [trajectory_uav.ko.md](trajectory_uav.ko.md) 2절을
+보세요.
 
 ### Actors 섹션
 
@@ -145,6 +153,11 @@ trajectory, scenario, playback 보기가 디바이스나 액터를 원래 마커
 - **휠 스크롤** — 줌.
 - **오브젝트 클릭** — 선택(오른쪽 인스펙터가 갱신됩니다). 디바이스나
   액터를 클릭하면 드래그로 옮길 수 있는 X/Y/Z 이동 기즈모도 나타납니다.
+  경로가 있는 수신기를 끌면 경로 전체가 함께 옮겨집니다.
+
+뷰포트 왼쪽 위의 흐린 **Scene** 배너는 모든 디바이스가 저장된 위치에 있다는
+뜻입니다. 미리보기나 재생이 디바이스를 움직이면 배너가 그것을 알려 주고 **Back to
+scene** 을 보여 줍니다([trajectory_uav.ko.md](trajectory_uav.ko.md) 5절).
 
 ---
 

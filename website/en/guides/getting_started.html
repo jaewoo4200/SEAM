@@ -256,12 +256,20 @@ bash scripts/start.sh</code></pre>
     Cmd on macOS) step through your scene edits only: solves and their results
     are never undone, and the notice names what changed (for example
     "Undo: restored rx_002"). The selection stays highlighted when you switch
-    tabs, but Delete does nothing outside Visual and RF Materials. While a UE
-    trajectory, scenario or playback view draws a device or actor at its
-    recorded pose instead of its own marker, Delete in the viewport leaves it
-    alone; select its row in the scene tree to delete it there. An undo or
-    redo that changes a device or actor returns the viewport to the static
-    scene, so the restored marker is shown.</p>
+    tabs, but Delete does nothing outside Visual and RF Materials. While a route
+    preview, a UE trajectory, a scenario or a playback moves a device or actor,
+    the banner at the top left of the viewport names it (for example
+    <code>Scenario · frame 5 / 20 · t = 2.11 s</code>) and offers <b>Back to scene</b>; the
+    moving object stays selectable but has no gizmo, and Delete in the viewport
+    leaves it alone with a notice that says so. Its × in the scene tree still
+    deletes it. An undo or redo that changes a device or actor returns the
+    viewport to the static scene, so the restored marker is shown.</p>
+
+    <p>A receiver can also carry its own route: select it and use the <b>Route</b>
+    section of its inspector (<b>Draw from here</b>, <b>Pick start and end</b>,
+    <b>Import JSON…</b>). The scene tree then shows a <b>route</b> badge after it, and
+    a receiver that rides an actor shows <b>on</b> plus the actor id. See
+    <a href="trajectory_uav.html">trajectory_uav.md</a> §2 for a step-by-step example.</p>
 
     <h3 id="actors-section">Actors section</h3>
 
@@ -283,8 +291,14 @@ bash scripts/start.sh</code></pre>
       <li><b>Scroll wheel</b> — zoom.</li>
       <li><b>Click an object</b> — select it (the inspector on the right updates).
         Clicking a device or actor also shows an X/Y/Z translate gizmo you can
-        drag to move it.</li>
+        drag to move it. Dragging a receiver that has a route moves its whole
+        route.</li>
     </ul>
+
+    <p>The muted <b>Scene</b> banner at the top left of the viewport means every
+    device stands at its saved position. When a preview or playback moves them,
+    the banner names it and shows <b>Back to scene</b>
+    (<a href="trajectory_uav.html">trajectory_uav.md</a> §5).</p>
 
     <h2 id="4-the-inspector">4. The inspector</h2>
 

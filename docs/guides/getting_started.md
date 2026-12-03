@@ -128,12 +128,20 @@ button. **↶ Undo** / **↷ Redo** (bottom left, or Ctrl+Z / Ctrl+Shift+Z,
 Cmd on macOS) step through your scene edits only: solves and their results
 are never undone, and the notice names what changed (for example
 "Undo: restored rx_002"). The selection stays highlighted when you switch
-tabs, but Delete does nothing outside Visual and RF Materials. While a UE
-trajectory, scenario or playback view draws a device or actor at its
-recorded pose instead of its own marker, Delete in the viewport leaves it
-alone; select its row in the scene tree to delete it there. An undo or
-redo that changes a device or actor returns the viewport to the static
-scene, so the restored marker is shown.
+tabs, but Delete does nothing outside Visual and RF Materials. While a route
+preview, a UE trajectory, a scenario or a playback moves a device or actor,
+the banner at the top left of the viewport names it (for example
+`Scenario · frame 5 / 20 · t = 2.11 s`) and offers **Back to scene**; the
+moving object stays selectable but has no gizmo, and Delete in the viewport
+leaves it alone with a notice that says so. Its × in the scene tree still
+deletes it. An undo or redo that changes a device or actor returns the
+viewport to the static scene, so the restored marker is shown.
+
+A receiver can also carry its own route: select it and use the **Route**
+section of its inspector (**Draw from here**, **Pick start and end**,
+**Import JSON…**). The scene tree then shows a **route** badge after it, and
+a receiver that rides an actor shows **on** plus the actor id. See
+[trajectory_uav.md](trajectory_uav.md) §2 for a step-by-step example.
 
 ### Actors section
 
@@ -154,7 +162,13 @@ create a fresh demo as the [sensing guide](sensing.md) intro shows).
 - **Scroll wheel** — zoom.
 - **Click an object** — select it (the inspector on the right updates).
   Clicking a device or actor also shows an X/Y/Z translate gizmo you can
-  drag to move it.
+  drag to move it. Dragging a receiver that has a route moves its whole
+  route.
+
+The muted **Scene** banner at the top left of the viewport means every
+device stands at its saved position. When a preview or playback moves them,
+the banner names it and shows **Back to scene**
+([trajectory_uav.md](trajectory_uav.md) §5).
 
 ---
 
