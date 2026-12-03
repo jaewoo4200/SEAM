@@ -41,6 +41,8 @@ function entitiesChanged(change: SceneChangeSummary): boolean {
  * Auto update of the rays (it runs only when Auto update is on). Any other
  * step (prims, configs, fields) keeps the pose rays and the motion view, as
  * the forward edit did: no poses changed and nothing would retrace them.
+ * (The motion view draws the clock-driven devices at clock poses, with no
+ * gizmo and no viewport Delete.)
  */
 export function historyStepMotion(change: SceneChangeSummary) {
   return sceneChangeMotion(entitiesChanged(change));
@@ -48,9 +50,9 @@ export function historyStepMotion(change: SceneChangeSummary) {
 
 /**
  * The motion part of deleting devices or actors (scene tree, Delete key,
- * Clear): the same as an undo that removes them. The motion views draw their
- * receivers and actors from the result, never from `scene.devices`, so they
- * would keep showing the deleted ones; pose rays may run from or to them.
+ * Clear): the same as an undo that removes them. The motion views draw
+ * their receivers and actors at clock poses from the result, so they would
+ * keep posing the deleted ones; pose rays may run from or to them.
  */
 export function deletionMotion() {
   return sceneChangeMotion(true);
@@ -66,19 +68,22 @@ function sceneChangeMotion(moved: boolean) {
   };
 }
 
-/** What the viewport draws in place of authored markers while a motion view
- *  is on (communicationRays.viewportMotionView reads it from the store). */
+/** Which devices the active motion view positions by its clock (the motion
+ *  view draws these at clock poses; no gizmo, no viewport Delete).
+ *  communicationRays.viewportMotion reads it from the store. */
 export interface ViewportMotion {
   /** Scenario view: frame poses replace every device and actor marker. */
   scenario: boolean;
-  /** UE trajectory view: its routed receivers (shown as route markers). */
+  /** UE trajectory view: the receivers of its samples. */
   trajectoryUeIds: string[] | null;
   /** Playback view: its receiver. */
   playbackRxId: string | null;
 }
 
-/** True when the viewport does not draw the selected device or actor (nor
- *  its gizmo). The scene tree still shows the selection. */
+/** True when the active clock positions the selected device or actor: the
+ *  motion view draws it at its clock pose, with no gizmo and no viewport
+ *  Delete. The scene tree still shows the selection and can delete it.
+ *  (The name predates single markers: the device used to be hidden.) */
 export function selectionHiddenInViewport(
   view: ViewportMotion,
   selection: { selectedDeviceId: string | null; selectedActorId: string | null },
@@ -88,3 +93,7 @@ export function selectionHiddenInViewport(
   if (device === null) return false;
   return (view.trajectoryUeIds?.includes(device) ?? false) || view.playbackRxId === device;
 }
+
+/** New name of `selectionHiddenInViewport` (same function): the selection
+ *  is drawn, but a clock drives it. */
+export const selectionDrivenByClock = selectionHiddenInViewport;
