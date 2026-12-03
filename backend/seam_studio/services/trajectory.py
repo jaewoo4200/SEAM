@@ -425,6 +425,7 @@ def _run_trajectory_routes(
         else []
     )
     solve_rx_ids = list(ue_ids) + static_rx_ids
+    static_rx_set = set(static_rx_ids)
     applied_uid = next(d.id for d in rxs if d.id in routed)
     applied_key = _array_key(ue_devices[applied_uid].antenna)
     differing = [
@@ -489,6 +490,12 @@ def _run_trajectory_routes(
                     # Aim the moving UE's antenna per waypoint when supplied.
                     if orient is not None:
                         dev.orientation_deg = [float(a) for a in orient]
+        # A static RX that has a scene route stands still for this run: pin it
+        # at rest so the plain-solve rule (route t = 0 velocity at the route
+        # start) does not give it Doppler. Route-free static RXs are untouched.
+        for dev in step_scene.devices:
+            if dev.id in static_rx_set and dev.route is not None:
+                dev.velocity_m_s = [0.0, 0.0, 0.0]
         step_cfg = config.model_copy(update={"rx_ids": solve_rx_ids})
         result = backend.simulate_paths(project_dir, step_scene, library, step_cfg)
         if step == 0:
