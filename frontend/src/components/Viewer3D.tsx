@@ -33,7 +33,7 @@ import {
   trueTrack,
 } from "../utils/scenarioSensing";
 import { segmentationClassColor } from "../types/api";
-import { focusDeleteScope } from "../utils/sceneShortcuts";
+import { focusDeleteScope, pickFinishesOnEnter } from "../utils/sceneShortcuts";
 import { SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
 import type {
   Actor,
@@ -2643,8 +2643,8 @@ function PickController() {
       if (e.key === "Escape") useAppStore.getState().finishPick();
       // Enter saves a "multi" pick (the banner's Finish); fixed counts ignore it.
       if (e.key === "Enter" && pickRef.current?.count === "multi") {
-        const t = e.target as HTMLElement | null;
-        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+        // A focused field or button (the banner's x) keeps its own Enter.
+        if (!pickFinishesOnEnter(e.target as HTMLElement | null)) return;
         e.preventDefault();
         useAppStore.getState().finishPick();
       }

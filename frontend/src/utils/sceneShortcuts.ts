@@ -69,6 +69,14 @@ export function classifyKeyTarget(el: KeyTargetLike | null): KeyTargetKind {
   return "other";
 }
 
+/** Enter during a "multi" pick means the banner's Finish only when nothing
+ *  else owns it: a focused field keeps its own Enter, and a focused button
+ *  (the banner's x "Discard the points") activates itself. */
+export function pickFinishesOnEnter(el: KeyTargetLike | null): boolean {
+  const kind = classifyKeyTarget(el);
+  return kind !== "editable" && kind !== "control";
+}
+
 export interface DeleteKeyInput {
   key: string;
   mode: Mode;
