@@ -206,6 +206,17 @@ def project_id_from_dir(path: Path) -> str:
     return name
 
 
+def _first_error(exc: PydanticValidationError) -> str:
+    """``loc: msg`` of a validation error's first entry, for the fallback log."""
+    errors = exc.errors()
+    if not errors:
+        return str(exc)
+    first = errors[0]
+    loc = ".".join(str(part) for part in first.get("loc", ()))
+    msg = first.get("msg", "")
+    return f"{loc}: {msg}" if loc else msg
+
+
 def scene_file_in(project_dir: Path) -> Optional[Path]:
     """Return the canonical scene file inside ``project_dir``.
 
@@ -480,7 +491,7 @@ class ProjectStore:
         raw = scene_file.read_text(encoding="utf-8")
         try:
             return Scene.model_validate_json(raw)
-        except PydanticValidationError:
+        except PydanticValidationError as exc:
             # A corrupt / hand-edited / schema-drifted scene.json used to make
             # the whole project permanently unopenable (every endpoint 500s).
             # Fall back to the last scene written (recovery copy), then to the
@@ -497,8 +508,9 @@ class ProjectStore:
                 except PydanticValidationError:
                     continue
                 _logger.warning(
-                    "scene.json for %s failed validation; recovered from %s",
+                    "scene.json for %s failed validation (%s); recovered from %s",
                     project_id,
+                    _first_error(exc),
                     snapshot.name,
                 )
                 return scene

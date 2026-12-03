@@ -155,7 +155,10 @@ def _probe_device(scene: Scene) -> Device:
     source = next((d for d in scene.devices if d.kind == "rx"), None)
     if source is None:
         return Device(id=probe_id, name="npz ue probe", kind="rx", position=[0.0, 0.0, 0.0])
-    return source.model_copy(deep=True, update={"id": probe_id, "name": "npz ue probe"})
+    # The probe is parked at sample points: it carries no route of its source.
+    return source.model_copy(
+        deep=True, update={"id": probe_id, "name": "npz ue probe", "route": None}
+    )
 
 
 def export_channel_npz(

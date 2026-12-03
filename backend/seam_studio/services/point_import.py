@@ -27,6 +27,7 @@ from ..schemas.point_import import (
     PointObject,
 )
 from ..schemas.scene import Scene
+from .device_routes import shifted_route
 from .terrain import snap_to_terrain
 
 # ------------------------------------------------------------------- errors
@@ -308,6 +309,25 @@ def _device_raw_point(imp: ImportDevice, label: str) -> Any:
     return top
 
 
+def _check_routed_upsert(existing: Device, kind: str, extras: dict, label: str) -> None:
+    """ValueError (-> 400) when an import would break a routed receiver's rules."""
+    if kind != "rx":
+        raise ValueError(
+            f"{label}: follows a route, and only receivers can. "
+            "Remove its route before importing it as a transmitter."
+        )
+    if "velocity_m_s" in extras:
+        raise ValueError(
+            f"{label}: follows a route, so its velocity comes from the route; "
+            "leave velocity out of the import."
+        )
+    if "orientation_deg" in extras and existing.route.orientations_deg:
+        raise ValueError(
+            f"{label}: its route sets its orientation per waypoint; leave orientation "
+            "out of the import or clear the route's orientations first."
+        )
+
+
 def import_devices(
     project_dir: Path,
     scene: Scene,
@@ -358,13 +378,24 @@ def import_devices(
 
         if existing is not None:
             # Upsert: update the moved fields in place, keep everything else.
+            # A routed receiver keeps its route: checked first, shifted after.
+            route = None
+            if existing.route is not None:
+                _check_routed_upsert(existing, kind, extras, label)
+                delta = [float(position[k]) - float(existing.position[k]) for k in range(3)]
+                route = shifted_route(existing.route, delta, position)
             existing.kind = kind
             existing.position = position
             for field, value in extras.items():
                 setattr(existing, field, value)
+            note = ""
+            if route is not None:
+                existing.route = route
+                note = "; its route moved with it"
             updated_ids.append(did)
             warnings.append(
                 f"device '{did}' already existed; updated its position/parameters in place"
+                + note
             )
         else:
             # Add: construct a fresh Device (validates id pattern, kind, etc.).

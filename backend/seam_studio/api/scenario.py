@@ -247,6 +247,14 @@ def apply_live_state(project_id: str, update: LiveStateUpdate) -> LiveStateRespo
         if dev is None:
             unknown_ids.append(dev_state.id)
             continue
+        if dev.route is not None:
+            # Its position is its route start (PUT /scene rule); moving it here
+            # would break that and fight the route.
+            warnings.append(
+                f"{dev.id} follows a route; live state does not move a routed receiver "
+                "(remove its route to drive it live)"
+            )
+            continue
         dev.position = [float(c) for c in dev_state.position]
         applied_devices.append(dev_state.id)
 
