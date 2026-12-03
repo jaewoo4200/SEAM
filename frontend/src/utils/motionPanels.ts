@@ -5,9 +5,9 @@
  * select, duration hint and "Fit to routes". Store- and DOM-free so node
  * tests pin the bodies the panels send.
  */
-import { longestMotionS, routeLengthM, routeRunRequest } from "./deviceRoute";
+import { MOTION_MODE_LABEL, longestMotionS, routeLengthM, routeRunRequest } from "./deviceRoute";
 import type { AppState } from "../store/appStore";
-import type { Device, DeviceRoute, MotionMode, Scene, Vec3 } from "../types/api";
+import type { Device, DeviceRoute, Scene, Vec3 } from "../types/api";
 
 /** The body the store's simulateTrajectory takes (type-only import: no cycle). */
 export type TrajectoryRunBody = Parameters<AppState["simulateTrajectory"]>[0];
@@ -17,13 +17,6 @@ export type TrajRunMode = "routes" | "straight";
 
 /** A frame span this close to the longest pass counts as covering it. */
 const SPAN_TOL_S = 1e-9;
-
-// Same labels as the scene-tree badge (deviceRoute.ts keeps its map private).
-const MODE_LABEL: Record<MotionMode, string> = {
-  once: "once",
-  loop: "loop",
-  pingpong: "ping-pong",
-};
 
 /** Receivers of the scene that carry their own route, in scene order. */
 export function routedReceivers(scene: Scene | null): (Device & { route: DeviceRoute })[] {
@@ -43,7 +36,7 @@ export function trajRunMode(choice: TrajRunMode | null, routedCount: number): Tr
 export function routeRowText(d: Device & { route: DeviceRoute }): string {
   const r = d.route;
   const pace = r.speed_m_s != null ? `${r.speed_m_s} m/s` : `${r.dt_s} s per step`;
-  return `${d.id} · ${r.waypoints.length} points · ${routeLengthM(r).toFixed(1)} m · ${pace} · ${MODE_LABEL[r.mode]}`;
+  return `${d.id} · ${r.waypoints.length} points · ${routeLengthM(r).toFixed(1)} m · ${pace} · ${MOTION_MODE_LABEL[r.mode]}`;
 }
 
 export interface TrajectoryPanelState {

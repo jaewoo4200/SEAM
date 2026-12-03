@@ -34,7 +34,9 @@ interface Paced {
   loop?: boolean;
 }
 
-const MODE_LABEL: Record<MotionMode, string> = {
+/** The one word for a route's mode in short texts (scene-tree badge,
+ *  inspector summary, UE trajectory panel row). */
+export const MOTION_MODE_LABEL: Readonly<Record<MotionMode, string>> = {
   once: "once",
   loop: "loop",
   pingpong: "ping-pong",
@@ -65,6 +67,13 @@ export function routeLengthM(r: { waypoints: Vec3[] }): number {
 export function routeDurationS(r: { waypoints: Vec3[]; dt_s: number; speed_m_s?: number | null }): number {
   if (r.speed_m_s == null) return r.dt_s * Math.max(r.waypoints.length - 1, 0);
   return routeLengthM(r) / r.speed_m_s;
+}
+
+/** Length of a route preview's clock: one pass; a ping-pong route goes
+ *  there and back (the inspector slider and the banner's "t = a / b s"). */
+export function routePreviewSpanS(r: { waypoints: Vec3[]; dt_s: number; speed_m_s?: number | null; mode: MotionMode }): number {
+  const pass = routeDurationS(r);
+  return r.mode === "pingpong" ? 2 * pass : pass;
 }
 
 // ------------------------------------------------ pacing (scenario mirror)
@@ -373,7 +382,7 @@ export function deviceBadges(d: Device, actors: Actor[]): { text: string; title:
   if (d.route) {
     const n = d.route.waypoints.length;
     const len = routeLengthM(d.route);
-    return [{ text: "route", title: `Follows its own route: ${n} points, ${len.toFixed(1)} m, ${MODE_LABEL[d.route.mode]}` }];
+    return [{ text: "route", title: `Follows its own route: ${n} points, ${len.toFixed(1)} m, ${MOTION_MODE_LABEL[d.route.mode]}` }];
   }
   const actor = actors.find((a) => a.attached_device_ids.includes(d.id));
   return actor ? [{ text: `on ${actor.id}`, title: `Rides ${actor.id}` }] : [];

@@ -17,7 +17,7 @@ import type {
   TrajectoryResultSet,
 } from "../types/api";
 import { trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
-import { routeDurationS } from "./deviceRoute";
+import { routePreviewSpanS } from "./deviceRoute";
 import type { ViewportMotion } from "./motionLayers";
 import { deleteKeyTarget } from "./sceneShortcuts";
 import type { DeleteKeyInput, DeleteTarget } from "./sceneShortcuts";
@@ -26,6 +26,8 @@ export type TrajectoryRun = "routes" | "straight" | "other";
 
 export type ViewportOwner =
   | { kind: "scene" }
+  // durationS: the preview clock's span (deviceRoute.routePreviewSpanS; a
+  // ping-pong route goes there and back).
   | { kind: "preview"; deviceId: string; timeS: number; durationS: number }
   | { kind: "scenario"; frame: number; frames: number; timeS: number; stale: boolean }
   | { kind: "playback"; rxId: string | null; frame: number; frames: number; stale: boolean }
@@ -295,7 +297,7 @@ export function ownerInputFromState(s: OwnerState): OwnerInput {
   let preview: OwnerInput["preview"] = null;
   const previewed = s.routePreview && devices.find((d) => d.id === s.routePreview?.deviceId);
   if (s.routePreview && previewed && previewed.route) {
-    preview = { deviceId: previewed.id, timeS: s.routePreview.timeS, durationS: routeDurationS(previewed.route) };
+    preview = { deviceId: previewed.id, timeS: s.routePreview.timeS, durationS: routePreviewSpanS(previewed.route) };
   }
   return {
     scenario: active.scenario,

@@ -4,7 +4,14 @@
  * DOM- and store-free so node tests can pin the texts and the rules.
  */
 import type { Actor, Device, DeviceRoute, MotionMode, Scene, Vec3 } from "../types/api";
-import { actorFlightRequest, routeDurationS, routeInsertRow, routeLengthM } from "./deviceRoute";
+import {
+  MOTION_MODE_LABEL,
+  actorFlightRequest,
+  routeDurationS,
+  routeInsertRow,
+  routeLengthM,
+  routePreviewSpanS,
+} from "./deviceRoute";
 
 /** Title of the inspector section; the viewport banner names it as
  *  `Inspector › Route` (viewportOwner.ownerPanel). */
@@ -18,8 +25,6 @@ export const MODE_OPTIONS: readonly { value: MotionMode; label: string }[] = [
   { value: "loop", label: "Loop (jump back to the start)" },
   { value: "pingpong", label: "Ping-pong (back and forth)" },
 ];
-
-const SHORT_MODE: Record<MotionMode, string> = { once: "once", loop: "loop", pingpong: "ping-pong" };
 
 export const START_ROW_HINT =
   "The start is the receiver's position. Drag the receiver or edit its Position to move the whole route.";
@@ -43,7 +48,7 @@ export function routeSummary(r: DeviceRoute): string {
   const n = r.waypoints.length;
   return (
     `${n} points · ${routeLengthM(r).toFixed(1)} m · ` +
-    `one pass ${routeDurationS(r).toFixed(1)} s · ${SHORT_MODE[r.mode]}`
+    `one pass ${routeDurationS(r).toFixed(1)} s · ${MOTION_MODE_LABEL[r.mode]}`
   );
 }
 
@@ -218,8 +223,7 @@ export function flushThenPick(
 
 /** Length of the preview slider: one pass, a ping-pong goes there and back. */
 export function previewSpanS(r: DeviceRoute): number {
-  const dur = routeDurationS(r);
-  return r.mode === "pingpong" ? 2 * dur : dur;
+  return routePreviewSpanS(r);
 }
 
 /** Next preview time after `stepS`: a once route stops at its end, loop and
