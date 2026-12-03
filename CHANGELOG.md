@@ -9,6 +9,26 @@ described in the GitHub release notes.
 
 ## [Unreleased]
 
+### Documentation (no result changes)
+
+- The sensing guide now lets you predict the echo level of a TR 38.901
+  target (`docs/guides/sensing.md` §2, "Predicting the echo level"). A
+  `human` target runs model 2 by default (the highest model its type
+  defines), whose level follows the front and back lobes of eq. 7.9.2-3 and
+  peaks at G_max = +2.14 dBsm. The −1.37 dBsm in the target table, and the
+  `rcs_dbsm` a sensing result reports for a TR 38.901 target, is σ_M, the
+  model-1 mean, which model 2 does not use. The guide gives the full model-2
+  formula with its bistatic term and floor, the lobe peaks of every type,
+  where the scattering point sits (1.5 m for a 1.75 m human), what σ_S does
+  with and without random components, that the aspect is measured against the
+  target's own yaw (the direction of travel), a worked example, and how far
+  the mock and the coverage map, which use σ_M as a point RCS, can sit from
+  Sionna. Sionna and SEAM compute these echoes correctly: a 28 GHz monostatic
+  demo whose echoes were 1.3 to 3.5 dB "above nominal" matches the model-2
+  closed form to 1e-5 dB in all 130 frames. Code comments on `rcs_dbsm` and
+  `TR38901_NOMINAL_RCS_DBSM` say the same; no value, hash or stored result
+  changes.
+
 ## [0.1.18] - 2026-12-02
 
 ### Fixed

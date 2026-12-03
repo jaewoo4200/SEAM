@@ -59,20 +59,29 @@ stored on the actor as `actor.sensing` (see
 - **TR 38.901** (`"tr38901"`) — the 3GPP target models below. `object_type`
   defaults from the actor kind (car → `vehicle-multi-sp`, human → `human`,
   UAV → `uav-small-size`); a `custom` actor must pick one. `model_type`
-  defaults to the highest model the type defines.
+  defaults to the highest model the type defines, so a `human` runs model 2
+  (angular lobes) unless you set `model_type: 1`.
 - **Constant RCS** (`"constant"`) — one isotropic scattering point at the
   target center with `rcs_dbsm` (blank = 0 dBsm) and an optional `xpr_db`
   cross-polarization ratio (blank = no depolarization).
 
-| `object_type` | Model types | Default for kind | Mean monostatic σ_M (dBsm) | Scattering points | TR 38.901 default size L×W×H (m) |
-|---|---|---|---|---|---|
-| `uav-small-size` | 1 | uav | −12.81 | 1 | 0.3 × 0.4 × 0.2 |
-| `uav-large-size` | 2 | — | −5.85 | 1 | 1.6 × 1.5 × 0.7 |
-| `human` | 1, 2 | human | −1.37 | 1 | 0.5 × 0.5 × 1.75 |
-| `vehicle-single-sp` | 2 | — | 11.25 | 1 | 5.0 × 2.0 × 1.6 |
-| `vehicle-multi-sp` | 2 | car | 11.25 | 5 (left, back, right, front, roof) | 5.0 × 2.0 × 1.6 |
-| `agv-single-sp` | 2 | — | −4.25 | 1 | 0.5 × 1.0 × 0.5 |
-| `agv-multi-sp` | 2 | — | −4.25 | 5 | 0.5 × 1.0 × 0.5 |
+| `object_type` | Model types | Default for kind | σ_M: model-1 mean / reference (dBsm) | Model-2 lobe peaks G_max (dBsm) | Scattering points | TR 38.901 default size L×W×H (m) |
+|---|---|---|---|---|---|---|
+| `uav-small-size` | 1 | uav | −12.81 | — (model 1 only) | 1 | 0.3 × 0.4 × 0.2 |
+| `uav-large-size` | 2 | — | −5.85 | front 1.02, back 3.99, sides 7.43, roof and bottom 13.55 | 1 | 1.6 × 1.5 × 0.7 |
+| `human` | 1, 2 | human | −1.37 | front and back 2.14 | 1 | 0.5 × 0.5 × 1.75 |
+| `vehicle-single-sp` | 2 | — | 11.25 | front 15.52, back 14.56, sides 20.75, roof 21.26 | 1 | 5.0 × 2.0 × 1.6 |
+| `vehicle-multi-sp` | 2 | car | 11.25 | per point: front 14.99, back 13.90, sides 20.60, roof 21.12 | 5 (left, back, right, front, roof) | 5.0 × 2.0 × 1.6 |
+| `agv-single-sp` | 2 | — | −4.25 | front 13.02, back 11.01, sides 7.33, roof 11.79 | 1 | 0.5 × 1.0 × 0.5 |
+| `agv-multi-sp` | 2 | — | −4.25 | per point: front 13.00, back 10.98, sides 7.27, roof 11.77 | 5 | 0.5 × 1.0 × 0.5 |
+
+σ_M is the level of model 1 at every aspect. Model 2 does not use it: its
+level follows the lobes and peaks at G_max (see
+[Predicting the echo level](#predicting-the-echo-level-of-a-tr-38901-target)).
+The `rcs_dbsm` that a sensing result reports for a TR 38.901 target
+(`targets[].rcs_dbsm`, `rcs_model.rcs_dbsm` in the solver inputs) is always
+σ_M, also for a model-2 target, so it is not the level to expect from a
+model-2 echo.
 
 Plain `"vehicle"` / `"agv"` are not valid: Sionna requires the single- or
 multi-scattering-point variant. A model type the object type does not define
@@ -97,6 +106,86 @@ scattering lobes and the Doppler describe the same motion. An explicit
 their authored pose in the solve but move at their t = 0 velocity, so legs
 that reflect off them carry their Doppler. Plain paths solves follow the
 same rule (§4).
+
+### Predicting the echo level of a TR 38.901 target
+
+The Sionna echo of one scattering point is
+
+`g = G_e,t · G_e,r · L_pol · λ² · σ / ((4π)³ · R1² · R2²)`
+
+with R1 and R2 the slant ranges from the TX and to the RX **to the scattering
+point** (not to the cuboid center and not the ground range; at 2.5 m ground
+range and 0.2 m height difference, using the ground range biases an implied σ
+by 0.06 dB). G_e,t and G_e,r are the element gains toward the point (0 dB for
+`iso`) and L_pol the polarization term of §8. For a TR 38.901 target the
+co-polarized entry of the depolarization matrix is 1 (0 dB) and the
+cross-polarized one is −XPR (human 19.81 dB), so co-polarized elements such
+as `iso` V/V lose nothing.
+
+**Where the scattering point is.** Single-point types: at the cuboid center,
+except `human`, whose point sits at 1.5/1.75 of the height above the base
+(1.5 m for a 1.75 m person). Multi-point types: one point at the center of the
+front, back, left and right faces and on the roof, each with its own lobe.
+
+**σ = σ_M · σ_D · σ_S**, in dB 10·lg(σ_M σ_D) + 10·lg σ_S:
+
+- **σ_S** (small-scale term). With `random_components` off it is fixed to 1
+  (0 dB), its linear mean. With it on, 10·lg σ_S is Gaussian with standard
+  deviation s (human 3.94 dB) and mean −(ln 10 / 20)·s² (human −1.79 dB),
+  clipped 3 s above the mean. The linear power averages to the deterministic
+  level, but echoes averaged in dB sit about 1.8 dB below it for a human.
+- **Model 1** (`uav-small-size`; `human` with `model_type: 1`):
+  10·lg(σ_M σ_D) = σ_M − 3·sin(β/2), with β the bistatic angle (0 for
+  monostatic). It is the same at every aspect: −1.37 dBsm for a monostatic
+  human.
+- **Model 2** (every other type, and `human` by default) has no σ_M term. The
+  direction that bisects the directions from the scattering point to the TX
+  and to the RX (for monostatic: the direction to the radar) is expressed in
+  the target's own frame as zenith θ and azimuth φ. A lobe with center
+  (θ_c, φ_c) gives
+
+  `10·lg(σ_M σ_D) = max(G_max − min(12(Δθ/θ_3dB)² + 12(Δφ/φ_3dB)², σ_max) − k1·sin(k2·β/2) + 5·lg cos(β/2), G_max − σ_max)`
+
+  with Δθ = θ − θ_c and Δφ = φ − φ_c (each squared term capped at σ_max). A
+  single-point target uses the one lobe whose sector contains the bisector
+  (for the vehicle, front for |φ| ≤ 45°); every point of a multi-point target
+  uses its own lobe. For `human`: lobes front (φ_c = 0°) and back
+  (φ_c = 180°), θ_c = 90° (horizontal), φ_3dB = 216.65°, θ_3dB = 55.7°,
+  G_max = 2.14 dBsm, σ_max = 7.7 dB (floor −5.56 dBsm), k1 = 0.5714,
+  k2 = 0.1. The other types' parameters are Tables 7.9.2.1-2 to -7 of
+  TR 38.901, as coded in Sionna's `sionna/rt/rcs/tr38901/parameters.py`.
+- **Aspect.** The target's +x axis is its front. With a trajectory and a
+  blank `velocity_m_s`, the yaw follows the direction of travel (the actor's
+  `orientation_deg` yaw then has no effect). The level therefore depends on
+  the target's aspect (its yaw against the line of sight), not on the
+  azimuth at which the TX sees it: a person walking straight toward the radar
+  shows its front lobe at any TX azimuth, a person crossing the beam its side.
+  For the human the front and back lobes are equal; for the vehicle, AGV and
+  large UAV they are not.
+
+**Worked example** (28 GHz, monostatic `iso` V/V at 1.3 m, human on the
+ground so its point is at 1.5 m, ground range 2.5 m: slant range 2.508 m,
+Δθ = 4.57°, deterministic σ_S). The echo gain is g = σ − 88.36 dB.
+
+| Case | σ (dBsm) | g (dB) |
+|---|---|---|
+| `model_type: 1`, any aspect | −1.37 | −89.73 |
+| Model 2, facing the radar (front or back toward it) | +2.06 | −86.30 |
+| Model 2, yaw that faces the radar at azimuth 0°, radar seen at 30° (Δφ = 30°) | +1.83 | −86.53 |
+| Model 2, side-on (Δφ = 90°) | −0.01 | −88.37 |
+
+At Δθ = 0 side-on is 2.14 − 12·(90/216.65)² = +0.07 dBsm. Seen steeply
+from above, the elevation term dominates: from a 10 m mast at 4 m ground range
+(Δθ ≈ 65°) the human is at the floor, −5.56 dBsm, at every aspect.
+
+**Mock and coverage map.** The mock backend and the coverage map (§8) use σ_M
+as a constant point σ (the mock at the cuboid center, base + H/2, which is
+0.875 m for a 1.75 m human). For a model-1 target that is the Sionna level up
+to the scattering point's height. For a model-2 target they differ from
+Sionna by several dB either way. For a human, σ_M is 3.51 dB below the lobe
+peak but 4.19 dB above the floor; with the lower point added, the closed form
+over TX heights 1.3 to 10 m and ground ranges 2 to 30 m puts the mock echo
+3.9 dB below to 3.7 dB above Sionna's.
 
 ## 3. Running a sensing solve
 
@@ -1528,7 +1617,7 @@ loses links to the Doppler notch along the actual flight.
 | Request field | Default | Meaning |
 |---|---|---|
 | `tx_ids` / `sensing_rx_ids` | `null` | Devices (default: every TX and its co-located RX). |
-| `rcs_dbsm` / `object_type` | `null` | Point-target σ: a value, or a TR 38.901 type's mean σ_M (not both). Both unset = `uav-small-size`. |
+| `rcs_dbsm` / `object_type` | `null` | Point-target σ: a value, or a TR 38.901 type's σ_M (not both; the model-1 level, no lobes: see [Predicting the echo level](#predicting-the-echo-level-of-a-tr-38901-target)). Both unset = `uav-small-size`. |
 | `height_m` | 60 | Height of the grid plane (target center), within ±100 000 m. |
 | `cell_size_m` | 10 | Cell size, at most 10 000 m. More than 40 000 cells coarsens it, with a warning. |
 | `center_xy` / `size_xy` | `null` | Explicit extent (both or neither; center within ±10⁷ m, sides up to 10⁶ m). Default: the scene bounds (visual mesh, devices, actors) padded by min(15 m, max(3 m, 15 % of the larger side)), as for the sionna radio map. |
@@ -2362,7 +2451,9 @@ default cap).
 - No diffuse-scattering or diffraction legs; sensing (echoes and
   `include_comm_paths` alike) always runs on the builtin sionna-rt engine.
 - The mock uses one LoS scattering point at the target center with σ_M — no
-  angular lobes, no multi-point layouts, no occlusion. Like Sionna, it has no
+  angular lobes, no multi-point layouts, no occlusion. For a model-2 target
+  (a `human` by default) its echo can therefore differ from Sionna's by
+  several dB (§2, Predicting the echo level). Like Sionna, it has no
   LoS comm path between a co-located (monostatic) TX and RX. Since v0.1.14
   its echoes include each device's element gain and the polarization term of
   §8 (before, they were isotropic).
