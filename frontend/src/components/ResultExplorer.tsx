@@ -750,7 +750,7 @@ export function TrajectorySection() {
           title="Load the receiver's route from a JSON file (cartesian x/y/z or geographic lat/lon — auto-detected; underground points are flagged). See docs/point_import.md"
           onClick={() => trajFileRef.current?.click()}
         >
-          ⤓ Import JSON
+          ⤓ Import JSON…
         </button>
         <input
           ref={trajFileRef}
