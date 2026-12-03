@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../store/appStore";
 import SegmentationPanel from "./SegmentationPanel";
 import SeamAgentPanel from "./SeamAgentPanel";
+import DeviceRouteSection from "./DeviceRouteSection";
+import { VELOCITY_FROM_ROUTE } from "../utils/routeInspector";
 import {
   MaterialSelect,
   Row,
@@ -183,7 +185,8 @@ function DeviceCard({ device }: { device: Device }) {
       void updateDevice(device.id, {
         name: draft.name,
         position,
-        velocity_m_s: vel.some((v) => v !== 0) ? vel : null,
+        // A routed receiver's velocity comes from its route.
+        velocity_m_s: !device.route && vel.some((v) => v !== 0) ? vel : null,
         power_dbm: num(draft.power_dbm, "power"),
         antenna,
       });
@@ -192,18 +195,27 @@ function DeviceCard({ device }: { device: Device }) {
     }
   };
 
-  const numInput = (key: keyof DeviceDraft, label: string, step = 0.1, title?: string) => (
+  const numInput = (
+    key: keyof DeviceDraft,
+    label: string,
+    step = 0.1,
+    title?: string,
+    locked = false,
+  ) => (
     <label title={title}>
       {label}
       <input
         type="number"
         step={step}
         value={draft[key]}
-        disabled={disabled}
+        disabled={disabled || locked}
         onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
       />
     </label>
   );
+  // A routed receiver: its position is the route's start (moving it moves
+  // the whole route) and its velocity comes from the route.
+  const routed = !!device.route;
 
   // Shared unit/axis hint strings (F8): keep the terse field labels while
   // documenting the frame + units on hover.
@@ -247,6 +259,11 @@ function DeviceCard({ device }: { device: Device }) {
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
           </label>
+          {routed && (
+            <span className="hint" style={{ gridColumn: "1 / -1" }}>
+              Position (moves the whole route)
+            </span>
+          )}
           {numInput("x", "X (m)", 0.1, POS_HINT)}
           {numInput("y", "Y (m)", 0.1, POS_HINT)}
           {numInput("z", "Z (m)", 0.1, POS_HINT)}
@@ -312,9 +329,14 @@ function DeviceCard({ device }: { device: Device }) {
           {numInput("num_cols", "Array cols", 1)}
           {numInput("v_spacing", "V spacing (λ)", 0.05, SPACING_HINT)}
           {numInput("h_spacing", "H spacing (λ)", 0.05, SPACING_HINT)}
-          {numInput("vx", "Vel X (m/s)", 0.5, VEL_HINT)}
-          {numInput("vy", "Vel Y (m/s)", 0.5, VEL_HINT)}
-          {numInput("vz", "Vel Z (m/s)", 0.5, VEL_HINT)}
+          {numInput("vx", "Vel X (m/s)", 0.5, routed ? VELOCITY_FROM_ROUTE : VEL_HINT, routed)}
+          {numInput("vy", "Vel Y (m/s)", 0.5, routed ? VELOCITY_FROM_ROUTE : VEL_HINT, routed)}
+          {numInput("vz", "Vel Z (m/s)", 0.5, routed ? VELOCITY_FROM_ROUTE : VEL_HINT, routed)}
+          {routed && (
+            <span className="hint" style={{ gridColumn: "1 / -1" }}>
+              Velocity: {VELOCITY_FROM_ROUTE}
+            </span>
+          )}
         </div>
         <p className="hint">
           Positions &amp; velocity are Z-up ENU (X east · Y north · Z up). Velocity drives
@@ -342,6 +364,8 @@ function DeviceCard({ device }: { device: Device }) {
       </div>
 
       <DeviceOrientationEditor device={device} />
+
+      {device.kind === "rx" && <DeviceRouteSection device={device} />}
 
       <Row label="Color">
         <Swatch color={device.color} /> <span className="mono">{device.color}</span>
