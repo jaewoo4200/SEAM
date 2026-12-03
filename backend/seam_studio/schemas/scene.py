@@ -321,6 +321,33 @@ class Scene(StrictModel):
             actor_seen.add(actor.id)
         return self
 
+    @model_validator(mode="after")
+    def _device_routes(self) -> "Scene":
+        """Only receivers follow a route, and a routed receiver rides no actor.
+
+        Dangling attached_device_ids stay legal (old projects contain them).
+        The pose rules (position == route start, ...) are checked at PUT /scene:
+        live mode returns moved positions from GET /scene."""
+        rider_of = {
+            dev_id: actor.id for actor in self.actors for dev_id in actor.attached_device_ids
+        }
+        for dev in self.devices:
+            if dev.route is None:
+                continue
+            if dev.kind != "rx":
+                raise ValueError(
+                    f"{dev.id} is a transmitter; only receivers can follow a route. "
+                    f"Remove the route or make {dev.id} a receiver."
+                )
+            actor_id = rider_of.get(dev.id)
+            if actor_id is not None:
+                raise ValueError(
+                    f"{dev.id} has a route and also rides actor {actor_id}. A receiver "
+                    f"follows its own route or an actor, not both: remove the route, or "
+                    f"detach {dev.id} from {actor_id}."
+                )
+        return self
+
     def prim_by_id(self, prim_id: str) -> Optional[Prim]:
         for prim in self.prims:
             if prim.id == prim_id:
