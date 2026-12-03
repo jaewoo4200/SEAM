@@ -115,7 +115,9 @@ original ask) all become one mechanism.
 Deterministic dispatch by `observation.kind`, into machinery that **already
 exists**:
 
-- **pose** → `live_state.record(...)` overlay (viewer follows via `GET /scene`)
+- **pose** → `live_state.record(...)` overlay (viewer follows via `GET /scene`;
+  a receiver with its own route is skipped with a warning, as `/live/state`
+  does today)
   → if the source has `resimulate=true`, run the existing `_quick_solve`.
   Geographic → ENU uses `point_import.geodetic_to_enu`; `agl_m` uses
   `terrain.snap_to_terrain`. **The disk is never written** unless the source is
