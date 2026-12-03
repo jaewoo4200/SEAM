@@ -34,7 +34,7 @@ from typing import Optional
 
 from seam_studio.services import solve_ctx
 from seam_studio.services import solver_inputs as si
-from seam_studio.schemas.devices import DeviceRoute
+from seam_studio.schemas.devices import Device, DeviceRoute
 from seam_studio.schemas.actors import (
     ActorState,
     ScenarioDeviceState,
