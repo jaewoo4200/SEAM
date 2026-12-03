@@ -133,7 +133,11 @@ class SensingTargetSummary(StrictModel):
     orientation_deg: Vec3 = Field(default_factory=lambda: [0.0, 0.0, 0.0])
     velocity_m_s: Vec3 = Field(default_factory=lambda: [0.0, 0.0, 0.0])
     size_m: Vec3
-    # constant: the bound value; tr38901: the spec's mean monostatic sigma_M.
+    # constant: the bound value; tr38901: the spec's sigma_M, the model-1 mean
+    # monostatic RCS, also for a model-2 target. A model-2 echo follows the
+    # lobes of eq. 7.9.2-3 instead (peak G_max, e.g. human +2.14 dBsm), so this
+    # is not the level to expect from it. The value feeds the background
+    # cache key and the solver-inputs hash: keep it as is.
     rcs_dbsm: Optional[float] = None
     path_count: int = Field(default=0, ge=0)
 

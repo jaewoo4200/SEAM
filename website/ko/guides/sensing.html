@@ -180,7 +180,8 @@ footer{border-top:1px solid var(--line)}
       <li><b>TR 38.901</b> (<code>"tr38901"</code>) — 아래 3GPP 타깃 모델입니다. <code>object_type</code>의
         기본값은 액터 kind에서 정해집니다(car → <code>vehicle-multi-sp</code>, human → <code>human</code>,
         UAV → <code>uav-small-size</code>). <code>custom</code> 액터는 직접 골라야 합니다. <code>model_type</code>의
-        기본값은 해당 타입이 정의하는 가장 높은 모델입니다.</li>
+        기본값은 해당 타입이 정의하는 가장 높은 모델입니다. 그래서 <code>human</code>은
+        <code>model_type: 1</code>을 지정하지 않으면 모델 2(각도별 로브)로 돕니다.</li>
       <li><b>Constant RCS</b> (<code>"constant"</code>) — 타깃 중심에 등방성 산란점 하나를 두고
         <code>rcs_dbsm</code>(비우면 0 dBsm)과 선택적인 교차편파비 <code>xpr_db</code>(비우면 편파 변환 없음)를
         씁니다.</li>
@@ -188,18 +189,24 @@ footer{border-top:1px solid var(--line)}
 
     <table>
       <thead>
-        <tr><th><code>object_type</code></th><th>모델 타입</th><th>기본 적용 kind</th><th>평균 모노스태틱 σ_M (dBsm)</th><th>산란점</th><th>TR 38.901 기본 크기 L×W×H (m)</th></tr>
+        <tr><th><code>object_type</code></th><th>모델 타입</th><th>기본 적용 kind</th><th>σ_M: 모델 1 평균·기준값 (dBsm)</th><th>모델 2 로브 최댓값 G_max (dBsm)</th><th>산란점</th><th>TR 38.901 기본 크기 L×W×H (m)</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>uav-small-size</code></td><td>1</td><td>uav</td><td>−12.81</td><td>1</td><td>0.3 × 0.4 × 0.2</td></tr>
-        <tr><td><code>uav-large-size</code></td><td>2</td><td>—</td><td>−5.85</td><td>1</td><td>1.6 × 1.5 × 0.7</td></tr>
-        <tr><td><code>human</code></td><td>1, 2</td><td>human</td><td>−1.37</td><td>1</td><td>0.5 × 0.5 × 1.75</td></tr>
-        <tr><td><code>vehicle-single-sp</code></td><td>2</td><td>—</td><td>11.25</td><td>1</td><td>5.0 × 2.0 × 1.6</td></tr>
-        <tr><td><code>vehicle-multi-sp</code></td><td>2</td><td>car</td><td>11.25</td><td>5(좌, 뒤, 우, 앞, 지붕)</td><td>5.0 × 2.0 × 1.6</td></tr>
-        <tr><td><code>agv-single-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>1</td><td>0.5 × 1.0 × 0.5</td></tr>
-        <tr><td><code>agv-multi-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>5</td><td>0.5 × 1.0 × 0.5</td></tr>
+        <tr><td><code>uav-small-size</code></td><td>1</td><td>uav</td><td>−12.81</td><td>—(모델 1만)</td><td>1</td><td>0.3 × 0.4 × 0.2</td></tr>
+        <tr><td><code>uav-large-size</code></td><td>2</td><td>—</td><td>−5.85</td><td>앞 1.02, 뒤 3.99, 옆 7.43, 지붕·바닥 13.55</td><td>1</td><td>1.6 × 1.5 × 0.7</td></tr>
+        <tr><td><code>human</code></td><td>1, 2</td><td>human</td><td>−1.37</td><td>앞·뒤 2.14</td><td>1</td><td>0.5 × 0.5 × 1.75</td></tr>
+        <tr><td><code>vehicle-single-sp</code></td><td>2</td><td>—</td><td>11.25</td><td>앞 15.52, 뒤 14.56, 옆 20.75, 지붕 21.26</td><td>1</td><td>5.0 × 2.0 × 1.6</td></tr>
+        <tr><td><code>vehicle-multi-sp</code></td><td>2</td><td>car</td><td>11.25</td><td>점마다: 앞 14.99, 뒤 13.90, 옆 20.60, 지붕 21.12</td><td>5(좌, 뒤, 우, 앞, 지붕)</td><td>5.0 × 2.0 × 1.6</td></tr>
+        <tr><td><code>agv-single-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>앞 13.02, 뒤 11.01, 옆 7.33, 지붕 11.79</td><td>1</td><td>0.5 × 1.0 × 0.5</td></tr>
+        <tr><td><code>agv-multi-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>점마다: 앞 13.00, 뒤 10.98, 옆 7.27, 지붕 11.77</td><td>5</td><td>0.5 × 1.0 × 0.5</td></tr>
       </tbody>
     </table>
+
+    <p>σ_M은 모델 1이 모든 aspect에서 내는 값입니다. 모델 2는 σ_M을 쓰지 않고, 로브를
+    따라 값이 바뀌며 최댓값이 G_max입니다(<a href="#tr-38901-타깃의-에코-수준-예측">에코 수준 예측</a> 참고). 센싱 결과가
+    TR 38.901 타깃에 대해 보고하는 <code>rcs_dbsm</code>(<code>targets[].rcs_dbsm</code>, solver inputs의
+    <code>rcs_model.rcs_dbsm</code>)은 모델 2 타깃이어도 항상 σ_M이므로, 모델 2 에코에서 기대할
+    수준이 아닙니다.</p>
 
     <p><code>"vehicle"</code>나 <code>"agv"</code>만 쓰면 유효하지 않습니다. Sionna는 단일 산란점 또는 다중
     산란점 변형 중 하나를 요구합니다. 타입이 정의하지 않는 모델 타입(예:
@@ -227,6 +234,92 @@ footer{border-top:1px solid var(--line)}
     지정하면 작성한 자세를 그대로 씁니다. 궤적이 있는 다른 액터들은 솔브에서 작성한
     자세에 머물지만 t = 0의 속도로 움직이므로, 그 액터에서 반사되는 구간에도 도플러가
     붙습니다. 일반 경로 솔브도 같은 규칙을 따릅니다(4절).</p>
+
+    <h3 id="tr-38901-타깃의-에코-수준-예측">TR 38.901 타깃의 에코 수준 예측</h3>
+
+    <p>산란점 하나에서 오는 Sionna 에코는 다음과 같습니다.</p>
+
+    <p><code>g = G_e,t · G_e,r · L_pol · λ² · σ / ((4π)³ · R1² · R2²)</code></p>
+
+    <p>R1, R2는 TX에서, 그리고 RX까지 <b>산란점</b>과의 경사 거리입니다(직육면체 중심이나
+    지상 거리가 아닙니다. 지상 거리 2.5 m, 높이 차 0.2 m에서 지상 거리를 쓰면 역산한
+    σ가 0.06 dB 치우칩니다). G_e,t, G_e,r은 산란점 방향의 소자 이득(<code>iso</code>는 0 dB),
+    L_pol은 §8의 편파 항입니다. TR 38.901 타깃의 편파 변환 행렬은 co-pol 성분이 1(0 dB),
+    cross-pol 성분이 −XPR(human 19.81 dB)이므로, <code>iso</code> V/V처럼 편파가 같은 소자는
+    손실이 없습니다.</p>
+
+    <p><b>산란점 위치.</b> 산란점이 하나인 타입은 직육면체 중심에 두되, <code>human</code>은 바닥에서
+    높이의 1.5/1.75 지점(키 1.75 m면 1.5 m)에 둡니다. 다중 산란점 타입은 앞·뒤·좌·우
+    면의 중심과 지붕에 점을 하나씩 두고, 점마다 자기 로브를 씁니다.</p>
+
+    <p><b>σ = σ_M · σ_D · σ_S</b>, dB로는 10·lg(σ_M σ_D) + 10·lg σ_S입니다.</p>
+
+    <ul>
+      <li><b>σ_S</b>(소규모 성분). <code>random_components</code>가 꺼져 있으면 선형 평균인 1(0 dB)로
+        고정됩니다. 켜면 10·lg σ_S는 표준편차 s(human 3.94 dB), 평균 −(ln 10 / 20)·s²
+        (human −1.79 dB)인 가우시안이고 평균보다 3 s 위에서 잘립니다. 선형 전력의
+        평균은 결정론적 수준과 같지만, dB로 평균한 에코는 human에서 약 1.8 dB 낮습니다.</li>
+      <li><b>모델 1</b>(<code>uav-small-size</code>, <code>model_type: 1</code>인 <code>human</code>):
+        10·lg(σ_M σ_D) = σ_M − 3·sin(β/2), β는 바이스태틱 각(모노스태틱이면 0)입니다.
+        aspect와 무관하며, 모노스태틱 human은 −1.37 dBsm입니다.</li>
+      <li><b>모델 2</b>(나머지 타입, 그리고 기본값의 <code>human</code>)에는 σ_M 항이 없습니다.
+        산란점에서 TX로 가는 방향과 RX로 가는 방향의 이등분 방향(모노스태틱이면 레이더
+        방향)을 타깃 자신의 좌표계에서 천정각 θ, 방위각 φ로 나타냅니다. 중심이
+        (θ_c, φ_c)인 로브는
+        <p><code>10·lg(σ_M σ_D) = max(G_max − min(12(Δθ/θ_3dB)² + 12(Δφ/φ_3dB)², σ_max) − k1·sin(k2·β/2) + 5·lg cos(β/2), G_max − σ_max)</code></p>
+        <p>를 줍니다. Δθ = θ − θ_c, Δφ = φ − φ_c를 [−180°, 180°)로 감싼 값이고 제곱 항은
+        각각 σ_max에서 잘립니다. 제곱하기 전에 감싸야 합니다. 뒤 로브(φ_c = 180°)에서
+        φ = −161.9°이면 Δφ는 −341.9°가 아니라 +18.1°입니다. 지붕과 바닥 로브에는 방위각
+        항이 없습니다(12(Δφ/φ_3dB)²가 0).
+        산란점이 하나인 타깃은 이등분 방향이 속한 구역의 로브 하나를 쓰고(vehicle이면
+        |φ| ≤ 45°에서 앞), 다중 산란점 타깃은 점마다 자기 로브를 씁니다. <code>human</code>:
+        앞(φ_c = 0°)·뒤(φ_c = 180°) 로브, θ_c = 90°(수평), φ_3dB = 216.65°,
+        θ_3dB = 55.7°, G_max = 2.14 dBsm, σ_max = 7.7 dB(바닥값 −5.56 dBsm),
+        k1 = 0.5714, k2 = 0.1. 다른 타입의 파라미터는 TR 38.901 Table 7.9.2.1-2~-7이고,
+        Sionna의 <code>sionna/rt/rcs/tr38901/parameters.py</code>에 그대로 들어 있습니다.</p>
+      </li>
+      <li><b>Aspect.</b> 타깃의 +x 축이 앞입니다. 움직이는 타깃의 yaw는 진행 방향을 따르고,
+        이때 액터 <code>orientation_deg</code>의 yaw는 효과가 없습니다. <b>Simulate scenario</b>에서는
+        모든 프레임이 그렇고(명시한 <code>velocity_m_s</code>는 Doppler만 바꾸고 자세는 바꾸지 않음),
+        단일 센싱 솔브에서는 <code>velocity_m_s</code>가 비어 있을 때만 그렇습니다(명시하면 저장된
+        자세를 유지). 움직이지 않는 타깃은 저장된 yaw를 씁니다. 따라서 수준은 TX가 타깃을 보는 방위각이 아니라 타깃의 aspect(시선 대비 yaw)에 따라
+        달라집니다. 레이더를 향해 곧장 걷는 사람은 TX 방위각과 상관없이 앞 로브를,
+        빔을 가로지르는 사람은 옆을 보입니다. human은 앞·뒤 로브가 같지만 vehicle, AGV,
+        대형 UAV는 다릅니다.</li>
+    </ul>
+
+    <p><b>계산 예</b>(28 GHz, 1.3 m 높이의 모노스태틱 <code>iso</code> V/V, 지면에 선 human이라 산란점
+    1.5 m, 지상 거리 2.5 m: 경사 거리 2.508 m, Δθ = 4.57°, 결정론적 σ_S). 에코 이득은
+    g = σ − 88.36 dB입니다.</p>
+
+    <table>
+      <thead>
+        <tr><th>경우</th><th>σ (dBsm)</th><th>g (dB)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>model_type: 1</code>, 모든 aspect</td><td>−1.37</td><td>−89.73</td></tr>
+        <tr><td>모델 2, 레이더를 마주봄(앞이나 뒤가 레이더 쪽)</td><td>+2.06</td><td>−86.30</td></tr>
+        <tr><td>모델 2, 방위각 0°에서 레이더를 마주보는 yaw로 30°에서 봄(Δφ = 30°)</td><td>+1.83</td><td>−86.53</td></tr>
+        <tr><td>모델 2, 옆모습(Δφ = 90°)</td><td>−0.01</td><td>−88.37</td></tr>
+      </tbody>
+    </table>
+
+    <p>Δθ = 0이면 옆모습은 2.14 − 12·(90/216.65)² = +0.07 dBsm입니다. 위에서 가파르게
+    내려다보면 고각 항이 지배합니다. 10 m 마스트에서 지상 거리 4 m(Δθ ≈ 65°)이면
+    human은 aspect와 상관없이 바닥값 −5.56 dBsm입니다.</p>
+
+    <p><b>mock과 커버리지 맵.</b> mock 백엔드와 커버리지 맵(§8)은 σ_M을 상수 점 σ로 씁니다
+    (mock은 직육면체 중심, 즉 바닥 + H/2이며 키 1.75 m human이면 0.875 m). 모델 1
+    타깃이면 모노스태틱 구성에 <code>random_components</code>가 꺼져 있을 때 산란점 높이 차이를
+    빼고 Sionna와 같은 수준입니다. 바이스태틱이면 둘에는 −3·sin(β/2) 항이 없어 Sionna가
+    최대 3 dB 낮고(β = 90°에서 2.12 dB), <code>random_components</code>를 켜면 Sionna만 σ_S를
+    뽑습니다. 모델 2 타깃이면 Sionna와
+    어느 쪽으로든 수 dB 다릅니다. human의 σ_M은 로브 최댓값보다 3.51 dB 낮고 바닥값보다
+    4.19 dB 높습니다. 더 낮은 산란점까지 더해 TX 높이 1.3~10 m, 지상 거리 2~30 m에서
+    닫힌 식으로 계산하면 mock 에코는 Sionna보다 4.7 dB 낮은 값에서 3.7 dB 높은 값
+    사이입니다. 가장 낮은 쪽은 레이더가 산란점보다 조금 높고 가까이 있을 때입니다(TX
+    약 1.8 m, 지상 거리 2 m, 사람이 레이더를 마주봄). 이때 Sionna는 로브 최댓값 근처이고
+    mock의 더 낮은 점은 더 멀리 보입니다.</p>
 
     <h2 id="3-센싱-솔브-실행">3. 센싱 솔브 실행</h2>
 
@@ -1553,7 +1646,7 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing-coverage</co
       </thead>
       <tbody>
         <tr><td><code>tx_ids</code> / <code>sensing_rx_ids</code></td><td><code>null</code></td><td>디바이스(기본: 모든 TX와 같은 위치의 RX).</td></tr>
-        <tr><td><code>rcs_dbsm</code> / <code>object_type</code></td><td><code>null</code></td><td>점 타깃의 σ. 값을 직접 주거나 TR 38.901 유형의 평균 σ_M을 씁니다(둘 다는 안 됨). 둘 다 비우면 <code>uav-small-size</code>.</td></tr>
+        <tr><td><code>rcs_dbsm</code> / <code>object_type</code></td><td><code>null</code></td><td>점 타깃의 σ. 값을 직접 주거나 TR 38.901 유형의 σ_M을 씁니다(둘 다는 안 됨. 로브 없는 모델 1 수준: <a href="#tr-38901-타깃의-에코-수준-예측">에코 수준 예측</a> 참고). 둘 다 비우면 <code>uav-small-size</code>.</td></tr>
         <tr><td><code>height_m</code></td><td>60</td><td>격자 평면의 높이(타깃 중심). ±100 000 m 이내.</td></tr>
         <tr><td><code>cell_size_m</code></td><td>10</td><td>셀 크기. 최대 10 000 m. 셀이 40 000개를 넘으면 경고와 함께 키웁니다.</td></tr>
         <tr><td><code>center_xy</code> / <code>size_xy</code></td><td><code>null</code></td><td>범위를 직접 지정(둘 다 주거나 둘 다 비움. 중심은 ±10⁷ m 이내, 변 길이는 10⁶ m까지). 기본은 씬 경계(비주얼 메시, 디바이스, 액터)에 min(15 m, max(3 m, 긴 변의 15 %))만큼 여백을 둔 것으로, sionna 라디오맵과 같습니다.</td></tr>
@@ -2310,7 +2403,8 @@ snr_re = np.abs(H) ** 2 / ch["sigma_h2"][0]      # 잡음 없는 채널의 RE당
       <li>확산 산란·회절 구간은 없고, 센싱(에코와 <code>include_comm_paths</code> 모두)은 항상 내장
         sionna-rt 엔진에서 돕니다.</li>
       <li>mock은 타깃 중심의 LoS 산란점 하나와 σ_M만 씁니다. 각도별 로브, 다중 산란점
-        배치, 차폐는 없습니다. Sionna처럼, 같은 위치에 놓인(모노스태틱) TX와 RX 사이에는
+        배치, 차폐는 없습니다. 그래서 모델 2 타깃(기본값의 <code>human</code> 포함)에서는 mock
+        에코가 Sionna와 수 dB 다를 수 있습니다(§2, 에코 수준 예측). Sionna처럼, 같은 위치에 놓인(모노스태틱) TX와 RX 사이에는
         LoS 통신 경로가 없습니다. v0.1.14부터 mock 에코에는 디바이스마다 소자 이득과 §8의
         편파 항이 들어갑니다(그 전에는 등방성이었습니다).</li>
       <li>안테나가 섞인 경우: Sionna는 처음 선택한 TX(RX)의 안테나를 모든 TX(RX)에 적용하고,
