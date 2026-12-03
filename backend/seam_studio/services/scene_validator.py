@@ -13,6 +13,7 @@ from typing import Optional
 from seam_studio.schemas.materials import RFMaterialLibrary
 from seam_studio.schemas.scene import Prim, Scene
 from seam_studio.schemas.validation import Severity, ValidationIssue, ValidationReport
+from seam_studio.services.device_routes import route_pose_problems
 
 # Geometry-density thresholds (per HANDOFF geometry guardrails). Triangle
 # counts above these slow ray tracing dramatically; the AABB extents bracket
@@ -114,6 +115,19 @@ _SUGGESTED_ACTIONS: dict[str, list[str]] = {
     "SCALE_SUSPICIOUS": [
         "Check the import unit scale (meters expected, Z-up)",
         "Re-import or rescale the asset to metric extents",
+    ],
+    "ATTACHED_DEVICE_MISSING": [
+        "Remove the id from the actor's Attached devices",
+        "Or add the device back",
+    ],
+    "ROUTE_START_MISMATCH": [
+        "Move the receiver or set the route's start to its position",
+    ],
+    "ROUTE_VELOCITY_SET": [
+        "Clear velocity_m_s",
+    ],
+    "ROUTE_ORIENTATION_MISMATCH": [
+        "Make the orientations match",
     ],
 }
 
@@ -361,6 +375,29 @@ def _geometry_issues(scene: Scene, project_dir: Optional[Path]) -> list[Validati
     return issues
 
 
+def _device_link_issues(scene: Scene) -> list[ValidationIssue]:
+    """Actors that list a device the scene no longer has (warning), and routed
+    receivers whose authored pose breaks the route rules (error; a file written
+    outside PUT /scene is reported before the next save refuses it)."""
+    issues: list[ValidationIssue] = []
+    device_ids = {d.id for d in scene.devices}
+    for actor in scene.actors:
+        for dev_id in actor.attached_device_ids:
+            if dev_id not in device_ids:
+                issues.append(
+                    _issue(
+                        "warning",
+                        "ATTACHED_DEVICE_MISSING",
+                        f"actor {actor.id!r} lists attached device {dev_id!r}, "
+                        "which is not in the scene",
+                        device_id=dev_id,
+                    )
+                )
+    for dev_id, code, message in route_pose_problems(scene):
+        issues.append(_issue("error", code, message, device_id=dev_id))
+    return issues
+
+
 def validate_scene(
     scene: Scene,
     library: RFMaterialLibrary,
@@ -566,6 +603,8 @@ def validate_scene(
                     ),
                 )
             )
+
+    issues.extend(_device_link_issues(scene))
 
     has_tx = any(d.kind == "tx" for d in scene.devices)
     has_rx = any(d.kind == "rx" for d in scene.devices)
