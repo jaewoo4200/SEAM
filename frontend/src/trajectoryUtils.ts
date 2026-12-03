@@ -50,3 +50,15 @@ export function samplesForUe(
   if (!t) return [];
   return t.samples.filter((s) => s.ue_id === ueId);
 }
+
+/** The played result's own time step [s]: the first UE's second sample time
+ *  minus its first. null when the result has one step or no increasing time.
+ *  Playback paces by this, not by the panel's next-run settings. */
+export function trajectoryStepS(t: TrajectoryResultSet | null): number | null {
+  const ids = trajectoryUeIds(t);
+  if (!t || ids.length === 0) return null;
+  const first = samplesForUe(t, ids[0]);
+  if (first.length < 2) return null;
+  const dt = first[1].time_s - first[0].time_s;
+  return Number.isFinite(dt) && dt > 0 ? dt : null;
+}

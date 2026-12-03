@@ -14,6 +14,8 @@ import type { ViewportOwner } from "../utils/viewportOwner";
 import type { Device, Scene, Vec3 } from "../types/api";
 import { useAppStore } from "../store/appStore";
 import { motionLayers } from "../utils/motionLayers";
+import { trajectoryStepS } from "../trajectoryUtils";
+import type { TrajectoryResultSet, TrajectorySample } from "../types/api";
 
 const ROUTE = { waypoints: [[0, 0, 1.5], [10, 0, 1.5]] as Vec3[], dt_s: 1, speed_m_s: 2, mode: "once" as const };
 
@@ -118,4 +120,28 @@ test("showing a clock view ends the route preview, so the next start leaves the 
   assert.equal(st().showTrajectoryRays, false);
   assert.equal(st().trajPlaying, false);
   assert.deepEqual(st().routePreview, { deviceId: "rx_001", timeS: 0.1 });
+});
+
+// ------------------------- UX-9: playback pace from the played result
+
+function sample(ue_id: string, time_s: number): TrajectorySample {
+  return {
+    time_s, ue_id, position: [0, 0, 1.5], rss_dbm: null, path_gain_db: null, sinr_db: null,
+    rms_delay_spread_ns: null, path_count: 0, strongest_delay_ns: null,
+  } as TrajectorySample;
+}
+
+function traj(samples: TrajectorySample[]): TrajectoryResultSet {
+  return { samples } as unknown as TrajectoryResultSet;
+}
+
+test("the playback step is the played result's own sample time step", () => {
+  // Two receivers, step-major, dt 2.105 s: the panel's include boxes or point
+  // count do not change how fast the stored run replays.
+  const two = traj([sample("rx_001", 0), sample("rx_002", 0), sample("rx_001", 2.105), sample("rx_002", 2.105)]);
+  assert.equal(trajectoryStepS(two), 2.105);
+  // Nothing to read: one step, no result, or a non-increasing time.
+  assert.equal(trajectoryStepS(traj([sample("rx_001", 0)])), null);
+  assert.equal(trajectoryStepS(null), null);
+  assert.equal(trajectoryStepS(traj([sample("rx_001", 1), sample("rx_001", 1)])), null);
 });

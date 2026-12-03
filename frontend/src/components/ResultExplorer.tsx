@@ -18,7 +18,7 @@ import { IsacTradeoffSection, PdCurveSection, SensingCoverageSection } from "./I
 import { LineChart, exportCsv } from "../charts";
 import { filterPaths, pathColor, pathDepth, powerRange } from "../pathFilter";
 import { meshRadioMapRange } from "./MeshRadioMapOverlay";
-import { UE_COLORS, samplesForUe, trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
+import { UE_COLORS, samplesForUe, trajectoryStepS, trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
 import type { AbBaseline, ColorBy } from "../store/appStore";
 import type {
   AchievedPfa,
@@ -517,8 +517,9 @@ export function TrajectorySection() {
   };
 
   // Playback timer: advance frames by dt*1000/speed; stop at the last frame.
-  // The time step of the run the panel shows (scene routes: from their pace).
-  const runDt = run?.dtS ?? dt;
+  // The played result's own time step; the panel's next-run step (scene
+  // routes: from their pace and the include boxes) only when it has none.
+  const runDt = trajectoryStepS(trajectory) ?? run?.dtS ?? dt;
   const dtRef = useRef(runDt);
   dtRef.current = runDt;
   useEffect(() => {
