@@ -203,7 +203,7 @@ test("every waypoint field is named by its row and axis", () => {
   for (const [i, row] of [[0, "start"], [1, "2"], [2, "3"]] as const) {
     ["X", "Y", "Z"].forEach((axis, k) => {
       const tag = html.match(new RegExp(`<input[^>]*data-wp="${i}:${k}"[^>]*>`))?.[0] ?? "";
-      assert.match(tag, new RegExp(`aria-label="Waypoint ${row} ${axis} \(m\)"`), tag);
+      assert.ok(tag.includes(`aria-label="Waypoint ${row} ${axis} (m)"`), tag);
     });
   }
 });
