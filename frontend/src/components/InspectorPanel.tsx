@@ -3,7 +3,8 @@ import { useAppStore } from "../store/appStore";
 import SegmentationPanel from "./SegmentationPanel";
 import SeamAgentPanel from "./SeamAgentPanel";
 import DeviceRouteSection from "./DeviceRouteSection";
-import { VELOCITY_FROM_ROUTE } from "../utils/routeInspector";
+import { AttachReceiverSelect } from "./AttachReceiverSelect";
+import { VELOCITY_FROM_ROUTE, attachInPlaceState } from "../utils/routeInspector";
 import {
   MaterialSelect,
   Row,
@@ -698,13 +699,14 @@ function ActorCard({ actor }: { actor: Actor }) {
       <div style={{ marginTop: 12 }}>
         <h4>Attached devices</h4>
         <div className="editor-actions" style={{ marginBottom: 6 }}>
-          <button
-            disabled={disabled}
-            title="Create an RX antenna on top of this actor. It follows the actor and takes part in path simulation — rays terminate at antennas, so this is how an actor becomes an RF endpoint."
-            onClick={() => void attachDeviceToActor(actor.id, "rx")}
-          >
-            + Attach RX here
-          </button>
+          {scene && (
+            <AttachReceiverSelect
+              actor={actor}
+              scene={scene}
+              disabled={disabled}
+              onAttach={(existingId) => void attachDeviceToActor(actor.id, "rx", existingId)}
+            />
+          )}
           <button
             disabled={disabled}
             title="Create a TX antenna on top of this actor (e.g. a UAV relay/base station)"
@@ -717,20 +719,25 @@ function ActorCard({ actor }: { actor: Actor }) {
           <p className="hint">No devices in the scene.</p>
         ) : (
           <div className="actor-devices">
-            {devices.map((d) => (
-              <label key={d.id} className="solver-check">
-                <input
-                  type="checkbox"
-                  checked={actor.attached_device_ids.includes(d.id)}
-                  disabled={disabled}
-                  onChange={() => toggleDevice(d.id)}
-                />
-                <span className="device-icon" style={{ color: d.color }}>
-                  {d.kind === "tx" ? "▲" : "●"}
-                </span>
-                <span className="mono">{d.id}</span>
-              </label>
-            ))}
+            <span className="hint">Attach in place (keeps its position)</span>
+            {devices.map((d) => {
+              const attached = actor.attached_device_ids.includes(d.id);
+              const inPlace = attachInPlaceState(d, attached);
+              return (
+                <label key={d.id} className="solver-check" title={inPlace.title}>
+                  <input
+                    type="checkbox"
+                    checked={attached}
+                    disabled={disabled || inPlace.disabled}
+                    onChange={() => toggleDevice(d.id)}
+                  />
+                  <span className="device-icon" style={{ color: d.color }}>
+                    {d.kind === "tx" ? "▲" : "●"}
+                  </span>
+                  <span className="mono">{d.id}</span>
+                </label>
+              );
+            })}
           </div>
         )}
         <p className="hint">
