@@ -2581,6 +2581,13 @@ function PickController() {
       // Esc completes a "multi" pick with the points placed so far (>=2) and
       // cancels anything else - see finishPick.
       if (e.key === "Escape") useAppStore.getState().finishPick();
+      // Enter saves a "multi" pick (the banner's Finish); fixed counts ignore it.
+      if (e.key === "Enter" && pickRef.current?.count === "multi") {
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+        e.preventDefault();
+        useAppStore.getState().finishPick();
+      }
     };
 
     canvas.addEventListener("pointermove", onMove);
@@ -2627,14 +2634,18 @@ function PickController() {
     </group>
   );
   const wantMore = pick.count === "multi" || pickPoints.length < pick.count;
+  // The rubber band starts at the last placed point, or at the pick's anchor
+  // (a route drawn from a receiver starts at the receiver) before any.
+  const bandFrom: Vec3 | null = pickPoints.length > 0
+    ? lift(pickPoints[pickPoints.length - 1]) : pick.anchor ?? null;
   return (
     <>
       {pickPoints.map((p, i) => dot(p, `p${i}`))}
       {hover && dot(hover, "ghost", true)}
       {/* Rubber-band from the last placed point to the cursor. */}
-      {hover && pickPoints.length > 0 && wantMore && (
+      {hover && bandFrom && wantMore && (
         <Line
-          points={[lift(pickPoints[pickPoints.length - 1]), lift(hover)]}
+          points={[bandFrom, lift(hover)]}
           color={PICK_COLOR}
           lineWidth={2}
           dashed
