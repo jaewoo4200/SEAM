@@ -139,9 +139,11 @@ cross-pol 성분이 −XPR(human 19.81 dB)이므로, `iso` V/V처럼 편파가 �
   θ_3dB = 55.7°, G_max = 2.14 dBsm, σ_max = 7.7 dB(바닥값 −5.56 dBsm),
   k1 = 0.5714, k2 = 0.1. 다른 타입의 파라미터는 TR 38.901 Table 7.9.2.1-2~-7이고,
   Sionna의 `sionna/rt/rcs/tr38901/parameters.py`에 그대로 들어 있습니다.
-- **Aspect.** 타깃의 +x 축이 앞입니다. 궤적이 있고 `velocity_m_s`가 비어 있으면
-  yaw가 진행 방향을 따르며(이때 액터 `orientation_deg`의 yaw는 효과가 없음), 따라서
-  수준은 TX가 타깃을 보는 방위각이 아니라 타깃의 aspect(시선 대비 yaw)에 따라
+- **Aspect.** 타깃의 +x 축이 앞입니다. 움직이는 타깃의 yaw는 진행 방향을 따르고,
+  이때 액터 `orientation_deg`의 yaw는 효과가 없습니다. **Simulate scenario**에서는
+  모든 프레임이 그렇고(명시한 `velocity_m_s`는 Doppler만 바꾸고 자세는 바꾸지 않음),
+  단일 센싱 솔브에서는 `velocity_m_s`가 비어 있을 때만 그렇습니다(명시하면 저장된
+  자세를 유지). 움직이지 않는 타깃은 저장된 yaw를 씁니다. 따라서 수준은 TX가 타깃을 보는 방위각이 아니라 타깃의 aspect(시선 대비 yaw)에 따라
   달라집니다. 레이더를 향해 곧장 걷는 사람은 TX 방위각과 상관없이 앞 로브를,
   빔을 가로지르는 사람은 옆을 보입니다. human은 앞·뒤 로브가 같지만 vehicle, AGV,
   대형 UAV는 다릅니다.

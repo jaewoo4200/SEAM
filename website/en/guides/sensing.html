@@ -290,10 +290,13 @@ footer{border-top:1px solid var(--line)}
         k2 = 0.1. The other types' parameters are Tables 7.9.2.1-2 to -7 of
         TR 38.901, as coded in Sionna's <code>sionna/rt/rcs/tr38901/parameters.py</code>.</p>
       </li>
-      <li><b>Aspect.</b> The target's +x axis is its front. With a trajectory and a
-        blank <code>velocity_m_s</code>, the yaw follows the direction of travel (the actor's
-        <code>orientation_deg</code> yaw then has no effect). The level therefore depends on
-        the target's aspect (its yaw against the line of sight), not on the
+      <li><b>Aspect.</b> The target's +x axis is its front. A moving target's yaw
+        follows its direction of travel, and the actor's <code>orientation_deg</code> yaw then
+        has no effect: in <b>Simulate scenario</b> on every frame (an explicit
+        <code>velocity_m_s</code> changes only the Doppler, not the pose), in a single sensing
+        solve only when <code>velocity_m_s</code> is blank (an explicit one keeps the authored
+        pose). A target that does not move keeps its authored yaw. The level
+        therefore depends on the target's aspect (its yaw against the line of sight), not on the
         azimuth at which the TX sees it: a person walking straight toward the radar
         shows its front lobe at any TX azimuth, a person crossing the beam its side.
         For the human the front and back lobes are equal; for the vehicle, AGV and

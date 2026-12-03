@@ -154,10 +154,13 @@ front, back, left and right faces and on the roof, each with its own lobe.
   G_max = 2.14 dBsm, σ_max = 7.7 dB (floor −5.56 dBsm), k1 = 0.5714,
   k2 = 0.1. The other types' parameters are Tables 7.9.2.1-2 to -7 of
   TR 38.901, as coded in Sionna's `sionna/rt/rcs/tr38901/parameters.py`.
-- **Aspect.** The target's +x axis is its front. With a trajectory and a
-  blank `velocity_m_s`, the yaw follows the direction of travel (the actor's
-  `orientation_deg` yaw then has no effect). The level therefore depends on
-  the target's aspect (its yaw against the line of sight), not on the
+- **Aspect.** The target's +x axis is its front. A moving target's yaw
+  follows its direction of travel, and the actor's `orientation_deg` yaw then
+  has no effect: in **Simulate scenario** on every frame (an explicit
+  `velocity_m_s` changes only the Doppler, not the pose), in a single sensing
+  solve only when `velocity_m_s` is blank (an explicit one keeps the authored
+  pose). A target that does not move keeps its authored yaw. The level
+  therefore depends on the target's aspect (its yaw against the line of sight), not on the
   azimuth at which the TX sees it: a person walking straight toward the radar
   shows its front lobe at any TX azimuth, a person crossing the beam its side.
   For the human the front and back lobes are equal; for the vehicle, AGV and

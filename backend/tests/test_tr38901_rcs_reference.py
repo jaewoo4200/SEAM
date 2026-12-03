@@ -149,3 +149,31 @@ def test_guide_model1_agreement_is_monostatic_and_deterministic():
         assert "`random_components`" in para
         assert "3·sin(β/2)" in para
 
+
+def test_guide_aspect_covers_scenario_frames():
+    # In a scenario every frame takes the travel yaw, even with an explicit
+    # velocity_m_s (services/scenario.py _actor_states_at); only a single
+    # solve keeps the authored yaw when velocity_m_s is set.
+    from types import SimpleNamespace
+
+    from seam_studio.schemas.scene import Actor, ActorTrajectory
+    from seam_studio.services.scenario import _actor_states_at
+    from seam_studio.services.sensing import resolve_target, resolve_target_state
+
+    walker = Actor(
+        id="p1", kind="human", position=[0.0, 0.0, 0.0],
+        orientation_deg=[0.0, 0.0, 0.0],
+        sensing={"model": "tr38901", "object_type": "human",
+                 "velocity_m_s": [1.0, 0.0, 0.0]},
+        trajectory=ActorTrajectory(waypoints=[[0, 0, 0], [0, 10, 0]], dt_s=1.0),
+    )
+    assert resolve_target(walker).orientation_deg[0] == 0.0  # authored
+    (state,) = _actor_states_at(SimpleNamespace(actors=[walker]), 0.5)
+    framed = resolve_target_state(walker, state, [0.0, 10.0, 0.0])
+    assert framed.orientation_deg[0] == pytest.approx(90.0)  # travel yaw
+    assert framed.velocity_m_s == (1.0, 0.0, 0.0)  # explicit velocity kept
+    for lang in ("en", "ko"):
+        para = _section(_guide(lang), *_ASPECT_PARA[lang])
+        assert "Simulate scenario" in para
+        assert "`velocity_m_s`" in para
+
