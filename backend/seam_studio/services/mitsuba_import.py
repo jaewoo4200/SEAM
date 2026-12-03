@@ -26,9 +26,9 @@ import trimesh
 
 from seam_studio.schemas.materials import RFMaterialLibrary
 from seam_studio.schemas.scene import MeshRef, Prim, RFBinding, Scene, SceneAssets, VisualBinding
+from seam_studio.services.itu_bands import BandIssue, material_band_reason
 from seam_studio.services.scene_validator import (
     itu_band_max_hz,
-    itu_out_of_band,
     itu_safe_alternative,
 )
 
@@ -371,16 +371,24 @@ def import_mitsuba_scene(
         # (e.g. an ITU ground material at 28 GHz), remap to the band-safe
         # constant alternative when one exists so the first solve does not fail
         # with "not defined for this frequency". Materials without a safe swap
-        # keep their binding but still warn with the suggested fix. Uses the
-        # single-source band table in scene_validator (no local duplication).
+        # (e.g. floorboard, defined from 50 GHz and not loadable by Sionna at
+        # all) keep their binding but warn with the band and the fix. The bands
+        # come from the single table in services/itu_bands.py.
         assignment_sources = ["imported_xml"]
         mapped_mat = library.get(rf_id)
-        if itu_out_of_band(mapped_mat, default_frequency_hz):
+        reason = material_band_reason(mapped_mat, default_frequency_hz)
+        if reason is not None:
             band_max = itu_band_max_hz(mapped_mat.category)
             safe_id = itu_safe_alternative(mapped_mat.category)
             freq_ghz = default_frequency_hz / 1e9
-            band_ghz = band_max / 1e9 if band_max is not None else None
-            if safe_id is not None and library.get(safe_id) is not None:
+            if (
+                reason == "carrier"
+                and band_max is not None
+                and default_frequency_hz > band_max
+                and safe_id is not None
+                and library.get(safe_id) is not None
+            ):
+                band_ghz = band_max / 1e9
                 original_id = rf_id
                 rf_id = safe_id
                 assignment_sources = [
@@ -395,12 +403,15 @@ def import_mitsuba_scene(
                     "frequency."
                 )
             else:
-                warnings.append(
-                    f"shape {base}: ITU material {rf_id!r} is undefined above "
-                    f"~{band_ghz:.0f} GHz (ITU-R P.2040) but is used at the "
-                    f"project's {freq_ghz:.0f} GHz default; lower the frequency "
-                    f"below {band_ghz:.0f} GHz or assign a constant-model material."
+                issue = BandIssue(
+                    material_id=mapped_mat.id,
+                    itu_name=mapped_mat.itu_name,
+                    category=mapped_mat.category,
+                    reason=reason,
+                    frequency_hz=default_frequency_hz,
+                    prim_ids=(f"/{base}",),
                 )
+                warnings.append(f"shape {base}: {issue.message()}")
 
         prims.append(
             Prim(
