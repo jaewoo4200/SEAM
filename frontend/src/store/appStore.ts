@@ -23,6 +23,7 @@ import type {
   ChannelAnalysisResult,
   CompileResult,
   Device,
+  DeviceRoute,
   EngineInfo,
   Environment,
   HandoverConfig,
@@ -72,6 +73,16 @@ import { trajectorySteps } from "../trajectoryUtils";
 import { historyStepNotice, nothingLeftNotice } from "../utils/historyNotice";
 import { sceneAfterSolve } from "../utils/sceneRefresh";
 import { deletionMotion, historyStepMotion, motionLayers } from "../utils/motionLayers";
+import {
+  newRoute,
+  routeBlockedReason,
+  riderActorId,
+  sceneWithoutDevices,
+  shiftRoute,
+  withDevicePatch,
+} from "../utils/deviceRoute";
+import type { ClearedPose } from "../utils/deviceRoute";
+import { backToSceneNotice, drivenDeviceIds, ownerFromState } from "../utils/viewportOwner";
 import type { UndoOffer } from "../utils/toastView";
 import type { HistoryDirection } from "../utils/historyNotice";
 import {
@@ -139,6 +150,13 @@ export interface PickRequest {
   heightOffset: number;
   /** 'surface' = mesh-first with z=0 ground fallback; 'ground' = force z=0 plane. */
   target: PickTarget;
+  /** "multi" picks: points needed before Finish / Enter / Esc completes
+   *  (default 2; a route drawn from a receiver needs 1, the receiver being
+   *  its start). */
+  minPoints?: number;
+  /** First point of the rubber band while no point is placed yet (a route
+   *  drawn from a receiver starts at it). */
+  anchor?: Vec3;
   onComplete: (pts: Vec3[]) => void;
   onCancel?: () => void;
 }
@@ -235,10 +253,22 @@ export { motionLayers };
 
 type Pose = ScenePositions["devices"][number];
 
-function poseChanged(previous: Pose | undefined, patch: Partial<Pose>): boolean {
-  return !!previous && (["position", "orientation_deg"] as const).some((key) =>
+/** True when a patch moves an entity: its position or orientation changes,
+ *  or (a receiver) its route is set or removed. */
+function poseChanged(previous: Pose | undefined, patch: Partial<Pose> & { route?: unknown }): boolean {
+  return !!previous && ("route" in patch || (["position", "orientation_deg"] as const).some((key) =>
     patch[key]?.some((value, axis) => Math.abs(value - previous[key][axis]) > 1e-9),
-  );
+  ));
+}
+
+/** "; cleared its velocity (1, 0, 0) and set its orientation from the
+ *  route. Undo restores them." or "" when a route edit discarded nothing. */
+function clearedNotice(cleared: ClearedPose): string {
+  const parts: string[] = [];
+  if (cleared.velocity) parts.push(`cleared its velocity (${cleared.velocity.join(", ")})`);
+  if (cleared.orientation) parts.push("set its orientation from the route");
+  if (parts.length === 0) return "";
+  return `; ${parts.join(" and ")}. Undo restores ${parts.length > 1 ? "them" : "it"}.`;
 }
 
 function mergePoses(scene: Scene, poses: ScenePositions): Scene | null {
@@ -753,7 +783,32 @@ export interface AppState {
   ) => Promise<void>;
 
   // device editing
+  /** Patch one device in one scene save. A position patch of a routed
+   *  receiver moves its whole route (utils/deviceRoute.withDevicePatch). */
   updateDevice: (deviceId: string, patch: Partial<Device>) => Promise<void>;
+  /** Add, replace (route) or remove (null) a receiver's route in one scene
+   *  save (one undo step); the receiver moves to the route's start. Refused
+   *  with a notice for transmitters and receivers that ride an actor.
+   *  `opts.notice` is appended to the saved notice (import warnings). */
+  setDeviceRoute: (deviceId: string, route: DeviceRoute | null, opts?: { notice?: string }) => Promise<void>;
+  /** Draw a route from the receiver: a multi pick whose N clicks give N + 1
+   *  waypoints (the receiver is the start); replaces an existing route. */
+  drawDeviceRoute: (deviceId: string, heightOffset: number) => void;
+  /** Pick a start and an end: a 2-point route; the receiver moves to the start. */
+  pickDeviceRouteStartEnd: (deviceId: string, heightOffset: number) => void;
+  /** Route from a waypoint JSON (POST import/trajectory), saved on the receiver. */
+  importDeviceRoute: (deviceId: string, parsed: unknown, aglM: number) => Promise<void>;
+  /** Solve-free route preview: the marker of `deviceId` at `timeS` on its
+   *  route (null = off). Cleared by Back to scene, any scene edit, a project
+   *  switch, and when the device loses its route. */
+  routePreview: { deviceId: string; timeS: number } | null;
+  setRoutePreview: (p: { deviceId: string; timeS: number } | null) => void;
+  /** The viewport banner's only action: show the authored scene again
+   *  (leaves every motion view and the route preview). */
+  backToScene: () => void;
+  /** Waypoint highlighted from the inspector's Route table. */
+  highlightedRouteWaypoint: { deviceId: string; index: number } | null;
+  setHighlightedRouteWaypoint: (hw: { deviceId: string; index: number } | null) => void;
   addDevice: (kind: "tx" | "rx", position?: Vec3) => Promise<void>;
   /** Clone a device with a fresh id and a small position offset; the copy
    *  becomes the selection. No-op for an unknown id. */
@@ -767,8 +822,10 @@ export interface AppState {
   /** Create a TX/RX at the actor's position (mounted on top of its shape),
    *  attach it to the actor, and keep it following actor moves — this is how
    *  an actor (e.g. a UAV) becomes an RF endpoint for path simulation: rays
-   *  terminate at antennas (devices), not at scatterer geometry. */
-  attachDeviceToActor: (actorId: string, kind: "tx" | "rx") => Promise<void>;
+   *  terminate at antennas (devices), not at scatterer geometry. With
+   *  `existingId`, that device moves onto the actor instead (one save, no
+   *  new device); a routed receiver is refused with a notice. */
+  attachDeviceToActor: (actorId: string, kind: "tx" | "rx", existingId?: string) => Promise<void>;
   /** Waypoint highlighted from the Inspector's trajectory list (a click on a
    *  row); the viewer renders that point emphasized. */
   highlightedWaypoint: { actorId: string; index: number } | null;
@@ -1174,6 +1231,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     const keepFrame = fromLive && current.pathResults && current.pathResults === current.visualPosePaths;
     set({
       sceneEpoch: epoch,
+      // A route preview shows the scene before the edit.
+      routePreview: null,
       ...(previewMotion && motionLayers("static")),
       ...(previewMotion && !keepFrame && { pathResults: null, visualPosePaths: null, selectedPathId: null }),
     });
@@ -1218,6 +1277,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       redoDepth: Math.min(step.redo_depth, HISTORY_DEPTH_CAP),
       // A step is itself a scene change: stale result badges must show it.
       sceneEpoch: epoch,
+      routePreview: null,
       notice: historyStepNotice(direction, step.change),
       undoOffer: null,
       ...(selectedDeviceId && !scene.devices.some((d) => d.id === selectedDeviceId)
@@ -1312,6 +1372,39 @@ export const useAppStore = create<AppState>()((set, get) => {
     set({
       undoOffer: { text, label: "Undo", run: () => void get().undo() },
     });
+  }
+
+  /** One scene save of a device patch; utils/deviceRoute.withDevicePatch
+   *  keeps the route invariant (a moved routed receiver takes its route
+   *  along). A pose or route edit of a device a clock (scenario, playback,
+   *  UE trajectory) is driving then shows the scene again, with a notice:
+   *  the view would otherwise keep drawing the device at its old clock
+   *  pose. Other edits (power, antenna) keep the view. */
+  async function saveDevicePatch(
+    deviceId: string,
+    patch: Partial<Device>,
+    label: string,
+    notice: (cleared: ClearedPose) => string,
+  ): Promise<void> {
+    const state = get();
+    const scene = state.scene;
+    const prev = scene?.devices.find((d) => d.id === deviceId);
+    if (!scene || !prev) return;
+    const { device, cleared } = withDevicePatch(prev, patch);
+    const devices = scene.devices.map((d) => (d.id === deviceId ? device : d));
+    const owner = ownerFromState(state);
+    const driven = owner.kind !== "preview" && drivenDeviceIds(owner, scene).has(deviceId);
+    const moved = poseChanged(prev, patch);
+    let saved = false;
+    await run(label, async () => {
+      await putSceneAndRefresh({ ...scene, devices });
+      saved = true;
+      set({ notice: notice(cleared) });
+      afterSceneEdit(moved);
+    });
+    if (saved && driven && moved) {
+      set({ ...motionLayers("static"), notice: backToSceneNotice(owner, deviceId) });
+    }
   }
 
   async function putSceneAndRefresh(scene: Scene): Promise<void> {
@@ -1738,6 +1831,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     redoDepth: 0,
     solveProgress: null,
     highlightedWaypoint: null,
+    highlightedRouteWaypoint: null,
+    routePreview: null,
     importOpen: false,
 
     init: async () => {
@@ -1826,6 +1921,8 @@ export const useAppStore = create<AppState>()((set, get) => {
           undoOffer: null,
           solveProgress: null,
           highlightedWaypoint: null,
+          highlightedRouteWaypoint: null,
+          routePreview: null,
           selection: [],
           selectedDeviceId: null,
           selectedActorId: null,
@@ -2204,7 +2301,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     finishPick: () => {
       const { pick, pickPoints } = get();
       if (!pick) return;
-      if (pick.count === "multi" && pickPoints.length >= 2) {
+      if (pick.count === "multi" && pickPoints.length >= (pick.minPoints ?? 2)) {
         set({ pick: null, pickPoints: [] });
         pick.onComplete(
           pickPoints.map((pt): Vec3 => [pt[0], pt[1], pt[2] + pick.heightOffset]),
@@ -3768,16 +3865,125 @@ export const useAppStore = create<AppState>()((set, get) => {
 
     // ---------------------------------------------------- device editing
 
-    updateDevice: async (deviceId, patch) => {
+    updateDevice: (deviceId, patch) =>
+      saveDevicePatch(deviceId, patch, "Updating device…", (cleared) => `Updated ${deviceId}${clearedNotice(cleared)}`),
+
+    setDeviceRoute: async (deviceId, route, opts) => {
       const scene = get().scene;
-      if (!scene) return;
-      const devices = scene.devices.map((d) => (d.id === deviceId ? { ...d, ...patch } : d));
-      await run("Updating device…", async () => {
-        await putSceneAndRefresh({ ...scene, devices });
-        set({ notice: `Updated ${deviceId}` });
-        afterSceneEdit(poseChanged(scene.devices.find((d) => d.id === deviceId), patch));
+      const d = scene?.devices.find((x) => x.id === deviceId);
+      if (!scene || !d) return;
+      if (route) {
+        const blocked = routeBlockedReason(scene, d);
+        if (blocked) {
+          set({ notice: blocked });
+          return;
+        }
+      } else if (!d.route) {
+        return;
+      }
+      const extra = opts?.notice ?? "";
+      await saveDevicePatch(
+        deviceId,
+        { route },
+        route ? `Saving the route of ${deviceId}…` : `Removing the route of ${deviceId}…`,
+        (cleared) =>
+          route
+            ? `Route of ${deviceId} saved${clearedNotice(cleared)}${extra}`
+            : `Removed the route of ${deviceId}; it is fixed at its position. Undo restores the route.`,
+      );
+    },
+
+    drawDeviceRoute: (deviceId, heightOffset) => {
+      const scene = get().scene;
+      const d = scene?.devices.find((x) => x.id === deviceId);
+      if (!scene || !d) return;
+      const blocked = routeBlockedReason(scene, d);
+      if (blocked) {
+        set({ notice: blocked });
+        return;
+      }
+      const start: Vec3 = [d.position[0], d.position[1], d.position[2]];
+      get().requestPick({
+        label: `Route for ${deviceId}`,
+        count: "multi",
+        // The receiver is the start: one click already makes a route.
+        minPoints: 1,
+        anchor: start,
+        target: "surface",
+        heightOffset,
+        onComplete: (pts) => {
+          get().selectDevice(deviceId);
+          void get().setDeviceRoute(deviceId, newRoute([start, ...pts]));
+        },
+        onCancel: () => {
+          set({ notice: "Route not saved." });
+          get().selectDevice(deviceId);
+        },
       });
     },
+
+    pickDeviceRouteStartEnd: (deviceId, heightOffset) => {
+      const scene = get().scene;
+      const d = scene?.devices.find((x) => x.id === deviceId);
+      if (!scene || !d) return;
+      const blocked = routeBlockedReason(scene, d);
+      if (blocked) {
+        set({ notice: blocked });
+        return;
+      }
+      get().requestPick({
+        label: `Start and end for ${deviceId} (the receiver moves to the start)`,
+        count: 2,
+        target: "surface",
+        heightOffset,
+        onComplete: (pts) => {
+          get().selectDevice(deviceId);
+          void get().setDeviceRoute(deviceId, newRoute(pts));
+        },
+        onCancel: () => get().selectDevice(deviceId),
+      });
+    },
+
+    importDeviceRoute: async (deviceId, parsed, aglM) => {
+      const pid = get().projectId;
+      if (!pid) return;
+      // The same body as the UE trajectory panel's import: a bare point list
+      // or an object that already carries "points" (and maybe its own agl_m).
+      const body =
+        parsed !== null && typeof parsed === "object" && "points" in (parsed as object)
+          ? { ue_id: deviceId, agl_m: aglM, ...(parsed as object) }
+          : { ue_id: deviceId, points: parsed, agl_m: aglM };
+      let resp;
+      try {
+        resp = await api.importTrajectory(pid, body);
+      } catch (err) {
+        set({ error: `trajectory import failed: ${err instanceof Error ? err.message : String(err)}` });
+        return;
+      }
+      if (resp.waypoints.length < 2) {
+        set({ error: "imported trajectory has fewer than 2 usable waypoints" });
+        return;
+      }
+      await get().setDeviceRoute(deviceId, newRoute(resp.waypoints, resp.orientations_deg), {
+        notice: resp.warnings.length > 0 ? ` · ⚠ ${resp.warnings.join(" · ")}` : "",
+      });
+    },
+
+    setRoutePreview: (p) => {
+      const routed = p !== null && (get().scene?.devices.some((d) => d.id === p.deviceId && d.route) ?? false);
+      if (!p || !routed) {
+        set({ routePreview: null });
+        return;
+      }
+      // Starting a preview leaves any clock view: one owner at a time.
+      const prev = get().routePreview;
+      const starting = !prev || prev.deviceId !== p.deviceId;
+      set({ ...(starting ? motionLayers("static") : {}), routePreview: p });
+    },
+
+    backToScene: () => set({ ...motionLayers("static"), routePreview: null }),
+
+    setHighlightedRouteWaypoint: (hw) => set({ highlightedRouteWaypoint: hw }),
 
     addDevice: async (kind, position) => {
       const scene = get().scene;
@@ -3839,6 +4045,8 @@ export const useAppStore = create<AppState>()((set, get) => {
         antenna: { ...src.antenna },
         orientation_deg: [...src.orientation_deg] as Vec3,
       };
+      // A routed copy takes the route along (start = the copy's position).
+      if (src.route) copy.route = shiftRoute(src.route, [5, 0, 0], copy.position);
       await run(`Duplicating ${deviceId}…`, async () => {
         await putSceneAndRefresh({ ...scene, devices: [...scene.devices, copy] });
         set({ selectedDeviceId: id, selection: [], notice: `Duplicated ${deviceId} → ${id}` });
@@ -3849,10 +4057,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     deleteDevice: async (deviceId) => {
       const scene = get().scene;
       if (!scene) return;
-      const devices = scene.devices.filter((d) => d.id !== deviceId);
       let removed = false;
       await run(`Removing ${deviceId}…`, async () => {
-        await putSceneAndRefresh({ ...scene, devices });
+        // The id also leaves every actor's attached devices (one save).
+        await putSceneAndRefresh(sceneWithoutDevices(scene, new Set([deviceId])));
         removed = true;
         if (get().selectedDeviceId === deviceId) set({ selectedDeviceId: null });
         noticeRemoved(deviceId);
@@ -3866,7 +4074,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (!scene || scene.devices.length === 0) return;
       let removed = false;
       await run("Clearing radio devices…", async () => {
-        await putSceneAndRefresh({ ...scene, devices: [] });
+        await putSceneAndRefresh(sceneWithoutDevices(scene, new Set(scene.devices.map((d) => d.id))));
         removed = true;
         set({ selectedDeviceId: null, notice: "Cleared all radio devices" });
       });
@@ -3953,11 +4161,43 @@ export const useAppStore = create<AppState>()((set, get) => {
       });
     },
 
-    attachDeviceToActor: async (actorId, kind) => {
+    attachDeviceToActor: async (actorId, kind, existingId) => {
       const scene = get().scene;
       if (!scene) return;
       const actor = scene.actors.find((a) => a.id === actorId);
       if (!actor) return;
+      const mount: Vec3 = [
+        actor.position[0],
+        actor.position[1],
+        actor.position[2] + actor.shape.size_m[2] + 0.1,
+      ];
+      if (existingId !== undefined) {
+        const existing = scene.devices.find((d) => d.id === existingId);
+        if (!existing) return;
+        if (existing.route) {
+          set({ notice: `${existingId} follows its own route. Remove its route to attach it.` });
+          return;
+        }
+        const rider = riderActorId(scene, existingId);
+        if (rider) {
+          set({ notice: `${existingId} already rides ${rider}. Detach it there first.` });
+          return;
+        }
+        let moved = false;
+        await run(`Moving ${existingId} onto ${actorId}…`, async () => {
+          await putSceneAndRefresh({
+            ...scene,
+            devices: scene.devices.map((d) => (d.id === existingId ? { ...d, position: mount } : d)),
+            actors: scene.actors.map((a) =>
+              a.id === actorId ? { ...a, attached_device_ids: [...a.attached_device_ids, existingId] } : a,
+            ),
+          });
+          moved = true;
+          set({ notice: `Moved ${existingId} onto ${actorId}. Undo puts it back.` });
+        });
+        afterSceneEdit(moved);
+        return;
+      }
       const id = nextDeviceId(kind);
       const isTx = kind === "tx";
       // Mount the antenna on top of the actor's shape so it clears the body
@@ -3966,11 +4206,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         id,
         name: `${actor.name || actor.id} ${kind.toUpperCase()}`,
         kind,
-        position: [
-          actor.position[0],
-          actor.position[1],
-          actor.position[2] + actor.shape.size_m[2] + 0.1,
-        ],
+        position: mount,
         orientation_deg: [0, 0, 0],
         power_dbm: 30,
         antenna: {
