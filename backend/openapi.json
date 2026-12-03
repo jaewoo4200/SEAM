@@ -4358,6 +4358,16 @@
             "title": "Power Dbm",
             "type": "number"
           },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "velocity_m_s": {
             "anyOf": [
               {
@@ -4436,6 +4446,83 @@
           }
         },
         "title": "DeviceImportResponse",
+        "type": "object"
+      },
+      "DeviceRoute": {
+        "additionalProperties": false,
+        "description": "A receiver's own route. waypoints[0] is the device's position (t = 0).\n\nPaced like ActorTrajectory (PacedPathMixin). Waypoints are counted from 1\nin messages, and waypoint 1 is called \"the start\". Never mutated in place:\neditors build a new route.",
+        "properties": {
+          "dt_s": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Dt S",
+            "type": "number"
+          },
+          "mode": {
+            "default": "once",
+            "enum": [
+              "once",
+              "loop",
+              "pingpong"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "orientations_deg": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orientations Deg"
+          },
+          "speed_m_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed M S"
+          },
+          "waypoints": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "title": "Waypoints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waypoints"
+        ],
+        "title": "DeviceRoute",
         "type": "object"
       },
       "DeviceState": {

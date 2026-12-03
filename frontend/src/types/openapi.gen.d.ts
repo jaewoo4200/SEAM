@@ -3802,6 +3802,7 @@ export interface components {
              * @default 30
              */
             power_dbm: number;
+            route?: components["schemas"]["DeviceRoute"] | null;
             /** Velocity M S */
             velocity_m_s?: number[] | null;
         };
@@ -3824,6 +3825,33 @@ export interface components {
             updated_ids?: string[];
             /** Warnings */
             warnings?: string[];
+        };
+        /**
+         * DeviceRoute
+         * @description A receiver's own route. waypoints[0] is the device's position (t = 0).
+         *
+         *     Paced like ActorTrajectory (PacedPathMixin). Waypoints are counted from 1
+         *     in messages, and waypoint 1 is called "the start". Never mutated in place:
+         *     editors build a new route.
+         */
+        DeviceRoute: {
+            /**
+             * Dt S
+             * @default 1
+             */
+            dt_s: number;
+            /**
+             * Mode
+             * @default once
+             * @enum {string}
+             */
+            mode: "once" | "loop" | "pingpong";
+            /** Orientations Deg */
+            orientations_deg?: (number[] | null)[] | null;
+            /** Speed M S */
+            speed_m_s?: number | null;
+            /** Waypoints */
+            waypoints: number[][];
         };
         /** DeviceState */
         DeviceState: {
