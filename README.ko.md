@@ -187,6 +187,10 @@ bash scripts/start.sh     # 2. 백엔드+프론트 실행
   따라 움직입니다(UAV의 z는 비행 고도라 제자리 호버링과 3D 비행 경로 모두 가능).
   TX/RX/액터를 클릭하면 그 엔티티 시점에서 링크 상대를 바라보는 실시간 PiP 뷰가
   열리고, 레이 오버레이도 그대로 보입니다 — BS 관점에서 UE를 보는 화면입니다.
+  수신기는 자기 경로를 가질 수 있고(인스펙터에서 수신기부터 그리며 씬에 저장),
+  시나리오와 UE 궤적 실행에서 그 경로를 따라 움직입니다. 디바이스마다 마커는 하나이고,
+  뷰포트 배너가 무엇이 그 마커를 움직이는지 알려 줍니다
+  ([궤적 가이드](docs/guides/trajectory_uav.ko.md)).
 - **레이더 센싱(RCS)** — 차량/사람/UAV를 TR 38.901 또는 고정 RCS 타깃으로
   바인딩하고, Sionna RT의 `RCSSolver`(sionna-rt 2.2 이상)로 모노스태틱/바이스태틱
   에코를 풉니다. 경로별 도플러, 도플러 색으로 칠한 뷰포트 레이, RFData / AODT /
@@ -229,7 +233,9 @@ curl/스크립트로 프로그래매틱하게** 호출한다(백엔드는 기본
   담겨 `GET /scene`·주기적 재계산이 읽을 때 반영되고(디스크에 쓰지 않으며, 권한적
   저장 시 비워짐), `persist=true` 면 저장된 씬에 기록된다. `resimulate=true` 로 즉시
   경로를 다시 풀어 최신 링크 지표를 돌려받아 measure → sync → predict 루프를 돌릴 수
-  있다.
+  있다. 자기 경로를 가진 수신기는 움직이지 않으며, 응답에 경고가 담긴다(`rx_001
+  follows a route; live state does not move a routed receiver (remove its route to
+  drive it live)`).
 
   ```bash
   curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/live/state \

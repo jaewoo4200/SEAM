@@ -204,7 +204,11 @@ Studio builds on the same Sionna RT engine and adds:
   along waypoint trajectories (a UAV's z is its flight altitude, so it can hover
   in place or fly a 3D path); clicking any TX/RX/actor opens a live
   picture-in-picture view from that entity toward a selectable link partner,
-  with ray overlays visible in it — a BS-perspective look at the UE.
+  with ray overlays visible in it — a BS-perspective look at the UE. A receiver
+  can carry its own route (drawn from the receiver in its inspector, saved in
+  the scene) and moves along it in scenarios and UE trajectory runs; every
+  device keeps one marker, and a viewport banner names what moves it
+  ([trajectory guide](docs/guides/trajectory_uav.md)).
 - **Radar sensing (RCS)** — bind cars / humans / UAVs as TR 38.901 or
   constant-RCS targets and solve monostatic/bistatic echoes with Sionna RT's
   `RCSSolver` (sionna-rt ≥ 2.2): per-path Doppler, Doppler-colored viewport
@@ -252,7 +256,10 @@ button and are meant for curl/scripts (backend defaults to
   live in an ephemeral in-memory overlay that `GET /scene` and periodic
   re-solves apply on read (no disk write; cleared on any authoritative save);
   `persist=true` writes them into the stored scene. `resimulate=true` re-solves
-  paths immediately for a measure → sync → predict loop.
+  paths immediately for a measure → sync → predict loop. A receiver that has
+  its own route is not moved: the response lists a warning (`rx_001 follows a
+  route; live state does not move a routed receiver (remove its route to drive
+  it live)`).
 
   ```bash
   curl -X POST http://127.0.0.1:8000/api/projects/sample_demo/live/state \
