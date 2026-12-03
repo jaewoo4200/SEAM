@@ -4180,7 +4180,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         }
         const rider = riderActorId(scene, existingId);
         if (rider) {
-          set({ notice: `${existingId} already rides ${rider}. Detach it there first.` });
+          set({ notice: `${existingId} rides ${rider}. Detach it in ${rider}'s Attached devices first.` });
           return;
         }
         let moved = false;

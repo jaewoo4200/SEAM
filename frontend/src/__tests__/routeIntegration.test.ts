@@ -10,6 +10,7 @@ import "./storeNodeGlobals";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { captureRequests } from "./storeNodeGlobals";
 import { useAppStore } from "../store/appStore";
 import type { AppState } from "../store/appStore";
 import { clockDevicePoses } from "../utils/devicePose";
@@ -133,4 +134,22 @@ test("the marker of a ping-pong preview follows the TS pacing mirror on the way 
   // routePositionAt is pinned to the backend by route_pacing_fixture.json.
   assert.deepEqual(routePositionAt(PINGPONG, 15), [10, 0, 1.5]);
   assert.deepEqual(routePositionAt(PINGPONG, 20), [0, 0, 1.5]);
+});
+
+test("moving a rider onto another actor names where to detach it, as the Route section does", async () => {
+  const seen = captureRequests();
+  const actor = (id: string, attached: string[]) => ({
+    id, name: id, kind: "uav", shape: { type: "box", size_m: [0.5, 0.5, 0.25], mesh_ref: null },
+    rf_material_id: null, position: [0, 0, 30], orientation_deg: [0, 0, 0], trajectory: null,
+    attached_device_ids: attached, color: null,
+  });
+  useAppStore.setState({
+    projectId: "p",
+    notice: null,
+    scene: { ...scene([rx("rx_003", null)]), actors: [actor("uav_001", ["rx_003"]), actor("uav_002", [])] } as unknown as Scene,
+  });
+  await useAppStore.getState().attachDeviceToActor("uav_002", "rx", "rx_003");
+  assert.equal(seen.length, 0);
+  assert.equal(useAppStore.getState().notice,
+    "rx_003 rides uav_001. Detach it in uav_001's Attached devices first.");
 });
