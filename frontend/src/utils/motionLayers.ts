@@ -7,7 +7,10 @@ import type { SceneChangeSummary } from "../types/api";
 
 export type MotionSource = "static" | "trajectory" | "scenario" | "playback";
 
-/** State patch that shows one motion view (or none: "static"). */
+/** State patch that shows one motion view (or none: "static"). Showing a
+ *  clock view also ends the route preview (one owner at a time): a paused
+ *  preview left behind would otherwise count as running, and its next start
+ *  for the same receiver would not leave the clock view. */
 export function motionLayers(source: MotionSource) {
   const trajectory = source === "trajectory";
   const scenario = source === "scenario";
@@ -19,6 +22,7 @@ export function motionLayers(source: MotionSource) {
     ...(!trajectory && { trajPlaying: false, trajFrame: 0, trajUeFrames: {} }),
     ...(!scenario && { scenarioPlaying: false }),
     ...(!playback && { playbackPlaying: false }),
+    ...(source !== "static" && { routePreview: null }),
   };
 }
 

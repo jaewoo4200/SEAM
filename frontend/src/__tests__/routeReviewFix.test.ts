@@ -3,6 +3,7 @@
  * Run with `npm test` (esbuild bundle + node --test, see p1Review.test.ts).
  */
 
+import "./storeNodeGlobals";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -11,6 +12,8 @@ import type { KeyTargetLike } from "../utils/sceneShortcuts";
 import { deleteRefusedNotice, viewportDeleteKey } from "../utils/viewportOwner";
 import type { ViewportOwner } from "../utils/viewportOwner";
 import type { Device, Scene, Vec3 } from "../types/api";
+import { useAppStore } from "../store/appStore";
+import { motionLayers } from "../utils/motionLayers";
 
 const ROUTE = { waypoints: [[0, 0, 1.5], [10, 0, 1.5]] as Vec3[], dt_s: 1, speed_m_s: 2, mode: "once" as const };
 
@@ -94,4 +97,25 @@ test("a refused viewport Delete says 'moving' only for a device that moves", () 
     viewportDeleteKey({ ...key, selectedDeviceId: null, selectedActorId: "car_001" }, scenario, true, s).notice,
     "The Scenario is showing frame poses. Back to scene to delete car_001 here, or delete it in the scene tree.",
   );
+});
+
+// --------------------- UX-5: a clock view started after a paused preview
+
+test("showing a clock view ends the route preview, so the next start leaves the clock", () => {
+  assert.equal(motionLayers("trajectory").routePreview, null);
+  assert.equal(motionLayers("scenario").routePreview, null);
+  assert.equal(motionLayers("playback").routePreview, null);
+  assert.equal("routePreview" in motionLayers("static"), false);
+
+  useAppStore.setState({ scene: scene(), routePreview: null, ...motionLayers("static") });
+  const st = () => useAppStore.getState();
+  st().setRoutePreview({ deviceId: "rx_001", timeS: 3 });
+  // Results > UE trajectory: play a run that contains rx_001.
+  useAppStore.setState({ ...motionLayers("trajectory"), trajPlaying: true });
+  assert.equal(st().routePreview, null);
+  // Back in Visual, press the play button of rx_001's Route again.
+  st().setRoutePreview({ deviceId: "rx_001", timeS: 0.1 });
+  assert.equal(st().showTrajectoryRays, false);
+  assert.equal(st().trajPlaying, false);
+  assert.deepEqual(st().routePreview, { deviceId: "rx_001", timeS: 0.1 });
 });
