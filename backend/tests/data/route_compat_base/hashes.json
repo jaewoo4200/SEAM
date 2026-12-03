@@ -1,0 +1,15 @@
+{
+  "ftc_outdoor": {
+    "scene_hash": "sha256:6a75fc6717c91db87df116e9f054333d76273957b5ddc8fb726015436bbb836e",
+    "rf_assignment_hash": "sha256:46eefd118af8e2d62007a40994b09a357f608e17d9f5019436e6125639300fe5"
+  },
+  "demo_template": {
+    "scene_hash": "sha256:af9ffbdf18e88fb821fca8728e263c63fd9acf94883ac9117e0e822e8882c9ce",
+    "rf_assignment_hash": "sha256:5e51f8667b4cf53d8ae7174b08a4b7a905a42a6a5652ed8590565676b7ffefe9"
+  },
+  "demo_template_with_sensing_config": {
+    "scene_hash": "sha256:af9ffbdf18e88fb821fca8728e263c63fd9acf94883ac9117e0e822e8882c9ce",
+    "rf_assignment_hash": "sha256:5e51f8667b4cf53d8ae7174b08a4b7a905a42a6a5652ed8590565676b7ffefe9",
+    "sim_config_hash": "sha256:ca5f5f946197395d4219020ce6178f653cd4d7f334557cf9a76026e23d5947b0"
+  }
+}

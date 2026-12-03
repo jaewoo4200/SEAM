@@ -1,0 +1,1071 @@
+{
+  "schema_version": "0.1.0",
+  "scene_id": "sample_demo",
+  "name": "Sample Demo",
+  "environment": "auto",
+  "coordinate_system": {
+    "type": "local_enu",
+    "origin_lat_lon_alt": null,
+    "units": "meters"
+  },
+  "assets": {
+    "visual_scene_uri": "visual/scene.glb",
+    "visual_overlay_uri": null,
+    "tileset_uri": null
+  },
+  "prims": [
+    {
+      "id": "/terrain",
+      "name": "terrain",
+      "type": "group",
+      "parent_id": null,
+      "semantic_tags": [
+        "terrain"
+      ],
+      "mesh_ref": null,
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": null,
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/roads/r01",
+      "name": "r01",
+      "type": "group",
+      "parent_id": null,
+      "semantic_tags": [
+        "road"
+      ],
+      "mesh_ref": null,
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": null,
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/buildings/b01",
+      "name": "b01",
+      "type": "group",
+      "parent_id": null,
+      "semantic_tags": [
+        "building"
+      ],
+      "mesh_ref": null,
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": null,
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/buildings/b02",
+      "name": "b02",
+      "type": "group",
+      "parent_id": null,
+      "semantic_tags": [
+        "building"
+      ],
+      "mesh_ref": null,
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": null,
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/vegetation/tree_01",
+      "name": "tree_01",
+      "type": "group",
+      "parent_id": null,
+      "semantic_tags": [
+        "vegetation",
+        "tree"
+      ],
+      "mesh_ref": null,
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": null,
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/terrain/ground",
+      "name": "ground",
+      "type": "mesh_primitive",
+      "parent_id": "/terrain",
+      "semantic_tags": [
+        "terrain",
+        "ground"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "ground",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "grass_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.36,
+          0.48,
+          0.28,
+          1.0
+        ]
+      },
+      "rf": {
+        "material_id": "ground_28ghz",
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "user_confirmed",
+        "assignment_sources": [
+          "user"
+        ],
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "/roads/r01/surface",
+      "name": "surface",
+      "type": "mesh_primitive",
+      "parent_id": "/roads/r01",
+      "semantic_tags": [
+        "road"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "road_surface",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "asphalt_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.16,
+          0.17,
+          0.18,
+          1.0
+        ]
+      },
+      "rf": {
+        "material_id": "asphalt_custom",
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "rule_suggested",
+        "assignment_sources": [
+          "rule_based"
+        ],
+        "confidence": 0.85
+      }
+    },
+    {
+      "id": "/buildings/b01/walls",
+      "name": "walls",
+      "type": "mesh_primitive",
+      "parent_id": "/buildings/b01",
+      "semantic_tags": [
+        "building",
+        "wall"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "building_01_walls",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "concrete_panel_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.72,
+          0.7,
+          0.66,
+          1.0
+        ]
+      },
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/buildings/b01/window_01",
+      "name": "window_01",
+      "type": "mesh_primitive",
+      "parent_id": "/buildings/b01",
+      "semantic_tags": [
+        "building",
+        "window"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "building_01_window_01",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "blue_glass_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.35,
+          0.62,
+          0.8,
+          0.55
+        ]
+      },
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/buildings/b01/window_02",
+      "name": "window_02",
+      "type": "mesh_primitive",
+      "parent_id": "/buildings/b01",
+      "semantic_tags": [
+        "building",
+        "window"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "building_01_window_02",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "blue_glass_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.35,
+          0.62,
+          0.8,
+          0.55
+        ]
+      },
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/buildings/b02/walls",
+      "name": "walls",
+      "type": "mesh_primitive",
+      "parent_id": "/buildings/b02",
+      "semantic_tags": [
+        "building",
+        "wall"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "building_02_walls",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "red_brick_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.62,
+          0.32,
+          0.18,
+          1.0
+        ]
+      },
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/vegetation/tree_01/trunk",
+      "name": "trunk",
+      "type": "mesh_primitive",
+      "parent_id": "/vegetation/tree_01",
+      "semantic_tags": [
+        "vegetation",
+        "tree"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "tree_01_trunk",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "bark_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.35,
+          0.25,
+          0.16,
+          1.0
+        ]
+      },
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    },
+    {
+      "id": "/vegetation/tree_01/canopy",
+      "name": "canopy",
+      "type": "mesh_primitive",
+      "parent_id": "/vegetation/tree_01",
+      "semantic_tags": [
+        "vegetation",
+        "tree"
+      ],
+      "mesh_ref": {
+        "asset_uri": "visual/scene.glb",
+        "mesh_name": "tree_01_canopy",
+        "primitive_index": 0,
+        "face_group": null
+      },
+      "transform": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_quat_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "visual": {
+        "material_id": null,
+        "material_name": "leaf_pbr",
+        "base_color_texture": null,
+        "base_color_rgba": [
+          0.22,
+          0.42,
+          0.2,
+          1.0
+        ]
+      },
+      "rf": {
+        "material_id": null,
+        "thickness_m": null,
+        "scattering_coefficient": null,
+        "xpd_coefficient": null,
+        "assignment_status": "unassigned",
+        "assignment_sources": [],
+        "confidence": null
+      }
+    }
+  ],
+  "devices": [
+    {
+      "id": "tx_001",
+      "name": "Rooftop TX",
+      "kind": "tx",
+      "position": [
+        -9.0,
+        7.0,
+        10.5
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity_m_s": null,
+      "power_dbm": 30.0,
+      "antenna": {
+        "pattern": "iso",
+        "polarization": "V",
+        "num_rows": 1,
+        "num_cols": 1,
+        "vertical_spacing": 0.5,
+        "horizontal_spacing": 0.5
+      },
+      "color": "#ff0000"
+    },
+    {
+      "id": "rx_001",
+      "name": "Street RX",
+      "kind": "rx",
+      "position": [
+        10.0,
+        0.0,
+        1.5
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity_m_s": null,
+      "power_dbm": 30.0,
+      "antenna": {
+        "pattern": "iso",
+        "polarization": "V",
+        "num_rows": 1,
+        "num_cols": 1,
+        "vertical_spacing": 0.5,
+        "horizontal_spacing": 0.5
+      },
+      "color": "#2e9bff"
+    },
+    {
+      "id": "tx_001_rx",
+      "name": "TX 1 sensing RX",
+      "kind": "rx",
+      "position": [
+        -9.0,
+        7.0,
+        10.5
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity_m_s": null,
+      "power_dbm": 30.0,
+      "antenna": {
+        "pattern": "iso",
+        "polarization": "V",
+        "num_rows": 1,
+        "num_cols": 1,
+        "vertical_spacing": 0.5,
+        "horizontal_spacing": 0.5
+      },
+      "color": "#2e9bff"
+    },
+    {
+      "id": "tx_002",
+      "name": "TX 2",
+      "kind": "tx",
+      "position": [
+        30.0,
+        -30.0,
+        10.0
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity_m_s": null,
+      "power_dbm": 30.0,
+      "antenna": {
+        "pattern": "iso",
+        "polarization": "V",
+        "num_rows": 1,
+        "num_cols": 1,
+        "vertical_spacing": 0.5,
+        "horizontal_spacing": 0.5
+      },
+      "color": "#ff0000"
+    },
+    {
+      "id": "tx_002_rx",
+      "name": "TX 2 sensing RX",
+      "kind": "rx",
+      "position": [
+        30.0,
+        -30.0,
+        10.0
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity_m_s": null,
+      "power_dbm": 30.0,
+      "antenna": {
+        "pattern": "iso",
+        "polarization": "V",
+        "num_rows": 1,
+        "num_cols": 1,
+        "vertical_spacing": 0.5,
+        "horizontal_spacing": 0.5
+      },
+      "color": "#2e9bff"
+    },
+    {
+      "id": "tx_003",
+      "name": "TX 3",
+      "kind": "tx",
+      "position": [
+        35.0,
+        35.0,
+        10.0
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity_m_s": null,
+      "power_dbm": 30.0,
+      "antenna": {
+        "pattern": "iso",
+        "polarization": "V",
+        "num_rows": 1,
+        "num_cols": 1,
+        "vertical_spacing": 0.5,
+        "horizontal_spacing": 0.5
+      },
+      "color": "#ff0000"
+    },
+    {
+      "id": "tx_003_rx",
+      "name": "TX 3 sensing RX",
+      "kind": "rx",
+      "position": [
+        35.0,
+        35.0,
+        10.0
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity_m_s": null,
+      "power_dbm": 30.0,
+      "antenna": {
+        "pattern": "iso",
+        "polarization": "V",
+        "num_rows": 1,
+        "num_cols": 1,
+        "vertical_spacing": 0.5,
+        "horizontal_spacing": 0.5
+      },
+      "color": "#2e9bff"
+    }
+  ],
+  "actors": [
+    {
+      "id": "car_001",
+      "name": "Sedan",
+      "kind": "car",
+      "shape": {
+        "type": "box",
+        "size_m": [
+          4.5,
+          1.8,
+          1.5
+        ],
+        "mesh_ref": null
+      },
+      "rf_material_id": "metal",
+      "position": [
+        -30.0,
+        0.0,
+        0.0
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trajectory": {
+        "waypoints": [
+          [
+            -30.0,
+            0.0,
+            0.0
+          ],
+          [
+            -15.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            15.0,
+            0.0,
+            0.0
+          ],
+          [
+            30.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "dt_s": 0.5,
+        "speed_m_s": null,
+        "loop": true,
+        "mode": null
+      },
+      "attached_device_ids": [],
+      "color": "#ffd166",
+      "sensing": null
+    },
+    {
+      "id": "human_001",
+      "name": "Pedestrian",
+      "kind": "human",
+      "shape": {
+        "type": "box",
+        "size_m": [
+          0.5,
+          0.35,
+          1.7
+        ],
+        "mesh_ref": null
+      },
+      "rf_material_id": "human_body",
+      "position": [
+        -14.0,
+        4.0,
+        0.0
+      ],
+      "orientation_deg": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "trajectory": {
+        "waypoints": [
+          [
+            -14.0,
+            4.0,
+            0.0
+          ],
+          [
+            -12.0,
+            4.5,
+            0.0
+          ],
+          [
+            -10.0,
+            5.0,
+            0.0
+          ]
+        ],
+        "dt_s": 0.5,
+        "speed_m_s": null,
+        "loop": false,
+        "mode": null
+      },
+      "attached_device_ids": [],
+      "color": "#06d6a0",
+      "sensing": null
+    },
+    {
+      "id": "uav_001",
+      "name": "Drone",
+      "kind": "uav",
+      "shape": {
+        "type": "box",
+        "size_m": [
+          0.6,
+          0.6,
+          0.25
+        ],
+        "mesh_ref": null
+      },
+      "rf_material_id": "metal",
+      "position": [
+        -25.0,
+        -20.0,
+        40.0
+      ],
+      "orientation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trajectory": {
+        "waypoints": [
+          [
+            -25.0,
+            -20.0,
+            40.0
+          ],
+          [
+            25.0,
+            -20.0,
+            40.0
+          ],
+          [
+            25.0,
+            20.0,
+            40.0
+          ]
+        ],
+        "dt_s": 0.1,
+        "speed_m_s": 10.0,
+        "loop": false,
+        "mode": "once"
+      },
+      "attached_device_ids": [],
+      "color": "#38bdf8",
+      "sensing": {
+        "model": "tr38901",
+        "object_type": "uav-small-size",
+        "model_type": null,
+        "rcs_dbsm": null,
+        "xpr_db": null,
+        "random_components": false,
+        "size_m": null,
+        "velocity_m_s": null,
+        "enabled": true
+      }
+    }
+  ],
+  "simulation_configs": [
+    {
+      "id": "default",
+      "name": "Default 28 GHz",
+      "backend": "auto",
+      "engine": null,
+      "frequency_hz": 28000000000.0,
+      "max_depth": 3,
+      "tx_ids": null,
+      "rx_ids": null,
+      "los": true,
+      "reflection": true,
+      "scattering": false,
+      "refraction": false,
+      "diffraction": false,
+      "edge_diffraction": false,
+      "diffraction_lit_region": false,
+      "synthetic_array": true,
+      "seed": 42,
+      "num_samples": 1000000,
+      "max_num_paths_per_src": 1000000,
+      "bandwidth_hz": 100000000.0,
+      "noise_figure_db": 7.0,
+      "atmospheric_absorption": false,
+      "absorption_db_per_km": null,
+      "radio_map": {
+        "cell_size_m": 2.0,
+        "height_m": 1.5,
+        "metric": "path_gain_db",
+        "center_xy": null,
+        "size_xy": null
+      }
+    },
+    {
+      "id": "sensing_fr1",
+      "name": "Sensing demo (3.5 GHz)",
+      "backend": "auto",
+      "engine": null,
+      "frequency_hz": 3500000000.0,
+      "max_depth": 2,
+      "tx_ids": null,
+      "rx_ids": null,
+      "los": true,
+      "reflection": true,
+      "scattering": false,
+      "refraction": false,
+      "diffraction": false,
+      "edge_diffraction": false,
+      "diffraction_lit_region": false,
+      "synthetic_array": true,
+      "seed": 42,
+      "num_samples": 1000000,
+      "max_num_paths_per_src": 1000000,
+      "bandwidth_hz": 20000000.0,
+      "noise_figure_db": 7.0,
+      "atmospheric_absorption": false,
+      "absorption_db_per_km": null,
+      "radio_map": {
+        "cell_size_m": 2.0,
+        "height_m": 1.5,
+        "metric": "path_gain_db",
+        "center_xy": null,
+        "size_xy": null
+      }
+    }
+  ],
+  "result_sets": [],
+  "revision": null
+}
