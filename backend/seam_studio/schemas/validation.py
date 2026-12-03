@@ -19,6 +19,12 @@ Issue codes (stable identifiers used by tests and the frontend):
                             building shells but transmission behaves differently)
 - SCALE_SUSPICIOUS         loaded geometry AABB is implausibly tiny or huge
                             (likely a unit/import scale error)
+- ATTACHED_DEVICE_MISSING  an actor's attached_device_ids names a device that
+                            does not exist (warning)
+- ROUTE_START_MISMATCH     a routed receiver's position is not its route start
+- ROUTE_VELOCITY_SET       a routed receiver also sets velocity_m_s
+- ROUTE_ORIENTATION_MISMATCH a routed receiver's orientation_deg differs from
+                            its route's first orientation
 """
 
 from typing import Literal, Optional
