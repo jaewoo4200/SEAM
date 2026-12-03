@@ -204,6 +204,14 @@ footer{border-top:1px solid var(--line)}
         재질)는 알림으로 표시됩니다.</li>
     </ol>
 
+    <p>프로젝트에는 28 GHz 기본 솔브 설정이 붙고, XML의 모든 ITU 재질을 그
+    반송파에서 유효 대역과 비교합니다. ITU ground(1-10 GHz)는 경고와 함께
+    constant 재질 <code>ground_28ghz</code>로 재매핑됩니다. Sionna 솔브가 쓸 수 없는 그 밖의
+    ITU 재질은 바인딩을 유지하고, 경고가 셰이프, 재질, 대역, 해결책을 알려
+    줍니다. 예: <code>itu_floorboard</code>(50-450 GHz이고, Sionna는 어떤 반송파에서도
+    불러오지 못함). 솔브 전에 RF Materials 탭에서 다른 재질을 지정하세요. 대역
+    표는 <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/rf_materials.ko.md#itu-재질의-유효-주파수-대역">RF 재질</a>에 있습니다.</p>
+
     <h2 id="3-openstreetmap-탭">3. OpenStreetMap 탭</h2>
 
     <p><b><code>OpenStreetMap</code></b> 탭은 실제 건물 풋프린트로 실외 씬을 만듭니다. OSM

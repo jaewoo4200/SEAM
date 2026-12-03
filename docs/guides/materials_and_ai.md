@@ -63,6 +63,13 @@ user-confirmed material, the button turns into a two-step confirm
 decision. **Unassign selection (N)** clears the binding, with the same
 two-step guard for confirmed assignments.
 
+ITU materials are defined only over certain bands (ITU-R P.2040). When the
+assigned material cannot be used at the frequency of a solve config (an ITU
+ground at 28 GHz, or `itu_floorboard`, which the Sionna backend cannot load
+at any carrier), the assignment still happens and its answer warns, naming
+the material, its band, the carrier and the fix. The bands are listed in
+[RF materials](../rf_materials.md#valid-frequency-bands-of-itu-materials).
+
 ### Custom materials
 
 Press **New custom material**, type a name (the id is auto-slugged from it,
@@ -100,6 +107,11 @@ issues one by one. `MISSING_RF_MATERIAL` warnings carry per-prim remediation
 hints such as "Assign an RF material in the RF Materials tab" and "Run
 rule-based or AI suggestion". Other checks cover unknown material ids,
 visual/RF mismatches, missing thickness, invalid mesh references, and more.
+`MATERIAL_OUT_OF_BAND` flags an ITU material that a solve config cannot use
+(once per material and carrier, every config, prims and actors): the
+message names the material, its valid band, the carrier and the fix. Fix it
+before a scenario or trajectory: a multi-frame Sionna run with such a
+material answers 422 before solving.
 
 If the report is hard to read, press **Explain with AI**: it re-runs
 validation and explains every issue in plain language with suggested
