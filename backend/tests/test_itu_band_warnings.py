@@ -135,6 +135,35 @@ def test_validator_reports_an_unloadable_material_once_across_configs():
     assert len(oob) == 1, [i.message for i in oob]
 
 
+@pytest.mark.parametrize("material", ["itu_floorboard", "ground"])
+def test_validator_checks_the_default_carrier_when_no_config_is_stored(material):
+    """A blank project (POST /projects) stores no solve config; every solve
+    route then falls back to SimulationConfig() at 28 GHz, so that is the
+    carrier to check (and a 'load' issue is carrier-free anyway)."""
+    scene = band_scene(material, freqs=())
+    oob = [i for i in validate_scene(scene, load_default_library()).issues
+           if i.code == "MATERIAL_OUT_OF_BAND"]
+    assert len(oob) == 1, [i.message for i in oob]
+    assert "28 GHz" in oob[0].message and "no solve config" in oob[0].message
+
+
+def test_rf_assign_warns_in_a_project_without_solve_configs(api_client):
+    make_project(api_client, "itu_concrete")
+    from seam_studio.api.deps import get_store
+
+    store = get_store()
+    scene = store.load_scene(PID)
+    scene.simulation_configs = []
+    store.save_scene(PID, scene)
+    resp = api_client.post(
+        f"/api/projects/{PID}/rf/assign",
+        json={"prim_ids": ["/floor"], "rf_material_id": "itu_floorboard"},
+    )
+    assert resp.status_code == 200, resp.text
+    (warning,) = resp.json()["warnings"]
+    assert "itu_floorboard" in warning and "28 GHz" in warning
+
+
 def test_validator_flags_out_of_band_actor_material():
     library = load_default_library()
     scene = band_scene("itu_concrete", freqs=(150e9,))

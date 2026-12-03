@@ -27,7 +27,7 @@ are valid at every frequency.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Iterable, Literal, Optional
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -136,6 +136,9 @@ class BandIssue:
     frequency_hz: float
     prim_ids: tuple[str, ...] = field(default_factory=tuple)
     actor_ids: tuple[str, ...] = field(default_factory=tuple)
+    # True when the scene stores no solve config and ``frequency_hz`` is the
+    # SimulationConfig() default every solve route falls back to.
+    default_carrier: bool = False
 
     @property
     def bands_text(self) -> str:
@@ -178,10 +181,15 @@ class BandIssue:
 
     def message(self) -> str:
         """The user-facing sentence: material, valid band, carrier, fix."""
+        carrier = (
+            f"the scene stores no solve config, so solves use the default "
+            f"{_ghz(self.frequency_hz)}"
+            if self.default_carrier
+            else f"the config uses {_ghz(self.frequency_hz)}"
+        )
         head = (
             f"material {self.material_id!r} (ITU {self.itu_name.removeprefix('itu_')}) "
-            f"is defined for {self.bands_text} (ITU-R P.2040), the config uses "
-            f"{_ghz(self.frequency_hz)}"
+            f"is defined for {self.bands_text} (ITU-R P.2040), {carrier}"
         )
         if self.reason == "load":
             head += (
@@ -250,15 +258,28 @@ def config_frequencies(scene: "Scene") -> list[float]:
     return seen
 
 
+def default_frequency_hz() -> float:
+    """The carrier of SimulationConfig(): what every solve route uses when the
+    scene stores no solve config (a blank project from POST /projects)."""
+    from seam_studio.schemas.simulation import SimulationConfig
+
+    return SimulationConfig().frequency_hz
+
+
 def config_band_issues(
     scene: "Scene", library: "RFMaterialLibrary"
 ) -> list[BandIssue]:
-    """scene_band_issues at the carrier of every solve config; a material
-    Sionna cannot load at all is reported once, at the first carrier."""
+    """scene_band_issues at the carrier of every solve config (at the default
+    carrier when there is none); a material Sionna cannot load at all is
+    reported once, at the first carrier."""
     out: list[BandIssue] = []
     unloadable: set[str] = set()
-    for freq in config_frequencies(scene):
+    freqs = config_frequencies(scene)
+    assumed = not freqs
+    for freq in freqs or [default_frequency_hz()]:
         for issue in scene_band_issues(scene, library, freq):
+            if assumed:
+                issue = replace(issue, default_carrier=True)
             if issue.reason == "load":
                 if issue.material_id in unloadable:
                     continue
