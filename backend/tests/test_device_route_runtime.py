@@ -18,7 +18,6 @@ Regenerate the fixture after an intended pacing change with
 """
 
 import json
-import math
 from pathlib import Path
 
 import pytest
@@ -48,6 +47,8 @@ from seam_studio.services.scenario import (
 from seam_studio.services.sensing import run_sensing, select_targets, with_route_velocities
 from seam_studio.services.simulation_backends.mock_backend import MockBackend
 from seam_studio.services.trajectory import run_trajectory
+
+from .conftest import requires_sionna
 
 FIXTURE = Path(__file__).parent / "data" / "route_pacing_fixture.json"
 
@@ -238,7 +239,10 @@ def test_scenario_moves_routed_rx(tmp_path):
 
     moved = _states(result, "rx_001")
     assert [s.position for s in moved] == [pytest.approx([5.0 * k, 10.0, 1.5]) for k in range(5)]
-    assert all(s.velocity_m_s == pytest.approx([5.0, 0.0, 0.0]) for s in moved)
+    # 20 m at 5 m/s: moving through t = 3 s, stopped at its last waypoint at 4 s.
+    assert [s.velocity_m_s for s in moved] == [pytest.approx([5.0, 0.0, 0.0])] * 4 + [
+        pytest.approx([0.0, 0.0, 0.0])
+    ]
     # The fixed receiver is not a device state (it does not move).
     assert all(d.id != "rx_002" for f in result.frames for d in f.device_states)
     # The routed receiver's link changes with its position.
@@ -396,14 +400,14 @@ def _sensing_dopplers(scene: Scene) -> list[float]:
 
 def test_mock_sensing_uses_route_t0_velocity_only_at_the_start():
     car = Actor(id="car_01", kind="car", position=[30.0, 0.0, 0.0], sensing={"model": "tr38901"})
-    route = DeviceRoute(waypoints=[[0.0, 0.0, 10.0], [0.0, 10.0, 10.0]], speed_m_s=5.0)
+    route = DeviceRoute(waypoints=[[0.0, 0.0, 10.0], [10.0, 0.0, 10.0]], speed_m_s=5.0)
     routed = Scene(scene_id="s", devices=[
         Device(id="tx_001", kind="tx", position=[0.0, 0.0, 10.0], power_dbm=30.0),
         Device(id="rx_001", kind="rx", position=[0.0, 0.0, 10.0], route=route),
     ], actors=[car])
     explicit = routed.model_copy(deep=True)
     explicit.devices[1].route = None
-    explicit.devices[1].velocity_m_s = [0.0, 5.0, 0.0]
+    explicit.devices[1].velocity_m_s = [5.0, 0.0, 0.0]
     at_rest = routed.model_copy(deep=True)
     at_rest.devices[1].route = None
 
@@ -416,6 +420,58 @@ def test_mock_sensing_uses_route_t0_velocity_only_at_the_start():
     rest_parked = parked.model_copy(deep=True)
     rest_parked.devices[1].route = None
     assert _sensing_dopplers(parked) == _sensing_dopplers(rest_parked)
+
+
+@requires_sionna
+def test_sionna_plain_paths_carry_route_t0_doppler(tmp_path):
+    import trimesh
+
+    from seam_studio.schemas.scene import MeshRef, Prim, RFBinding
+    from seam_studio.services.simulation_backends.sionna_backend import SionnaBackend
+
+    proj = tmp_path / "route_doppler.seam"
+    (proj / "visual").mkdir(parents=True)
+    (proj / "rf").mkdir()
+    tm = trimesh.Scene()
+    ground = trimesh.creation.box(extents=(120.0, 120.0, 0.2))
+    ground.apply_translation((0.0, 0.0, -0.1))
+    tm.add_geometry(ground, geom_name="ground", node_name="ground")
+    (proj / "visual" / "scene.glb").write_bytes(tm.export(file_type="glb"))
+    freq = 3.5e9
+    lam = 299_792_458.0 / freq
+    # Receding from the TX along the LoS at 10 m/s.
+    route = DeviceRoute(waypoints=[[0.0, 4.0, 1.0], [0.0, 14.0, 1.0]], speed_m_s=10.0)
+
+    def scene(with_route: bool) -> Scene:
+        return Scene(
+            scene_id="route_doppler",
+            prims=[Prim(
+                id="/ground", name="ground", semantic_tags=["ground"],
+                mesh_ref=MeshRef(mesh_name="ground"),
+                rf=RFBinding(material_id="ground", assignment_status="user_confirmed",
+                             assignment_sources=["user"]),
+            )],
+            devices=[
+                Device(id="tx_001", kind="tx", position=[0.0, -4.0, 1.0], power_dbm=30.0),
+                Device(id="rx_001", kind="rx", position=[0.0, 4.0, 1.0],
+                       route=route if with_route else None),
+            ],
+        )
+
+    config = SimulationConfig(
+        backend="sionna", frequency_hz=freq, max_depth=1, reflection=True,
+        scattering=False, diffraction=False, num_samples=200_000,
+    )
+    backend, library = SionnaBackend(), load_default_library()
+    routed = backend.simulate_paths(proj, scene(True), library, config)
+    doppler = routed.metadata.get("doppler_hz")
+    assert isinstance(doppler, list) and len(doppler) == len(routed.paths), routed.warnings
+    los = [i for i, p in enumerate(routed.paths) if not p.interactions]
+    assert los, routed.paths
+    assert doppler[los[0]] == pytest.approx(-10.0 / lam, abs=1.0)
+
+    fixed = backend.simulate_paths(proj, scene(False), library, config)
+    assert "doppler_hz" not in fixed.metadata
 
 
 # ------------------------------- fix 5.2: "Simulate paths along trajectory"
