@@ -3,8 +3,31 @@ import type { MouseEvent } from "react";
 import { useAppStore } from "../store/appStore";
 import { api } from "../api/client";
 import { StatusDot } from "./common";
-import type { Prim } from "../types/api";
+import type { Actor, Device, Prim } from "../types/api";
 import { focusDeleteScope } from "../utils/sceneShortcuts";
+import { deviceBadges } from "../utils/deviceRoute";
+
+const BADGE_STYLE = {
+  marginLeft: 6,
+  padding: "0 6px",
+  fontSize: 10,
+  color: "var(--muted)",
+  borderColor: "var(--border-light)",
+};
+
+/** Muted tags after a device's name: "route" for a receiver with its own
+ *  route, "on <actor>" for one riding an actor; the title says more. */
+export function DeviceBadges({ device, actors }: { device: Device; actors: Actor[] }) {
+  return (
+    <>
+      {deviceBadges(device, actors).map((b) => (
+        <span key={b.text} className="badge" style={BADGE_STYLE} title={b.title}>
+          {b.text}
+        </span>
+      ))}
+    </>
+  );
+}
 
 /** Two-step inline confirm: the first click arms the danger state (auto-reverts
  *  after ~4s), the second runs the action. Mirrors the inline-form style used by
@@ -315,6 +338,7 @@ export default function SceneTree() {
           </span>
           <span className="tree-name">{d.id}</span>
           {d.name && <span className="tree-mat">{d.name}</span>}
+          <DeviceBadges device={d} actors={scene.actors} />
           <RowDeleteButton
             label={d.id}
             disabled={busy !== null}
