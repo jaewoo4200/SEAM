@@ -66,6 +66,9 @@ export interface OwnerBannerViewProps {
   chipOwner: ViewportOwner | null;
   onBackToScene: () => void;
   onOpenResults: () => void;
+  /** The viewport settings panel or the shortcut legend is open at the same
+   *  top-left anchor: sit to the right of it. */
+  besidePanel?: boolean;
 }
 
 export function OwnerBannerView(p: OwnerBannerViewProps) {
@@ -73,7 +76,7 @@ export function OwnerBannerView(p: OwnerBannerViewProps) {
   const panel = ownerPanel(p.owner);
   return (
     <div
-      className={"owner-banner" + (isScene ? " muted" : "")}
+      className={"owner-banner" + (isScene ? " muted" : "") + (p.besidePanel ? " beside-panel" : "")}
       title={p.visualTip && !isScene ? VISUAL_TIP : undefined}
     >
       {/* The live region announces only a change of owner; the clock text
@@ -155,7 +158,7 @@ function ownerStateOf(s: AppState): OwnerState & { selectedDeviceId: string | nu
 }
 
 /** Pick banner while a pick runs, else the owner banner. */
-export default function ViewportOwnerBanner() {
+export default function ViewportOwnerBanner({ besidePanel = false }: { besidePanel?: boolean }) {
   const pick = useAppStore((s) => s.pick);
   const pickPoints = useAppStore((s) => s.pickPoints.length);
   const finishPick = useAppStore((s) => s.finishPick);
@@ -178,6 +181,7 @@ export default function ViewportOwnerBanner() {
       chipOwner={visualChipOwner(st)}
       onBackToScene={backToScene}
       onOpenResults={() => setMode("results")}
+      besidePanel={besidePanel}
     />
   );
 }

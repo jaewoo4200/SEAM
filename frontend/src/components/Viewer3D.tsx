@@ -3562,7 +3562,7 @@ export default function Viewer3D() {
         />
       )}
       {/* The pick banner while a pick runs, else the viewport owner. */}
-      <ViewportOwnerBanner />
+      <ViewportOwnerBanner besidePanel={panelOpen || legendOpen} />
       {scene && (url === null || assetFailed) && (
         <div className="viewer-banner">Visual asset missing — showing placeholder geometry</div>
       )}

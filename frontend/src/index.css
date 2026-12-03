@@ -2555,6 +2555,12 @@ button.danger:hover:not(:disabled) {
   font-size: 12px;
   pointer-events: auto;
 }
+/* The viewport panel and the shortcut legend (236 px at left 10 px) share
+   the banner's anchor: move the banner to their right while one is open. */
+.owner-banner.beside-panel {
+  left: 256px;
+  max-width: calc(100% - 266px);
+}
 .sr-only {
   position: absolute;
   width: 1px;

@@ -161,10 +161,10 @@ test("the playback step is the played result's own sample time step", () => {
 const noop = () => {};
 const SCENARIO: ViewportOwner = { kind: "scenario", frame: 4, frames: 20, timeS: 2, stale: false };
 
-function bannerHtml(owner: ViewportOwner): string {
+function bannerHtml(owner: ViewportOwner, besidePanel = false): string {
   return markup(OwnerBannerView, {
     owner, scene: scene(), drivenLine: null, visualTip: false, chipOwner: null,
-    onBackToScene: noop, onOpenResults: noop,
+    onBackToScene: noop, onOpenResults: noop, besidePanel,
   });
 }
 
@@ -177,4 +177,17 @@ test("the banner's live region holds only the owner's name, not the ticking cloc
   assert.match(html, /Scenario · frame 5 \/ 20 · t = 2.00 s/);
   const preview = bannerHtml({ kind: "preview", deviceId: "rx_001", timeS: 1.25, durationS: 5 });
   assert.deepEqual([...preview.matchAll(/role="status"[^>]*>([^<]*)</g)].map((m) => m[1]), ["Viewport: Route preview"]);
+});
+
+test("the banner moves beside an open viewport panel or shortcut legend", () => {
+  assert.match(bannerHtml(SCENARIO, true), /class="owner-banner beside-panel"/);
+  assert.match(bannerHtml(SCENARIO), /class="owner-banner"/);
+  const css = readFileSync(join(SRC, "index.css"), "utf8");
+  const px = (sel: string, prop: string): number => {
+    const rule = css.match(new RegExp(sel.replace(/\./g, "\\.") + "\\s*\\{[^}]*\\}"))?.[0] ?? "";
+    return Number(rule.match(new RegExp(`(?:^|[\\s;{])${prop}:\\s*(\\d+)px`))?.[1] ?? NaN);
+  };
+  const panelRight = px(".viewport-panel", "left") + px(".viewport-panel", "width");
+  assert.equal(px(".hotkey-legend", "left") + px(".hotkey-legend", "width"), panelRight);
+  assert.ok(px(".owner-banner.beside-panel", "left") > panelRight, "banner clears the 236 px panels");
 });
