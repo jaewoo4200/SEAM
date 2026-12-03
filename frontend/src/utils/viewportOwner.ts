@@ -19,6 +19,8 @@ import type {
 import { trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
 import { routeDurationS } from "./deviceRoute";
 import type { ViewportMotion } from "./motionLayers";
+import { deleteKeyTarget } from "./sceneShortcuts";
+import type { DeleteKeyInput, DeleteTarget } from "./sceneShortcuts";
 
 export type TrajectoryRun = "routes" | "straight" | "other";
 
@@ -177,6 +179,25 @@ export function drivenLine(o: ViewportOwner, id: string, scene: Scene | null): s
 /** Notice of a viewport Delete refused because the owner draws `id`. */
 export function deleteRefusedNotice(o: ViewportOwner, id: string): string {
   return `${id} is moving with the ${ownerLabel(o)}. Back to scene to delete it here, or delete it in the scene tree.`;
+}
+
+/**
+ * The Delete key with the clock rule: the viewport does not delete a device
+ * or actor the owner drives (`motionDriven`: utils/motionLayers
+ * selectionHiddenInViewport; a route preview drives its receiver too). When
+ * that rule alone stops a delete, `notice` says why and where to delete
+ * instead. The scene tree still deletes.
+ */
+export function viewportDeleteKey(
+  input: Omit<DeleteKeyInput, "selectionHiddenInViewport">,
+  owner: ViewportOwner,
+  motionDriven: boolean,
+): { target: DeleteTarget; notice: string | null } {
+  const driven = motionDriven || (owner.kind === "preview" && input.selectedDeviceId === owner.deviceId);
+  const target = deleteKeyTarget({ ...input, selectionHiddenInViewport: driven });
+  if (target || !driven) return { target, notice: null };
+  const refused = deleteKeyTarget({ ...input, selectionHiddenInViewport: false });
+  return { target: null, notice: refused ? deleteRefusedNotice(owner, refused.id) : null };
 }
 
 /** Notice after a pose or route edit of a device the owner was driving. */

@@ -15,12 +15,12 @@ import { FloatingLayer, PanelHost } from "./components/PanelHost";
 import {
   DIALOG_OPEN_SELECTOR,
   classifyKeyTarget,
-  deleteKeyTarget,
   historyShortcut,
 } from "./utils/sceneShortcuts";
 import { visibleToast } from "./utils/toastView";
 import { viewportMotion } from "./communicationRays";
 import { selectionHiddenInViewport } from "./utils/motionLayers";
+import { ownerFromState, viewportDeleteKey } from "./utils/viewportOwner";
 
 /** How long a success notice and the deletion's Undo offer stay up. */
 const NOTICE_TIMEOUT_MS = 5000;
@@ -113,17 +113,26 @@ export default function App() {
         return;
       }
       // Geometry prims are not deletable (they are the imported scene mesh).
-      const del = deleteKeyTarget({
-        key: e.key,
-        mode: state.mode,
-        target,
-        dialogOpen,
-        hasModifier: e.ctrlKey || e.metaKey || e.altKey,
-        repeat: e.repeat,
-        selectedDeviceId: state.selectedDeviceId,
-        selectedActorId: state.selectedActorId,
-        selectionHiddenInViewport: selectionHiddenInViewport(viewportMotion(state), state),
-      });
+      // A device a clock (or the route preview) drives is not deleted from
+      // the viewport; the notice says where to delete it instead.
+      const { target: del, notice } = viewportDeleteKey(
+        {
+          key: e.key,
+          mode: state.mode,
+          target,
+          dialogOpen,
+          hasModifier: e.ctrlKey || e.metaKey || e.altKey,
+          repeat: e.repeat,
+          selectedDeviceId: state.selectedDeviceId,
+          selectedActorId: state.selectedActorId,
+        },
+        ownerFromState(state),
+        selectionHiddenInViewport(viewportMotion(state), state),
+      );
+      if (notice) {
+        e.preventDefault();
+        state.notify(notice);
+      }
       if (!del) return;
       e.preventDefault();
       void (del.kind === "device" ? state.deleteDevice(del.id) : state.deleteActor(del.id));

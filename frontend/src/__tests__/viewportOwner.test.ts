@@ -29,6 +29,7 @@ import {
   ownerInputFromState,
   ownerLabel,
   ownerPanel,
+  viewportDeleteKey,
 } from "../utils/viewportOwner";
 import type { OwnerInput, ViewportOwner } from "../utils/viewportOwner";
 import type {
@@ -340,4 +341,29 @@ test("the adapter agrees with communicationRays in every view state", () => {
                       checked++;
                     }
   assert.ok(checked > 1000);
+});
+
+// ------------------------------------------------- the viewport Delete key
+
+test("a viewport Delete of a driven device is refused with a notice; the scene tree still deletes", () => {
+  const key = {
+    key: "Delete", mode: "visual" as const, target: "viewport" as const, dialogOpen: false,
+    hasModifier: false, repeat: false, selectedDeviceId: "rx_001", selectedActorId: null,
+  };
+  const preview = ownerFrom(input({ preview: { deviceId: "rx_001", timeS: 1, durationS: 5 } }));
+  assert.deepEqual(viewportDeleteKey(key, preview, false), {
+    target: null,
+    notice: "rx_001 is moving with the Route preview. Back to scene to delete it here, or delete it in the scene tree.",
+  });
+  assert.deepEqual(viewportDeleteKey({ ...key, target: "scene-tree" }, preview, false), {
+    target: { kind: "device", id: "rx_001" },
+    notice: null,
+  });
+  // Another device than the previewed one deletes as before.
+  assert.deepEqual(viewportDeleteKey({ ...key, selectedDeviceId: "rx_002" }, preview, false).target, { kind: "device", id: "rx_002" });
+  const scenario = ownerFrom(input({ scenario: true, scenarioClock: SCENARIO_CLOCK }));
+  assert.equal(viewportDeleteKey(key, scenario, true).notice?.startsWith("rx_001 is moving with the Scenario."), true);
+  // A key that would not delete anyway (Backspace) says nothing.
+  assert.deepEqual(viewportDeleteKey({ ...key, key: "Backspace" }, scenario, true), { target: null, notice: null });
+  assert.deepEqual(viewportDeleteKey(key, { kind: "scene" }, false), { target: { kind: "device", id: "rx_001" }, notice: null });
 });
