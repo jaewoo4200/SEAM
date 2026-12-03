@@ -85,3 +85,34 @@ def test_static_rx_without_route_is_left_untouched(tmp_path):
     for step_scene in backend.scenes:
         assert _velocity(step_scene, "rx_002") is None
         assert with_route_velocities(step_scene) is step_scene
+
+
+# --------------------- RF compile of a scene the runtime moved (B2 x B3)
+
+
+def _moved_scene(**rx_update) -> Scene:
+    scene = _scene(ROUTE)
+    devices = [
+        d.model_copy(update=rx_update) if d.id == "rx_002" else d for d in scene.devices
+    ]
+    return scene.model_copy(update={"devices": devices})
+
+
+def test_rf_compile_ignores_runtime_poses_of_routed_receivers(tmp_path):
+    """Solves compile the RF projection on demand from the scene they solve:
+    a routed receiver given its route velocity (plain solve), pinned at rest
+    (trajectory static RX) or moved along its route (scenario frame). Device
+    poses are not RF geometry, so the route pose codes must not block it."""
+    from seam_studio.services.project_store import load_default_library
+    from seam_studio.services.rf_compiler import compile_project
+
+    for update in (
+        {"velocity_m_s": [5.0, 0.0, 0.0]},
+        {"velocity_m_s": [0.0, 0.0, 0.0]},
+        {"position": [10.0, 10.0, 1.5], "velocity_m_s": [5.0, 0.0, 0.0]},
+    ):
+        proj = tmp_path / f"p{len(list(tmp_path.iterdir()))}.seam"
+        proj.mkdir()
+        result = compile_project(proj, _moved_scene(**update), load_default_library())
+        assert not [e for e in result.errors if e.startswith("ROUTE_")], result.errors
+        assert result.ok, result.errors

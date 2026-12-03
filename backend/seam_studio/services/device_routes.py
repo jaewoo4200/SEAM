@@ -18,6 +18,14 @@ from seam_studio.schemas.motion import POSE_TOL_DEG, POSE_TOL_M
 from seam_studio.schemas.scene import Scene
 
 
+# Codes of route_pose_problems. They describe the authored scene only: a solve
+# moves routed receivers and sets their velocity on its own copy, so these
+# never block an RF compile (device poses are not RF geometry).
+ROUTE_POSE_CODES = frozenset(
+    {"ROUTE_START_MISMATCH", "ROUTE_VELOCITY_SET", "ROUTE_ORIENTATION_MISMATCH"}
+)
+
+
 def _fmt(v: Sequence[float]) -> str:
     """``(10, 0, 1.5)``: short coordinates for messages."""
     return "(" + ", ".join(f"{float(c):.6g}" for c in v) + ")"

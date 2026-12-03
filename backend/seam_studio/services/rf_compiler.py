@@ -182,12 +182,17 @@ def compile_project(
 
     validation = _run_validation(scene, library, project_dir, warnings)
     if validation is not None and not validation.ok:
+        # Routed-receiver pose codes describe the authored scene (PUT /scene
+        # refuses them); solves compile from their own moved copy of it.
+        from seam_studio.services.device_routes import ROUTE_POSE_CODES
+
         errors = [
             f"{issue.code}: {issue.message}"
             for issue in validation.issues
-            if issue.severity == "error"
+            if issue.severity == "error" and issue.code not in ROUTE_POSE_CODES
         ]
-        return CompileResult(ok=False, errors=errors, validation=validation)
+        if errors:
+            return CompileResult(ok=False, errors=errors, validation=validation)
 
     candidates, skipped = _collect_candidates(scene, library, warnings)
     _warn_itu_name_collisions(candidates, scene, library, warnings)
