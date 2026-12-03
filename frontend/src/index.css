@@ -2519,6 +2519,63 @@ button.danger:hover:not(:disabled) {
   padding: 0 4px;
   font-size: 14px;
 }
+/* .viewer-banner passes clicks through to the canvas; the pick banner's
+   Finish and × must take them. */
+.pick-banner,
+.pick-banner button {
+  pointer-events: auto;
+}
+.pick-banner button.pick-finish {
+  border: 1px solid #ffd54f;
+  border-radius: 4px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+.pick-banner button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Viewport owner banner (components/ViewportOwnerBanner.tsx): top-left under
+   the viewport buttons; its own class because .viewer-banner ignores clicks. */
+.owner-banner {
+  position: absolute;
+  top: 48px;
+  left: 10px;
+  z-index: 5;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 10px;
+  background: rgba(11, 15, 20, 0.82);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: auto;
+}
+.owner-banner.muted {
+  border-color: var(--border-light);
+  color: var(--muted);
+}
+.owner-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.owner-banner-panel,
+.owner-banner-line {
+  color: var(--muted);
+}
+.owner-banner-line {
+  white-space: normal;
+}
+.owner-banner button {
+  padding: 1px 8px;
+  font-size: 12px;
+}
 button.picking {
   border-color: #ffd54f;
   color: #ffd54f;
