@@ -34,6 +34,27 @@ def test_band_table_mirrors_sionna():
     assert sionna_bands == itu_bands.ITU_BANDS_GHZ
 
 
+def test_band_check_agrees_with_sionna_at_and_near_every_edge():
+    """defined_at says what sionna's itu_material says, at each band edge
+    and just inside / outside it (float32 rounding included)."""
+    import mitsuba as mi
+    from sionna.rt.radio_materials.itu import ITU_MATERIALS_PROPERTIES, itu_material
+
+    mismatches = []
+    for name, props in ITU_MATERIALS_PROPERTIES.items():
+        for lo, hi in props:
+            for ghz in (lo, hi, lo * (1 - 1e-9), hi * (1 + 1e-9), lo * (1 - 1e-6),
+                        hi * (1 + 1e-6), 3.5, 28.0):
+                try:
+                    itu_material(name, mi.Float(ghz * 1e9))
+                    sionna = True
+                except ValueError:
+                    sionna = False
+                if itu_bands.defined_at(name, ghz * 1e9) is not sionna:
+                    mismatches.append((name, ghz, sionna))
+    assert mismatches == []
+
+
 def _project(root: Path) -> Path:
     project = root / "band.seam"
     (project / "visual").mkdir(parents=True)

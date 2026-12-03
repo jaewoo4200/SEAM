@@ -43,6 +43,14 @@ def test_band_edges_are_inclusive_like_sionna():
     assert itu_bands.defined_at("itu_brick", 41e9) is False
 
 
+def test_band_check_rounds_like_sionnas_float32():
+    """Sionna compares f / 1e9 in float32 (scene.frequency is mi.Float): a
+    carrier a few kHz past an edge still rounds onto it and solves."""
+    assert itu_bands.defined_at("itu_brick", 40.000001e9) is True
+    assert itu_bands.defined_at("itu_concrete", 0.99999999e9) is True
+    assert itu_bands.defined_at("itu_brick", 40.01e9) is False
+
+
 def test_material_band_reason_load_beats_carrier():
     library = load_default_library()
     # Undefined at 3.5 GHz: Sionna cannot even load the scene, at any carrier.

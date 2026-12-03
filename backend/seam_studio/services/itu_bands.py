@@ -30,6 +30,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Iterable, Literal, Optional
 
+import numpy as np
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from seam_studio.schemas.materials import RFMaterial, RFMaterialLibrary
     from seam_studio.schemas.scene import Scene
@@ -97,12 +99,16 @@ def fmt_bands(bands: Iterable[tuple[float, float]]) -> str:
 
 def defined_at(itu_name: Optional[str], frequency_hz: float) -> Optional[bool]:
     """True/False when the ITU material is (not) defined at the frequency,
-    None when the name is not in the table (nothing to say)."""
+    None when the name is not in the table (nothing to say).
+
+    Compared in float32, as Sionna does (scene.frequency is an mi.Float and
+    itu_material tests ``lo <= f / 1e9 <= hi``), so a carrier within float32
+    rounding of an edge gets Sionna's answer."""
     bands = bands_for(itu_name)
     if bands is None:
         return None
-    f_ghz = frequency_hz / 1e9
-    return any(lo <= f_ghz <= hi for lo, hi in bands)
+    f_ghz = np.float32(frequency_hz) / np.float32(1e9)
+    return any(bool(np.float32(lo) <= f_ghz <= np.float32(hi)) for lo, hi in bands)
 
 
 def material_band_reason(
