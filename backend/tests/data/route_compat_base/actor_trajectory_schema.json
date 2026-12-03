@@ -1,0 +1,60 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "waypoints": {
+      "items": {
+        "items": {
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "title": "Waypoints",
+      "type": "array"
+    },
+    "dt_s": {
+      "default": 0.1,
+      "exclusiveMinimum": 0.0,
+      "title": "Dt S",
+      "type": "number"
+    },
+    "speed_m_s": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Speed M S"
+    },
+    "loop": {
+      "default": false,
+      "title": "Loop",
+      "type": "boolean"
+    },
+    "mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "once",
+            "loop",
+            "pingpong"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mode"
+    }
+  },
+  "title": "ActorTrajectory",
+  "type": "object"
+}
