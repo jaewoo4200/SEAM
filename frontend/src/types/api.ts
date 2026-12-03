@@ -99,6 +99,25 @@ export interface Device {
   power_dbm: number;
   antenna: Antenna;
   color: string;
+  /** The receiver's own route (receivers only). undefined / null = fixed at
+   *  position. Removing a route deletes the key, so a route-free body is
+   *  unchanged. */
+  route?: DeviceRoute | null;
+}
+
+/** Pacing mode shared by actor trajectories and receiver routes. */
+export type MotionMode = "once" | "loop" | "pingpong";
+
+/** A receiver's own route; waypoints[0] equals Device.position (t = 0). */
+export interface DeviceRoute {
+  waypoints: Vec3[];
+  /** Seconds per waypoint step; ignored while speed_m_s is set. */
+  dt_s: number;
+  /** Constant travel speed [m/s]: each segment takes length / speed. */
+  speed_m_s?: number | null;
+  mode: MotionMode;
+  /** Parallel to waypoints; a null entry has no orientation of its own. */
+  orientations_deg?: (Vec3 | null)[] | null;
 }
 
 export interface RadioMapGridConfig {
@@ -208,7 +227,7 @@ export interface ActorTrajectory {
   /** Constant travel speed [m/s]: each segment takes length / speed. */
   speed_m_s: number | null;
   loop: boolean;
-  mode: "once" | "loop" | "pingpong" | null;
+  mode: MotionMode | null;
 }
 
 /** TR 38.901 §7.9 sensing-target object types (the only strings sionna-rt 2.2
