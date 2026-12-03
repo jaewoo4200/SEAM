@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from seam_studio.api import deps
+from seam_studio.services.device_routes import route_pose_problem
 from seam_studio.services.events import publish_event
 from seam_studio.schemas.scene import Scene, SceneBounds
 from seam_studio.schemas.scene_history import SceneHistoryDepth, SceneHistoryStep
@@ -97,6 +98,11 @@ def put_scene(project_id: str, body: Scene) -> Scene:
                 f"body has {body.scene_id!r}"
             ),
         )
+    # A routed receiver's position is its route start, its velocity comes from
+    # the route and its start orientation matches (services/device_routes.py).
+    problem = route_pose_problem(body)
+    if problem is not None:
+        raise HTTPException(status_code=422, detail=problem[1])
     # Optimistic concurrency: a client that round-trips the scene carries the
     # revision it fetched; a stale write (another tab / external script saved
     # meanwhile) gets 409 instead of silently clobbering the newer state. The
