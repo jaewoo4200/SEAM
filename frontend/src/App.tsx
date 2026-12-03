@@ -128,6 +128,7 @@ export default function App() {
         },
         ownerFromState(state),
         selectionHiddenInViewport(viewportMotion(state), state),
+        state.scene,
       );
       if (notice) {
         e.preventDefault();

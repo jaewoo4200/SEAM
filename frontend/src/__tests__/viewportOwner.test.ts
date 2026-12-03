@@ -274,7 +274,7 @@ test("playback, trajectory and preview drive only their own receivers", () => {
 test("notices of a refused Delete and of an edit that returns to the scene", () => {
   const o = ownerFrom(input({ preview: { deviceId: "rx_001", timeS: 1, durationS: 5 } }));
   assert.equal(
-    deleteRefusedNotice(o, "rx_001"),
+    deleteRefusedNotice(o, { kind: "device", id: "rx_001" }, scene()),
     "rx_001 is moving with the Route preview. Back to scene to delete it here, or delete it in the scene tree.",
   );
   assert.equal(backToSceneNotice(o, "rx_001"), "Saved rx_001. Back to the scene: the Route preview was moving rx_001.");
@@ -351,19 +351,19 @@ test("a viewport Delete of a driven device is refused with a notice; the scene t
     hasModifier: false, repeat: false, selectedDeviceId: "rx_001", selectedActorId: null,
   };
   const preview = ownerFrom(input({ preview: { deviceId: "rx_001", timeS: 1, durationS: 5 } }));
-  assert.deepEqual(viewportDeleteKey(key, preview, false), {
+  assert.deepEqual(viewportDeleteKey(key, preview, false, scene()), {
     target: null,
     notice: "rx_001 is moving with the Route preview. Back to scene to delete it here, or delete it in the scene tree.",
   });
-  assert.deepEqual(viewportDeleteKey({ ...key, target: "scene-tree" }, preview, false), {
+  assert.deepEqual(viewportDeleteKey({ ...key, target: "scene-tree" }, preview, false, scene()), {
     target: { kind: "device", id: "rx_001" },
     notice: null,
   });
   // Another device than the previewed one deletes as before.
-  assert.deepEqual(viewportDeleteKey({ ...key, selectedDeviceId: "rx_002" }, preview, false).target, { kind: "device", id: "rx_002" });
+  assert.deepEqual(viewportDeleteKey({ ...key, selectedDeviceId: "rx_002" }, preview, false, scene()).target, { kind: "device", id: "rx_002" });
   const scenario = ownerFrom(input({ scenario: true, scenarioClock: SCENARIO_CLOCK }));
-  assert.equal(viewportDeleteKey(key, scenario, true).notice?.startsWith("rx_001 is moving with the Scenario."), true);
+  assert.equal(viewportDeleteKey(key, scenario, true, scene()).notice?.startsWith("rx_001 is moving with the Scenario."), true);
   // A key that would not delete anyway (Backspace) says nothing.
-  assert.deepEqual(viewportDeleteKey({ ...key, key: "Backspace" }, scenario, true), { target: null, notice: null });
-  assert.deepEqual(viewportDeleteKey(key, { kind: "scene" }, false), { target: { kind: "device", id: "rx_001" }, notice: null });
+  assert.deepEqual(viewportDeleteKey({ ...key, key: "Backspace" }, scenario, true, scene()), { target: null, notice: null });
+  assert.deepEqual(viewportDeleteKey(key, { kind: "scene" }, false, scene()), { target: { kind: "device", id: "rx_001" }, notice: null });
 });

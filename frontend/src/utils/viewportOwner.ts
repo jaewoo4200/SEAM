@@ -178,9 +178,19 @@ export function drivenLine(o: ViewportOwner, id: string, scene: Scene | null): s
   return null;
 }
 
-/** Notice of a viewport Delete refused because the owner draws `id`. */
-export function deleteRefusedNotice(o: ViewportOwner, id: string): string {
-  return `${id} is moving with the ${ownerLabel(o)}. Back to scene to delete it here, or delete it in the scene tree.`;
+/** Notice of a viewport Delete refused because the owner draws `target`.
+ *  Like drivenLine, it says "moving" only for a device that moves under the
+ *  owner; a driven but static device, or an actor, is shown at its frame pose. */
+export function deleteRefusedNotice(
+  o: ViewportOwner,
+  target: { kind: "device" | "actor"; id: string },
+  scene: Scene | null,
+): string {
+  const tail = "or delete it in the scene tree.";
+  if (target.kind === "device" && movingDeviceIds(o, scene).has(target.id)) {
+    return `${target.id} is moving with the ${ownerLabel(o)}. Back to scene to delete it here, ${tail}`;
+  }
+  return `The ${ownerLabel(o)} is showing frame poses. Back to scene to delete ${target.id} here, ${tail}`;
 }
 
 /**
@@ -194,12 +204,13 @@ export function viewportDeleteKey(
   input: Omit<DeleteKeyInput, "selectionHiddenInViewport">,
   owner: ViewportOwner,
   motionDriven: boolean,
+  scene: Scene | null,
 ): { target: DeleteTarget; notice: string | null } {
   const driven = motionDriven || (owner.kind === "preview" && input.selectedDeviceId === owner.deviceId);
   const target = deleteKeyTarget({ ...input, selectionHiddenInViewport: driven });
   if (target || !driven) return { target, notice: null };
   const refused = deleteKeyTarget({ ...input, selectionHiddenInViewport: false });
-  return { target: null, notice: refused ? deleteRefusedNotice(owner, refused.id) : null };
+  return { target: null, notice: refused ? deleteRefusedNotice(owner, refused, scene) : null };
 }
 
 /** Notice after a pose or route edit of a device the owner was driving. */

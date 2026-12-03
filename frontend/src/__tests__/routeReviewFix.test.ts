@@ -8,6 +8,34 @@ import assert from "node:assert/strict";
 
 import { pickFinishesOnEnter } from "../utils/sceneShortcuts";
 import type { KeyTargetLike } from "../utils/sceneShortcuts";
+import { deleteRefusedNotice, viewportDeleteKey } from "../utils/viewportOwner";
+import type { ViewportOwner } from "../utils/viewportOwner";
+import type { Device, Scene, Vec3 } from "../types/api";
+
+const ROUTE = { waypoints: [[0, 0, 1.5], [10, 0, 1.5]] as Vec3[], dt_s: 1, speed_m_s: 2, mode: "once" as const };
+
+function dev(id: string, over: Partial<Device> = {}): Device {
+  return {
+    id,
+    name: id,
+    kind: id.startsWith("tx") ? "tx" : "rx",
+    position: [0, 0, 1.5],
+    orientation_deg: [0, 0, 0],
+    power_dbm: 30,
+    antenna: { pattern: "iso", polarization: "cross", num_rows: 1, num_cols: 1 },
+    color: "#2e9bff",
+    ...over,
+  };
+}
+
+function scene(): Scene {
+  return {
+    scene_id: "s",
+    prims: [],
+    devices: [dev("tx_001"), dev("rx_001", { route: ROUTE })],
+    actors: [],
+  } as unknown as Scene;
+}
 
 function el(tagName: string, matches: string[] = [], editable = false): KeyTargetLike {
   return {
@@ -37,4 +65,33 @@ test("Enter finishes a multi pick only when no field or control has the focus", 
   assert.equal(pickFinishesOnEnter(el("INPUT")), false);
   assert.equal(pickFinishesOnEnter(el("select")), false);
   assert.equal(pickFinishesOnEnter(el("DIV", [], true)), false);
+});
+
+// ------------------------------- UX-3: a refused Delete of a static device
+
+test("a refused viewport Delete says 'moving' only for a device that moves", () => {
+  const scenario: ViewportOwner = { kind: "scenario", frame: 4, frames: 20, timeS: 2, stale: false };
+  const s = scene();
+  assert.equal(
+    deleteRefusedNotice(scenario, { kind: "device", id: "rx_001" }, s),
+    "rx_001 is moving with the Scenario. Back to scene to delete it here, or delete it in the scene tree.",
+  );
+  // The fixed TX: the banner says the scenario shows frame poses, so does the notice.
+  assert.equal(
+    deleteRefusedNotice(scenario, { kind: "device", id: "tx_001" }, s),
+    "The Scenario is showing frame poses. Back to scene to delete tx_001 here, or delete it in the scene tree.",
+  );
+  const key = {
+    key: "Delete", mode: "visual" as const, target: "viewport" as const, dialogOpen: false,
+    hasModifier: false, repeat: false, selectedDeviceId: "tx_001", selectedActorId: null,
+  };
+  assert.equal(
+    viewportDeleteKey(key, scenario, true, s).notice,
+    "The Scenario is showing frame poses. Back to scene to delete tx_001 here, or delete it in the scene tree.",
+  );
+  // An actor in a scenario is shown at its frame pose too.
+  assert.equal(
+    viewportDeleteKey({ ...key, selectedDeviceId: null, selectedActorId: "car_001" }, scenario, true, s).notice,
+    "The Scenario is showing frame poses. Back to scene to delete car_001 here, or delete it in the scene tree.",
+  );
 });
