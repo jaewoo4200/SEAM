@@ -2438,6 +2438,8 @@ export const useAppStore = create<AppState>()((set, get) => {
         clearTimeout(autoTimers.paths);
         delete autoTimers.paths;
         await run("Simulating paths…", async () => {
+          // A scene save still in flight answers first (a route or pose edit).
+          await pendingSceneSaves;
           if (pendingPathPreview) await pendingPathPreview;
           if (generation === pathProjectGeneration && pid === get().projectId) await solve();
         });
@@ -2448,6 +2450,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       const pid = get().projectId;
       if (!pid) return;
       await run("Simulating radio map…", async () => {
+        await pendingSceneSaves;
         const result = await api.simulateRadioMap(pid, { config: get().radioMapConfig });
         set({
           radioMap: result,
@@ -2654,6 +2657,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         return;
       }
       await run("Running sensing solve…", async () => {
+        await pendingSceneSaves;
         const result = await api.simulateSensing(pid, {
           config: get().pathsConfig,
           include_comm_paths: opts?.includeCommPaths ?? false,
@@ -4091,6 +4095,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       const pid = get().projectId;
       if (!pid) return;
       await run("Simulating trajectory…", async () => {
+        await pendingSceneSaves;
         const result = await api.simulateTrajectory(pid, {
           config: get().pathsConfig,
           ue_id: ue_id ?? null,
@@ -4145,6 +4150,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       const pid = get().projectId;
       if (!pid) return;
       await run(sensing ? "Simulating scenario with sensing…" : "Simulating scenario…", async () => {
+        await pendingSceneSaves;
         const result = await api.simulateScenario(pid, {
           config: get().pathsConfig,
           num_frames,
@@ -4220,6 +4226,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       // after scene changes (device moves, live sync, material edits).
       setLastChannelArgs({ txId, rxId, numCfrPoints, scsKhz });
       await run("Analyzing channel…", async () => {
+        await pendingSceneSaves;
         const result = await api.analyzeChannel(pid, {
           config: get().pathsConfig,
           tx_id: txId,
