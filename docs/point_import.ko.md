@@ -108,6 +108,12 @@ Request:
 - `mode: "upsert"`는 `id`가 일치하는 디바이스를 제자리에서(position,
   orientation, power 등) 갱신하고 경고를 남긴다. `mode: "add"`는 id가 충돌하면 **409**를
   반환한다.
+- 경로가 있는 수신기(`Device.route`)를 upsert하면 경로 전체가 같은 만큼 옮겨지고
+  (웨이포인트 1은 새 위치에 정확히 놓인다), 경고에 `; its route moved with it`가 붙는다.
+  그 항목이 수신기를 송신기로 바꾸거나(`follows a route, and only receivers can.
+  Remove its route before importing it as a transmitter.`), `velocity_m_s`를 주거나
+  (속도는 경로에서 정해진다), 경로에 웨이포인트별 방향이 있는데 `orientation_deg`를
+  지정하면 **400**으로 거부되고 아무것도 저장되지 않는다.
 - 각 디바이스는 위치를 `position`(임의의 점 형식)이나
   최상위 좌표 필드(`x`/`y`/`z` 또는 `lat`/`lon`/`alt_m`/`agl_m`)로 지정한다.
 - 선택적 패스스루 필드: `name`, `orientation_deg`(`[yaw, pitch,
@@ -136,8 +142,10 @@ curl -X POST http://localhost:8000/api/projects/my_project/import/devices \
 
 ### `POST /api/projects/{project_id}/import/trajectory`
 
-궤적 라우트 UI를 위해 UE 궤적 웨이포인트를 완전한 직교 `[x, y, z]`로
-해석한다. **씬을 변경하지 않는다.**
+UE 궤적 웨이포인트를 완전한 직교 `[x, y, z]`로 해석한다. **씬을 변경하지 않는다.**
+GUI의 **Import JSON…**(수신기의 Route 섹션, 또는 UE trajectory 패널의
+**⤓ Import JSON…**)이 이 엔드포인트를 부른 뒤, 결과를 별도의 씬 저장으로 그 수신기의
+경로로 저장한다. 수신기는 첫 웨이포인트로 옮겨진다.
 
 Request:
 
@@ -169,8 +177,8 @@ Response:
 ```
 
 `orientations_deg`는 `waypoints`와 같은 순서로 나열되며(방향을 주지 않은 점은 null),
-어떤 웨이포인트에도 방향이 없으면 통째로 생략된다. 프런트엔드는
-궤적 해석을 위해 이를 `UERoute.orientations_deg`에 넣는다.
+어떤 웨이포인트에도 방향이 없으면 통째로 생략된다. GUI는 이를 경로의
+`orientations_deg`로 저장하고, UE 궤적 실행은 이를 `UERoute.orientations_deg`로 보낸다.
 
 ```bash
 curl -X POST http://localhost:8000/api/projects/my_project/import/trajectory \

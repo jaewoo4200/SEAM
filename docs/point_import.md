@@ -97,6 +97,14 @@ Request:
 - `mode: "upsert"` updates a device with a matching `id` in place (position,
   orientation, power, etc.), noting a warning. `mode: "add"` returns **409** on
   an id collision.
+- Upserting a receiver that has a route (`Device.route`) moves its whole
+  route by the same offset (waypoint 1 lands exactly on the new position), and
+  the warning adds `; its route moved with it`. It is refused with **400** (and
+  nothing is saved) when the entry would make that receiver a transmitter
+  (`follows a route, and only receivers can. Remove its route before importing
+  it as a transmitter.`), gives it a `velocity_m_s` (its velocity comes from
+  the route), or sets `orientation_deg` while the route carries per-waypoint
+  orientations.
 - Each device gives its location either as `position` (any point form) or as
   top-level coordinate fields (`x`/`y`/`z` or `lat`/`lon`/`alt_m`/`agl_m`).
 - Optional passthrough fields: `name`, `orientation_deg` (`[yaw, pitch,
@@ -125,8 +133,11 @@ curl -X POST http://localhost:8000/api/projects/my_project/import/devices \
 
 ### `POST /api/projects/{project_id}/import/trajectory`
 
-Resolve UE trajectory waypoints to fully cartesian `[x, y, z]` for the
-trajectory-routes UI. **Does not mutate the scene.**
+Resolve UE trajectory waypoints to fully cartesian `[x, y, z]`. **Does not
+mutate the scene.** The GUI's **Import JSON…** (a receiver's Route section, or
+**⤓ Import JSON…** in the UE trajectory panel) calls it and then saves the
+result as that receiver's route in a separate scene save; the receiver moves
+to the first waypoint.
 
 Request:
 
@@ -158,8 +169,9 @@ Response:
 ```
 
 `orientations_deg` is parallel to `waypoints` (null where a point gave none),
-or omitted entirely when no waypoint carried an orientation. The frontend feeds
-it into `UERoute.orientations_deg` for the trajectory solve.
+or omitted entirely when no waypoint carried an orientation. The GUI keeps it
+as the route's `orientations_deg`, and a UE trajectory run sends it as
+`UERoute.orientations_deg`.
 
 ```bash
 curl -X POST http://localhost:8000/api/projects/my_project/import/trajectory \
