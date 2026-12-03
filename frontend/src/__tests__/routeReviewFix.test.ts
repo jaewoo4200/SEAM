@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { markup } from "./renderMarkup";
 import { OwnerBannerView } from "../components/ViewportOwnerBanner";
+import MotionPathEditor from "../components/MotionPathEditor";
 
 import { pickFinishesOnEnter } from "../utils/sceneShortcuts";
 import type { KeyTargetLike } from "../utils/sceneShortcuts";
@@ -190,4 +191,19 @@ test("the banner moves beside an open viewport panel or shortcut legend", () => 
   const panelRight = px(".viewport-panel", "left") + px(".viewport-panel", "width");
   assert.equal(px(".hotkey-legend", "left") + px(".hotkey-legend", "width"), panelRight);
   assert.ok(px(".owner-banner.beside-panel", "left") > panelRight, "banner clears the 236 px panels");
+});
+
+// ------------------------------- UX-7: names of the waypoint fields
+
+test("every waypoint field is named by its row and axis", () => {
+  const html = markup(MotionPathEditor, {
+    route: { ...ROUTE, waypoints: [[0, 0, 1.5], [10, 0, 1.5], [10, 5, 1.5]] as Vec3[] },
+    disabled: false, highlightIndex: null, onHighlight: noop, onCommit: noop, onPickWaypoint: noop,
+  });
+  for (const [i, row] of [[0, "start"], [1, "2"], [2, "3"]] as const) {
+    ["X", "Y", "Z"].forEach((axis, k) => {
+      const tag = html.match(new RegExp(`<input[^>]*data-wp="${i}:${k}"[^>]*>`))?.[0] ?? "";
+      assert.match(tag, new RegExp(`aria-label="Waypoint ${row} ${axis} \(m\)"`), tag);
+    });
+  }
 });

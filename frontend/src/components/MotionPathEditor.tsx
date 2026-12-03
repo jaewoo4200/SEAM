@@ -116,6 +116,7 @@ export default function MotionPathEditor({
                   <input
                     key={axis}
                     data-wp={`${i}:${axis}`}
+                    aria-label={`Waypoint ${rowLabel(i)} ${"XYZ"[axis]} (m)`}
                     type="number"
                     step={0.5}
                     value={draftValue(key, wp[axis])}
