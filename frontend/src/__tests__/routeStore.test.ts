@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { stubResponses } from "./storeNodeGlobals";
 import type { CapturedRequest, StubRoute } from "./storeNodeGlobals";
 import { useAppStore } from "../store/appStore";
+import { validationDetailText } from "../api/client";
 import type { AppState } from "../store/appStore";
 import type { Actor, Device, DeviceRoute, Scene, ScenarioResultSet, Vec3 } from "../types/api";
 
@@ -457,4 +458,40 @@ test("simulate waits for pending saves", async () => {
   const putAt = seen.findIndex((r) => r.method === "PUT");
   const postAt = seen.findIndex((r) => r.url.includes("/simulate/scenario"));
   assert.ok(putAt >= 0 && postAt > putAt);
+});
+
+// ------------------------------------------------- API error messages
+
+test("a validation 422 reads as its first message, prefixed with the device index", () => {
+  const body = { devices: [{ id: "tx_001" }, { id: "rx_002" }] };
+  const detail = [
+    { type: "value_error", loc: ["body", "devices", 1, "route"], msg: "Value error, a route needs at least 2 waypoints (got 1): add a second point" },
+    { type: "value_error", loc: ["body", "devices", 0], msg: "other" },
+  ];
+  assert.equal(validationDetailText(detail, body), "devices[1]: a route needs at least 2 waypoints (got 1): add a second point");
+  // A scene-level rule already names the receiver: no prefix.
+  const scene = [{ loc: ["body"], msg: "Value error, rx_002 is a transmitter; only receivers can follow a route." }];
+  assert.equal(validationDetailText(scene, body), "rx_002 is a transmitter; only receivers can follow a route.");
+  const named = [{ loc: ["body", "devices", 1, "route"], msg: "Value error, rx_002 starts here" }];
+  assert.equal(validationDetailText(named, body), "rx_002 starts here");
+  assert.equal(validationDetailText("plain", body), null);
+  assert.equal(validationDetailText({ message: "m" }, body), null);
+});
+
+test("a refused route save shows the backend's message", async () => {
+  arrange();
+  stubResponses([
+    {
+      method: "PUT",
+      match: /\/projects\/p\/scene$/,
+      status: 422,
+      body: { detail: [{ loc: ["body", "devices", 2, "route"], msg: "Value error, route has no length: all its waypoints are at the same point. Move one of them, or remove the route to keep the receiver fixed." }] },
+    },
+  ]);
+  await state().setDeviceRoute("rx_002", { ...ROUTE, waypoints: [[5, 5, 1.5], [5, 5, 1.5]] });
+  assert.equal(
+    state().error,
+    "devices[2]: route has no length: all its waypoints are at the same point. Move one of them, or remove the route to keep the receiver fixed.",
+  );
+  assert.equal("route" in device(state().scene as Scene, "rx_002"), false, "the local scene keeps the saved state");
 });

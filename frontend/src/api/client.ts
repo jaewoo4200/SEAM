@@ -137,15 +137,41 @@ export class ApiError extends Error {
   }
 }
 
-async function parseError(res: Response): Promise<ApiError> {
+/**
+ * A FastAPI validation detail (a list of {loc, msg}) as one readable line:
+ * the first entry's msg without pydantic's "Value error, " prefix. When its
+ * loc names a device index (["body", "devices", 1, "route"]) and the text
+ * does not already start with that device's id (taken from the request
+ * body), it reads "devices[1]: <msg>". Null when `d` is not such a list.
+ */
+export function validationDetailText(d: unknown, requestBody?: unknown): string | null {
+  if (!Array.isArray(d) || d.length === 0) return null;
+  const first: unknown = d[0];
+  if (first === null || typeof first !== "object" || typeof (first as { msg?: unknown }).msg !== "string") {
+    return null;
+  }
+  const msg = (first as { msg: string }).msg.replace(/^Value error, /, "");
+  const loc = (first as { loc?: unknown }).loc;
+  const at = Array.isArray(loc) ? loc.indexOf("devices") : -1;
+  const index = at >= 0 ? (loc as unknown[])[at + 1] : undefined;
+  if (typeof index !== "number") return msg;
+  const devices = (requestBody as { devices?: unknown } | null | undefined)?.devices;
+  const id = Array.isArray(devices) ? (devices[index] as { id?: unknown } | undefined)?.id : undefined;
+  if (typeof id === "string" && msg.startsWith(id)) return msg;
+  return `devices[${index}]: ${msg}`;
+}
+
+async function parseError(res: Response, requestBody?: unknown): Promise<ApiError> {
   let detail = `${res.status} ${res.statusText}`;
   try {
     const data: unknown = await res.json();
     if (data !== null && typeof data === "object" && "detail" in data) {
       const d = (data as { detail: unknown }).detail;
+      const listed = validationDetailText(d, requestBody);
       // Some endpoints (e.g. delete-conflict) return a structured detail with
       // a human message + prim_ids; surface the message when present.
       if (typeof d === "string") detail = d;
+      else if (listed !== null) detail = listed;
       else if (d !== null && typeof d === "object" && "message" in d) {
         detail = String((d as { message: unknown }).message);
       } else detail = JSON.stringify(d);
@@ -168,7 +194,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch (err) {
     throw new ApiError(0, `backend unreachable: ${err instanceof Error ? err.message : String(err)}`);
   }
-  if (!res.ok) throw await parseError(res);
+  if (!res.ok) throw await parseError(res, body);
   return (await res.json()) as T;
 }
 
