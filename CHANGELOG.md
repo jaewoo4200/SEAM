@@ -8,6 +8,32 @@ requests of the blind-spot paper session. Releases up to v0.1.15 are
 described in the GitHub release notes.
 
 ## [Unreleased]
+### Fixed
+
+- **An ITU material that a Sionna solve cannot use is named early, and a
+  multi-frame Sionna run with it stops at once (G1).** Importing a Sionna XML
+  scene with `itu_floorboard` into a 28 GHz project answered 201 with
+  `warnings: []`, and the 130-frame scenario then answered 200 after 48.8 s
+  with every frame failed. One band table (`services/itu_bands.py`, a mirror
+  of Sionna RT 2.2's ITU-R P.2040 table, compared with it by a live test) now
+  feeds the import, `POST /rf/assign` and `/rf/batch-assign` (new
+  `warnings`), the validator's `MATERIAL_OUT_OF_BAND` (every ITU material,
+  every solve config, prims and actors; it knew only the ground family above
+  10 GHz and only the first config) and the Sionna solve warnings. Each
+  message names the material, its band, the carrier and the fix. The
+  scenario, trajectory, playback build, background ensemble, radio-map sweep
+  and dataset generation answer **422** before the first solve when the
+  Sionna backend cannot use a material at the carrier; sensing coverage (no
+  carrier is set) stops only for a material Sionna cannot load. Single solves
+  keep their 200 with 0 paths and the warning. The mock backend, alternate
+  engine venvs and frame-specific failures keep today's behaviour.
+- `itu_floorboard` (defined from 50 GHz) cannot be solved by the Sionna
+  backend at any carrier: Sionna evaluates every ITU material at 3.5 GHz
+  while it loads a scene. The messages say so instead of asking to move the
+  carrier into 50-100 GHz.
+- The Sionna solve warnings used sionna-rt 2.0.1's bands: concrete at 150 GHz
+  (defined from 110 GHz in Sionna 2.2) no longer gets a warning that the solve
+  will fail.
 
 ## [0.1.18] - 2026-12-02
 
