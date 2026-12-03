@@ -13,7 +13,6 @@ Key invariants enforced here:
   prim level.
 """
 
-import math
 from typing import Literal, Optional
 
 from pydantic import Field, field_validator, model_validator
@@ -29,6 +28,7 @@ from .common import (
     Vec3,
 )
 from .devices import Device
+from .motion import PacedPathMixin
 from .sensing import (
     TR38901_MODEL_TYPES,
     TR38901_OBJECT_TYPES,
@@ -163,7 +163,10 @@ class ActorShape(StrictModel):
     mesh_ref: Optional[MeshRef] = None
 
 
-class ActorTrajectory(StrictModel):
+class ActorTrajectory(StrictModel, PacedPathMixin):
+    # resolved_mode / segment_lengths_m / duration_s come from PacedPathMixin
+    # (shared with DeviceRoute). Fields stay here, in this order: the dump and
+    # the scene hash of scenes with an actor trajectory must not move.
     waypoints: list[Vec3] = Field(default_factory=list)
     # Seconds per waypoint step, whatever the step's length. Ignored while
     # speed_m_s is set.
@@ -176,20 +179,6 @@ class ActorTrajectory(StrictModel):
     # once: clamp at the last waypoint; loop: wrap to the start; pingpong:
     # reverse direction at each end. None derives from the legacy loop flag.
     mode: Optional[Literal["once", "loop", "pingpong"]] = None
-
-    def resolved_mode(self) -> str:
-        if self.mode is not None:
-            return self.mode
-        return "loop" if self.loop else "once"
-
-    def segment_lengths_m(self) -> list[float]:
-        return [math.dist(a, b) for a, b in zip(self.waypoints, self.waypoints[1:])]
-
-    def duration_s(self) -> float:
-        """Time of one pass from the first waypoint to the last."""
-        if self.speed_m_s is None:
-            return self.dt_s * max(len(self.waypoints) - 1, 0)
-        return sum(self.segment_lengths_m()) / self.speed_m_s
 
 
 class Actor(StrictModel):
