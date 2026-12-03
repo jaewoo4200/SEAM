@@ -28,6 +28,10 @@ TR38901_MODEL_TYPES: dict[str, tuple[int, ...]] = {
     "vehicle-single-sp": (2,), "vehicle-multi-sp": (2,),
     "agv-single-sp": (2,), "agv-multi-sp": (2,),
 }
+# sigma_M of TR 38.901 Tables 7.9.2.1-1 to -7: the model-1 mean monostatic RCS
+# (aspect independent). Model 2 does not use it: its level follows the lobes
+# and peaks at G_max (human 2.14 dBsm against sigma_M -1.37). SEAM reports it
+# as rcs_dbsm and the mock and coverage map use it as a point RCS.
 TR38901_NOMINAL_RCS_DBSM: dict[str, float] = {
     "uav-small-size": -12.81, "uav-large-size": -5.85, "human": -1.37,
     "vehicle-single-sp": 11.25, "vehicle-multi-sp": 11.25,

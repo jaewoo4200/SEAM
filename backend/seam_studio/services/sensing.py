@@ -78,7 +78,7 @@ class ResolvedSensingTarget:
     model: str  # "tr38901" | "constant"
     object_type: Optional[str]
     model_type: Optional[int]
-    rcs_dbsm: float  # constant: bound or 0.0; tr38901: nominal sigma_M
+    rcs_dbsm: float  # constant: bound or 0.0; tr38901: sigma_M (model-1 mean, not the model-2 level)
     xpr_db: Optional[float]
     random_components: bool
     size_m: tuple[float, float, float]  # (length, width, height)
