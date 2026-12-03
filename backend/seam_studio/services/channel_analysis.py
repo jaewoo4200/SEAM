@@ -36,6 +36,7 @@ from seam_studio.schemas.scene import Scene
 from seam_studio.schemas.sensing import WaveformOptions
 from seam_studio.schemas.simulation import SimulationConfig
 from seam_studio.services import availability
+from seam_studio.services.sensing import with_route_velocities
 from seam_studio.services.simulation_backends import resolve_backend
 from seam_studio.services.simulation_backends.sionna_backend import noise_floor_dbm
 
@@ -922,6 +923,23 @@ MAX_SPECTROGRAM_SAMPLES = 8192
 MAX_SPECTROGRAM_CELLS = 131_072
 
 
+def _static_doppler_warning(tx: Device, rx: Device) -> str:
+    """The zero-Doppler note, with advice the user can act on: a routed
+    receiver takes its velocity from its route (PUT /scene refuses a
+    velocity_m_s on it)."""
+    routed = [d.id for d in (tx, rx) if d.route is not None]
+    advice = (
+        f"{routed[0]} follows a route, so give its route a speed (or set "
+        "velocity_m_s on the other end) to see shifts"
+        if routed
+        else "set velocity_m_s on a device to see shifts"
+    )
+    return (
+        "all TX/RX/actor velocities are zero — a static scene has no "
+        f"Doppler (energy only at 0 Hz); {advice}"
+    )
+
+
 def analyze_spectrogram(
     project_dir: Path,
     scene: Scene,
@@ -957,7 +975,13 @@ def analyze_spectrogram(
         doppler = [by_id.get(p.path_id, 0.0) for p in paths]
         doppler_source = "backend"
     else:
-        doppler = geometric_doppler_hz(paths, tx, rx, config.frequency_hz)
+        # A routed receiver at its route start moves with the route's t = 0
+        # velocity in a plain solve (as in mock sensing and the Sionna solve).
+        moved = with_route_velocities(scene)
+        doppler = geometric_doppler_hz(
+            paths, moved.device_by_id(tx.id) or tx, moved.device_by_id(rx.id) or rx,
+            config.frequency_hz,
+        )
         doppler_source = "geometric"
 
     fs = request.sampling_frequency_hz
@@ -998,11 +1022,7 @@ def analyze_spectrogram(
         if max_abs_dop == 0.0:
             # Paths exist but nothing moves: energy sits entirely in the 0 Hz
             # bin, which read as "the spectrogram is broken" in verification.
-            warnings.append(
-                "all TX/RX/actor velocities are zero — a static scene has no "
-                "Doppler (energy only at 0 Hz); set velocity_m_s on a device "
-                "to see shifts"
-            )
+            warnings.append(_static_doppler_warning(tx, rx))
     else:
         warnings.append(
             f"no ray paths for link {tx.id} -> {rx.id}; spectrogram is the "

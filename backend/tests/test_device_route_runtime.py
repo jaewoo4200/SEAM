@@ -422,6 +422,49 @@ def test_mock_sensing_uses_route_t0_velocity_only_at_the_start():
     assert _sensing_dopplers(parked) == _sensing_dopplers(rest_parked)
 
 
+def _mock_spectrogram(scene: Scene, tmp_path):
+    from seam_studio.schemas.channel import SpectrogramRequest
+    from seam_studio.services.channel_analysis import analyze_spectrogram
+
+    request = SpectrogramRequest(
+        config=SimulationConfig(backend="mock", frequency_hz=3.5e9),
+        tx_id="tx_001", rx_id="rx_001",
+    )
+    return analyze_spectrogram(tmp_path, scene, load_default_library(), request)
+
+
+def test_mock_spectrogram_uses_route_t0_velocity(tmp_path):
+    # The mock backend has no Doppler of its own, so the spectrogram falls
+    # back to the geometric estimate from the endpoints. A routed receiver
+    # must bring its route's t = 0 velocity there, as mock sensing and the
+    # Sionna solve do, and must not be told to set velocity_m_s (PUT /scene
+    # refuses that for a routed receiver).
+    routed = _scene(_rx("rx_001", ROUTE_X))
+    result = _mock_spectrogram(routed, tmp_path)
+    assert result.metadata["doppler_source"] == "geometric"
+    peak = max(
+        ((i, j) for i in range(len(result.times_s)) for j in range(len(result.doppler_hz))),
+        key=lambda ij: result.magnitude_db[ij[0]][ij[1]],
+    )
+    assert result.doppler_hz[peak[1]] != 0.0
+    assert not any("velocity_m_s" in w for w in result.warnings), result.warnings
+
+    explicit = routed.model_copy(deep=True)
+    explicit.devices[1].route = None
+    explicit.devices[1].velocity_m_s = [5.0, 0.0, 0.0]
+    assert _mock_spectrogram(explicit, tmp_path).magnitude_db == result.magnitude_db
+
+
+def test_mock_spectrogram_static_routed_rx_is_told_to_give_the_route_a_speed(tmp_path):
+    # A routed receiver parked away from its start (or a route with no speed)
+    # gets advice it can act on: the route, not velocity_m_s.
+    parked = _scene(_rx("rx_001", ROUTE_X))
+    parked.devices[1].position = [0.0, 12.0, 1.5]
+    warnings = _mock_spectrogram(parked, tmp_path).warnings
+    zero = [w for w in warnings if "static scene has no Doppler" in w]
+    assert zero and "rx_001 follows a route" in zero[0], warnings
+
+
 @requires_sionna
 def test_sionna_plain_paths_carry_route_t0_doppler(tmp_path):
     import trimesh
