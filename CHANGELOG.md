@@ -22,7 +22,8 @@ described in the GitHub release notes.
   `metadata.trajectory_result_id` records the route. Scenario frames'
   `device_states` carry the routed `orientation_deg` / `velocity_m_s`, and
   `metadata.solver_inputs.frames` records the routed orientation. The GUI
-  scenario form has an "RX trajectory" selector.
+  scenario form has a "Receiver motion" selector (Scene routes and actors,
+  or Override with trajectory).
 - **Unsaved preview solves (PR #4).** `POST /simulate/paths` takes
   `persist: false` (a result with id `live_preview`, not stored) and
   `preview_move` (`{kind: "device" | "actor", id, position}`, implies
@@ -116,14 +117,17 @@ described in the GitHub release notes.
   skips routed receivers.
 - The scene-load fallback log names the validation error.
 - **Compatibility.** A scene without routes is saved byte for byte as
-  before, so its hashes do not change. SEAM v0.1.18 and older cannot read a
-  scene that contains a route: they silently show the last saved state
-  without the route, and saving from their editor then fails with "scene
-  changed on disk" (409). Keep a copy of the project folder before opening
-  it in an older version. PUT /scene rejects (422) a routed receiver whose
-  position is not its route start, that sets `velocity_m_s`, or whose start
-  orientation differs, and a route on a transmitter or on a receiver
-  attached to an actor.
+  before; its hashes do not change. SEAM v0.1.18 and older cannot read a
+  scene that contains a route. They silently show the last saved state
+  without a route (edits made after the first route are not shown). Saving
+  from the editor then fails with "scene changed on disk" (409). Imports,
+  renames, material edits and Undo there do overwrite the file; the routed
+  version is then kept among the last 20 undo snapshots, and this version's
+  Undo restores it. Keep a copy of the project folder before opening it in
+  an older version. PUT /scene rejects (422) a routed receiver whose
+  position is not its start, that sets `velocity_m_s`, or whose start
+  orientation differs; a route on a transmitter or on a receiver attached
+  to an actor.
 
 ### Fixed
 
