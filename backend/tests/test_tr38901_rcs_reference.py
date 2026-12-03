@@ -9,6 +9,7 @@ numbers to Sionna's own tables so the guide and the constants cannot drift.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -86,3 +87,50 @@ def test_constants_match_sionna_tables():
     }
     # Random sigma_S: dB mean -(ln 10 / 20) s^2, about -1.79 dB for the human.
     assert -(math.log(10) / 20) * human.sigma_s_db ** 2 == pytest.approx(-1.787, abs=1e-3)
+
+
+# --- Claims the guide makes in prose -------------------------------------
+
+_GUIDES = Path(__file__).resolve().parents[2] / "docs" / "guides"
+_HUMAN_SIGMA_M = -1.37  # model-1 sigma_M (dBsm)
+
+
+def _guide(lang: str) -> str:
+    name = "sensing.md" if lang == "en" else "sensing.ko.md"
+    return (_GUIDES / name).read_text(encoding="utf-8")
+
+
+def _section(text: str, start: str, end: str) -> str:
+    i = text.index(start)
+    return text[i:text.index(end, i)]
+
+
+_MOCK_PARA = {"en": ("**Mock and coverage map.**", "## 3."),
+              "ko": ("**mock과 커버리지 맵.**", "## 3.")}
+_ASPECT_PARA = {"en": ("- **Aspect.**", "**Worked example**"),
+                "ko": ("- **Aspect.**", "**계산 예**")}
+
+
+def _mock_minus_sionna_db(tx_h: float, ground: float, d_phi: float) -> float:
+    """Monostatic echo gain of the mock (sigma_M at the cuboid centre, 0.875 m)
+    minus Sionna's model 2 (scattering point 1.5 m), human base on the ground."""
+    r_mock = math.hypot(ground, tx_h - 0.875)
+    r_sionna = math.hypot(ground, tx_h - 1.5)
+    d_theta = math.degrees(math.atan2(abs(tx_h - 1.5), ground))
+    return ((_HUMAN_SIGMA_M - 40 * math.log10(r_mock))
+            - (_human_model2_db(d_theta, d_phi) - 40 * math.log10(r_sionna)))
+
+
+def test_guide_mock_gap_envelope_is_dense_worst_case():
+    # TX 1.3 to 10 m in 1 cm steps, ground 2 to 30 m in 10 cm steps. The gap
+    # is monotonic in d_phi (it only lowers Sionna), so 0 and 90 deg bound it.
+    gaps = [_mock_minus_sionna_db(1.3 + i * 0.01, 2.0 + j * 0.1, d_phi)
+            for i in range(871) for j in range(281) for d_phi in (0.0, 90.0)]
+    low, high = min(gaps), max(gaps)
+    assert low == pytest.approx(-4.72, abs=0.01)
+    assert high == pytest.approx(3.70, abs=0.01)
+    en = _section(_guide("en"), *_MOCK_PARA["en"])
+    ko = _section(_guide("ko"), *_MOCK_PARA["ko"])
+    assert f"{-low:.1f} dB below" in en and f"{high:.1f} dB above" in en
+    assert f"{-low:.1f} dB 낮은" in ko and f"{high:.1f} dB 높은" in ko
+

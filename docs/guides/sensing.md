@@ -185,7 +185,10 @@ to the scattering point's height. For a model-2 target they differ from
 Sionna by several dB either way. For a human, σ_M is 3.51 dB below the lobe
 peak but 4.19 dB above the floor; with the lower point added, the closed form
 over TX heights 1.3 to 10 m and ground ranges 2 to 30 m puts the mock echo
-3.9 dB below to 3.7 dB above Sionna's.
+4.7 dB below to 3.7 dB above Sionna's. The low end is a radar just above the
+scattering point and close by (TX near 1.8 m, 2 m ground range, the person
+facing it), where Sionna sits near the lobe peak and the mock's lower point
+is seen farther away.
 
 ## 3. Running a sensing solve
 
