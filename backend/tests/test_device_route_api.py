@@ -303,12 +303,17 @@ def test_shift_sets_start_exactly_at_large_coordinates():
 
     origin = [320_000.1, 4_150_000.3, 37.7]
     route = DeviceRoute(waypoints=[origin, [320_010.7, 4_150_000.3, 37.7]])
-    target = [320_123.456789, 4_150_321.987654, 38.123456]
+    target = [119_143.852, 1_052_742.391, 1.713]
     delta = [target[k] - origin[k] for k in range(3)]
+    # The values must expose "origin + delta": on every axis it misses target.
+    assert all(origin[k] + delta[k] != target[k] for k in range(3))
 
     moved = shifted_route(route, delta, target)
 
     assert moved.waypoints[0] == target  # exact, not origin + delta
+    # The start is assigned, whatever the delta says.
+    off = [c + 1e-7 for c in target]
+    assert shifted_route(route, delta, off).waypoints[0] == off
     assert moved.waypoints[1] == pytest.approx(
         [320_010.7 + delta[0], 4_150_000.3 + delta[1], 37.7 + delta[2]], abs=1e-6
     )
@@ -327,7 +332,9 @@ def test_import_upsert_at_large_coordinates_keeps_the_start_exact(api_client):
     rx["position"] = far
     rx["route"] = {"waypoints": [far, [320_010.7, 4_150_000.3, 37.7]]}
     assert _put(api_client, scene).status_code == 200
-    target = [320_123.456789, 4_150_321.987654, 38.123456]
+    target = [119_143.852, 1_052_742.391, 1.713]
+    # The values must expose "start + delta": on every axis it misses target.
+    assert all(far[k] + (target[k] - far[k]) != target[k] for k in range(3))
 
     r = _import(api_client, [{"id": "rx_001", "position": target}])
 

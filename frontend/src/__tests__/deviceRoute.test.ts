@@ -149,11 +149,18 @@ test("a new route starts at speed 1.5 m/s, once, and copies its points", () => {
 // ------------------------------------------------------- shifts and patches
 
 test("shiftRoute moves every waypoint and sets the start exactly, even at large coordinates", () => {
-  const r = route({ waypoints: [[320000.1, 4100000.3, 1.5], [320010.7, 4100000.3, 1.5]], orientations_deg: [[1, 0, 0], null] });
-  const start: Vec3 = [320000.1 + 0.3, 4100000.3 - 0.7, 1.5];
-  const moved = shiftRoute(r, [0.3, -0.7, 0], start);
+  const origin: Vec3 = [320000.1, 4150000.3, 37.7];
+  const r = route({ waypoints: [origin, [320010.7, 4150000.3, 37.7]], orientations_deg: [[1, 0, 0], null] });
+  const start: Vec3 = [119143.852, 1052742.391, 1.713];
+  const delta = [0, 1, 2].map((k) => start[k] - origin[k]) as Vec3;
+  // The values must expose "origin + delta": on every axis it misses start.
+  assert.ok([0, 1, 2].every((k) => origin[k] + delta[k] !== start[k]));
+  const moved = shiftRoute(r, delta, start);
   assert.deepEqual(moved.waypoints[0], start);
-  close(moved.waypoints[1], [320011.0, 4099999.6, 1.5], 1e-6, "second waypoint");
+  close(moved.waypoints[1], [320010.7 + delta[0], 4150000.3 + delta[1], 37.7 + delta[2]], 1e-6, "second waypoint");
+  // The start is assigned, whatever the delta says.
+  const off: Vec3 = [start[0] + 1e-7, start[1] + 1e-7, start[2] + 1e-7];
+  assert.deepEqual(shiftRoute(r, delta, off).waypoints[0], off);
   assert.deepEqual(moved.orientations_deg, [[1, 0, 0], null]);
   assert.equal(moved.speed_m_s, r.speed_m_s);
 });
