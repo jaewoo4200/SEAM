@@ -310,6 +310,13 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # 가장 �
     디바이스에 직접 지정한 <code>velocity_m_s</code>가 우선합니다. 그래서 차량에 탄 UE는 LoS를
     포함한 모든 경로에 도플러 편이가 생깁니다.</p>
 
+    <p>자기 경로를 가진 수신기(<code>Device.route</code>, <a href="trajectory_uav.html">trajectory_uav.ko.md</a>
+    2절 참고)도 같은 방식을 따릅니다. Simulate scenario에서는 경로를 따라 움직이며 각
+    프레임 시각의 경로 속도를 씁니다. 일반 경로 솔브와 센싱 솔브는 수신기를 경로의
+    시작점에 두고 t = 0의 경로 속도를 줍니다. UE 궤적 실행은 스텝마다 그 실행의 속도를
+    줍니다. 수신기를 다른 곳에 세워 두는 솔브(측정 재생 프레임, 드래그 미리보기)는
+    수신기를 정지한 것으로 봅니다.</p>
+
     <p>일반 솔브는 이 도플러를 <code>paths</code>와 순서가 맞는 리스트 <code>metadata.doppler_hz</code>로
     알려 줍니다. 이 리스트는 TX나 RX에 속도가 있거나 씬의 액터가 하나라도 t = 0에
     움직이면 붙습니다. 그 액터에 닿는 경로가 없어도 붙으며, 이때 경로들은 0 Hz입니다.

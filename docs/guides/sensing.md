@@ -182,6 +182,15 @@ Outside Simulate scenario, a device's own `velocity_m_s` takes precedence.
 A UE riding a car is therefore Doppler-shifted on every path, the LoS
 included.
 
+A receiver with its own route (`Device.route`, see
+[trajectory_uav.md](trajectory_uav.md) §2) follows the same pattern. In
+Simulate scenario it moves along its route and takes the route's velocity
+at each frame's time. A plain paths solve and a sensing solve place it at
+the route's start and give it the route's velocity at t = 0. A UE
+trajectory run gives each step the velocity of that run. A solve that parks
+it somewhere else (a measurement playback frame, a drag preview) treats it
+as at rest.
+
 A plain solve reports this Doppler in `metadata.doppler_hz`, a list aligned
 with `paths`. The list is present when the TX or RX has a velocity or any
 actor in the scene moves at t = 0, even if no path touches that actor (the

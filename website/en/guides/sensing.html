@@ -322,6 +322,15 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
     A UE riding a car is therefore Doppler-shifted on every path, the LoS
     included.</p>
 
+    <p>A receiver with its own route (<code>Device.route</code>, see
+    <a href="trajectory_uav.html">trajectory_uav.md</a> §2) follows the same pattern. In
+    Simulate scenario it moves along its route and takes the route's velocity
+    at each frame's time. A plain paths solve and a sensing solve place it at
+    the route's start and give it the route's velocity at t = 0. A UE
+    trajectory run gives each step the velocity of that run. A solve that parks
+    it somewhere else (a measurement playback frame, a drag preview) treats it
+    as at rest.</p>
+
     <p>A plain solve reports this Doppler in <code>metadata.doppler_hz</code>, a list aligned
     with <code>paths</code>. The list is present when the TX or RX has a velocity or any
     actor in the scene moves at t = 0, even if no path touches that actor (the
