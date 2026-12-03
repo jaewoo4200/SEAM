@@ -53,12 +53,21 @@ import type {
   TrackingOptions,
   TrackStatus,
   TrajectoryResultSet,
-  UERoute,
   Vec3,
 } from "../types/api";
 import { dopplerColor, sensingDopplerRange } from "../utils/dopplerColor";
 import { radioMapMetricLabel } from "../utils/radioMapMetric";
-import { trajPreviewFor } from "../utils/trajPreview";
+import { trajRunPreview } from "../utils/trajPreview";
+import { riderActorId } from "../utils/deviceRoute";
+import {
+  routedReceivers,
+  routeRowText,
+  scenarioDurationHint,
+  scenarioReceiverMotionBody,
+  trajectoryRunBody,
+  trajRunMode,
+  type TrajRunMode,
+} from "../utils/motionPanels";
 import { usePanelVisible } from "./panelVisibility";
 import { ASSOCIATION_METHODS, TRACK_FILTERS } from "../types/api";
 import {
@@ -388,63 +397,55 @@ export function TrajectorySection() {
   const [numPoints, setNumPoints] = useState(8);
   const [dt, setDt] = useState(0.1);
   const [followTerrain, setFollowTerrain] = useState(false);
-  // Multi-UE routes drawn freehand in the viewport. Non-empty routes replace
-  // the straight start->end line entirely (each polyline is resampled to
-  // num_points steps server-side; all UEs move together per step).
+  // Scene routes: the routed receivers ARE the routes (Device.route); this
+  // panel only chooses which of them join a run. Drawing or importing here
+  // saves the route on the receiver (one undo step), like the inspector.
   const scene = useAppStore((s) => s.scene);
-  const rxIds = useMemo(
-    () => (scene?.devices ?? []).filter((d) => d.kind === "rx").map((d) => d.id),
+  const routed = useMemo(() => routedReceivers(scene), [scene]);
+  // Per-run exclusions (panel-local): a receiver routed later joins by default.
+  const [excludedIds, setExcludedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const includedIds = useMemo(
+    () => new Set(routed.map((d) => d.id).filter((id) => !excludedIds.has(id))),
+    [routed, excludedIds],
+  );
+  const [runChoice, setRunChoice] = useState<TrajRunMode | null>(null);
+  const runMode = trajRunMode(runChoice, routed.length);
+  // Saved routes start un-draped (the Scenario plays the stored waypoints).
+  const [followTerrainRoutes, setFollowTerrainRoutes] = useState(false);
+  // Receivers a route can be drawn for: not riding an actor.
+  const drawableRx = useMemo(
+    () =>
+      scene
+        ? scene.devices.filter((d) => d.kind === "rx" && riderActorId(scene, d.id) === null)
+        : [],
     [scene],
   );
-  const [routes, setRoutes] = useState<UERoute[]>([]);
-  // Import warnings kept per UE so they persist on the route row (e.g. a
-  // waypoint that sits under the terrain surface), not just in the toast.
-  const [routeWarnings, setRouteWarnings] = useState<Record<string, string[]>>({});
+  const firstRx = scene?.devices.find((d) => d.kind === "rx") ?? null;
   const [routeUe, setRouteUe] = useState<string>("");
-  // Fixed + moving UEs in one solve (multi-UE routes only).
+  // Fixed + moving UEs in one solve (scene-routes runs only).
   const [includeStaticRx, setIncludeStaticRx] = useState(false);
+  const drawDeviceRoute = useAppStore((s) => s.drawDeviceRoute);
+  const importDeviceRoute = useAppStore((s) => s.importDeviceRoute);
+  const selectDevice = useAppStore((s) => s.selectDevice);
+  const setMode = useAppStore((s) => s.setMode);
   // Waypoint JSON import: the backend normalizes cartesian/geographic points
-  // to Z-up meters and flags waypoints that sit under the scene surface.
+  // to Z-up meters and flags waypoints that sit under the scene surface; the
+  // store saves the result as the receiver's route.
   const trajFileRef = useRef<HTMLInputElement>(null);
   const importTrajectoryFile = async (e: { target: HTMLInputElement }) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // same file can be re-picked later
     if (!file || !projectId || !drawUe) return;
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(await file.text());
-      const body =
-        parsed !== null && typeof parsed === "object" && "points" in (parsed as object)
-          ? { ue_id: drawUe, agl_m: ueHeight, ...(parsed as object) }
-          : { ue_id: drawUe, points: parsed, agl_m: ueHeight };
-      const resp = await api.importTrajectory(projectId, body);
-      if (resp.waypoints.length < 2) {
-        useAppStore.setState({ error: "imported trajectory has fewer than 2 usable waypoints" });
-        return;
-      }
-      setRoutes((rs) => [
-        ...rs.filter((r) => r.ue_id !== drawUe),
-        {
-          ue_id: drawUe,
-          waypoints: resp.waypoints,
-          // Carry per-waypoint orientation through to the solve when present.
-          ...(resp.orientations_deg ? { orientations_deg: resp.orientations_deg } : {}),
-        },
-      ]);
-      // Persist any import warnings (e.g. underground waypoints) on the route
-      // row so they don't vanish with the toast.
-      setRouteWarnings((w) => ({ ...w, [drawUe]: resp.warnings }));
-      const oriented = resp.orientations_deg?.some((o) => o !== null) ?? false;
-      useAppStore.setState({
-        notice:
-          `Imported ${resp.waypoints.length} waypoint(s) for ${drawUe}` +
-          (oriented ? " (with orientation)" : "") +
-          (resp.warnings.length > 0 ? ` · ⚠ ${resp.warnings.join(" · ")}` : ""),
-      });
+      parsed = JSON.parse(await file.text());
     } catch (err) {
       useAppStore.setState({
         error: `trajectory import failed: ${err instanceof Error ? err.message : String(err)}`,
       });
+      return;
     }
+    await importDeviceRoute(drawUe, parsed, ueHeight);
   };
   // Height above the clicked surface for picked/drawn waypoints (and the
   // follow-terrain snap height). Default = the first RX's authored height.
@@ -452,29 +453,24 @@ export function TrajectorySection() {
     const z = firstRxPosition()[2];
     return Number.isFinite(z) && z > 0 ? Math.round(z * 100) / 100 : 1.5;
   });
-  const drawUe = routeUe || rxIds.find((id) => !routes.some((r) => r.ue_id === id)) || rxIds[0] || "";
-
+  const drawUe = drawableRx.some((d) => d.id === routeUe)
+    ? routeUe
+    : (drawableRx.find((d) => !d.route) ?? drawableRx[0])?.id ?? "";
   const drawRoute = () => {
-    if (!drawUe) return;
-    requestPick({
-      label: `Route for ${drawUe}`,
-      count: "multi",
-      target: "surface",
-      heightOffset: ueHeight,
-      onComplete: (pts) => {
-        setRoutes((rs) => [
-          ...rs.filter((r) => r.ue_id !== drawUe),
-          { ue_id: drawUe, waypoints: pts },
-        ]);
-        // Drawn routes come from viewport SURFACE picks, so the waypoints ride
-        // the terrain by construction; default follow-terrain ON so the solve
-        // drapes them (outdoor) instead of burying the path through hills. The
-        // user can still uncheck it (indoor rooms). Only auto-set until the
-        // user has manually touched the checkbox.
-        if (!followTouched.current) setFollowTerrain(true);
-      },
-    });
+    if (drawUe) drawDeviceRoute(drawUe, ueHeight);
   };
+  const run = trajectoryRunBody({
+    mode: runMode,
+    devices: scene?.devices ?? [],
+    includedIds,
+    numPoints,
+    dtS: dt,
+    start,
+    end,
+    followTerrain: runMode === "routes" ? followTerrainRoutes : followTerrain,
+    followHeightM: ueHeight,
+    includeStaticRx,
+  });
   // Tracks whether the user has manually toggled the "Follow terrain" checkbox.
   // Provenance-driven defaults (drawn/picked route → ON, numeric entry → OFF)
   // only apply until the user takes over; after that we never override them.
@@ -491,15 +487,16 @@ export function TrajectorySection() {
   }, [sceneBounds]);
 
   // Live preview of the planned path in the 3D viewer (cleared on unmount):
-  // the last drawn route's polyline, or the straight start->end segment.
-  // None while the dock card is collapsed: the card stays mounted (audit B3)
-  // but a line whose owner is hidden explains nothing (review REACT-3).
+  // the straight start->end segment; none for scene routes (the viewer draws
+  // each routed receiver's own dashed path). None while the dock card is
+  // collapsed: the card stays mounted (audit B3) but a line whose owner is
+  // hidden explains nothing (review REACT-3).
   const setTrajPreview = useAppStore((s) => s.setTrajPreview);
   const cardVisible = usePanelVisible();
   useEffect(() => {
-    setTrajPreview(trajPreviewFor(cardVisible, routes, start, end));
+    setTrajPreview(trajRunPreview(cardVisible, runMode, start, end));
     return () => setTrajPreview(null);
-  }, [cardVisible, start, end, routes, setTrajPreview]);
+  }, [cardVisible, runMode, start, end, setTrajPreview]);
 
   const pickBoth = () => {
     requestPick({
@@ -520,8 +517,10 @@ export function TrajectorySection() {
   };
 
   // Playback timer: advance frames by dt*1000/speed; stop at the last frame.
-  const dtRef = useRef(dt);
-  dtRef.current = dt;
+  // The time step of the run the panel shows (scene routes: from their pace).
+  const runDt = run?.dtS ?? dt;
+  const dtRef = useRef(runDt);
+  dtRef.current = runDt;
   useEffect(() => {
     if (!trajPlaying || !trajectory) return;
     const period = Math.max(30, (dtRef.current * 1000) / trajSpeed);
@@ -595,9 +594,49 @@ export function TrajectorySection() {
 
   const picking = pickLabel === "Trajectory start → end";
   const drawing = pickLabel?.startsWith("Route for ") ?? false;
+  const straightRx = firstRx
+    ? `Moves ${firstRx.id} (the first receiver).` +
+      (firstRx.route ? " It has a saved route; this run ignores it." : "")
+    : "Needs a receiver in the scene.";
+  const toggleIncluded = (id: string, on: boolean) =>
+    setExcludedIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const nIncluded = run?.body.routes?.length ?? 0;
   return (
     <div className="traj-section">
-      {routes.length === 0 && (
+      <div className="solver-field" role="radiogroup" aria-label="Run">
+        <span className="solver-field-label">Run:</span>
+        <span className="traj-run-choice">
+          <label className="solver-check" title="Run the receivers' saved routes (edit them in Visual › Inspector › Route)">
+            <input
+              type="radio"
+              name="traj-run"
+              checked={runMode === "routes"}
+              disabled={disabled || routed.length === 0}
+              onChange={() => setRunChoice("routes")}
+            />
+            Scene routes ({routed.length} receiver{routed.length === 1 ? "" : "s"})
+          </label>
+          <label className="solver-check" title="Move one receiver along a straight line for this run only">
+            <input
+              type="radio"
+              name="traj-run"
+              checked={runMode === "straight"}
+              disabled={disabled}
+              onChange={() => setRunChoice("straight")}
+            />
+            Straight line start → end (not saved)
+            <span className="hint" style={{ marginLeft: 6 }}>
+              {straightRx}
+            </span>
+          </label>
+        </span>
+      </div>
+      {runMode === "straight" && (
         <>
           <div className="panel-actions">
             <button
@@ -640,18 +679,56 @@ export function TrajectorySection() {
           </p>
         </>
       )}
+      {runMode === "routes" && (
+        <div className="traj-routes">
+          {routed.map((d) => (
+            <div key={d.id} className="traj-route-row">
+              <label className="solver-check" title="Include in this run">
+                <input
+                  type="checkbox"
+                  checked={includedIds.has(d.id)}
+                  disabled={disabled}
+                  onChange={(e) => toggleIncluded(d.id, e.target.checked)}
+                />
+                <span className="mono">{routeRowText(d)}</span>
+              </label>
+              <button
+                disabled={disabled}
+                title={`Select ${d.id} in Visual mode to edit its route in the inspector`}
+                onClick={() => {
+                  selectDevice(d.id);
+                  setMode("visual");
+                }}
+              >
+                Edit in Visual
+              </button>
+            </div>
+          ))}
+          {run && (
+            <p className="hint">
+              Time step {run.dtS.toFixed(3)} s (from the routes' pace)
+            </p>
+          )}
+          {run?.notes.map((n) => (
+            <p key={n} className="hint">
+              {n}
+            </p>
+          ))}
+          {!run && <p className="hint">Include at least one receiver to run its route.</p>}
+        </div>
+      )}
       <div className="panel-actions">
-        {rxIds.length > 1 && (
+        {drawableRx.length > 1 && (
           <select
             value={drawUe}
             disabled={disabled || drawing}
-            title="RX device the drawn route belongs to"
+            title="Receiver whose route is drawn or imported (saved on the receiver)"
             onChange={(e) => setRouteUe(e.target.value)}
           >
-            {rxIds.map((id) => (
-              <option key={id} value={id}>
-                {id}
-                {routes.some((r) => r.ue_id === id) ? " ✓" : ""}
+            {drawableRx.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.id}
+                {d.route ? " (redraw)" : ""}
               </option>
             ))}
           </select>
@@ -659,14 +736,18 @@ export function TrajectorySection() {
         <button
           className={drawing ? "picking" : ""}
           disabled={disabled || !drawUe}
-          title="Click waypoints one by one in the 3D view; Esc finishes the route (>= 2 points)"
+          title={
+            drawUe
+              ? `Draw ${drawUe}'s route: it starts at the receiver; click the next points in the 3D view, then Finish, Enter or Esc saves (× discards)`
+              : "No receiver can get a route here (receivers riding an actor follow the actor)"
+          }
           onClick={drawRoute}
         >
-          {drawing ? "Click points… Esc finishes" : "Draw route (Esc finishes)"}
+          {drawing ? "Click points… Enter or Esc saves" : "Draw from here"}
         </button>
         <button
           disabled={disabled || !drawUe || !projectId}
-          title="Load waypoints from a JSON file (cartesian x/y/z or geographic lat/lon — auto-detected; underground points are flagged). See docs/point_import.md"
+          title="Load the receiver's route from a JSON file (cartesian x/y/z or geographic lat/lon — auto-detected; underground points are flagged). See docs/point_import.md"
           onClick={() => trajFileRef.current?.click()}
         >
           ⤓ Import JSON
@@ -679,73 +760,47 @@ export function TrajectorySection() {
           onChange={(e) => void importTrajectoryFile(e)}
         />
       </div>
-      {routes.length > 0 && (
-        <div className="traj-routes">
-          {routes.map((r) => (
-            <div key={r.ue_id} className="traj-route-row">
-              <span className="mono">{r.ue_id}</span>
-              <span className="hint">{r.waypoints.length} pts</span>
-              {r.orientations_deg?.some((o) => o !== null) && (
-                <span className="hint" title="per-waypoint antenna orientation imported">
-                  · oriented
-                </span>
-              )}
-              {(routeWarnings[r.ue_id]?.length ?? 0) > 0 && (
-                <span
-                  className="field-error"
-                  style={{ fontSize: 11 }}
-                  title={routeWarnings[r.ue_id].join("\n")}
-                >
-                  ⚠ {routeWarnings[r.ue_id].length}
-                </span>
-              )}
-              <button
-                className="row-del"
-                title="Remove this route"
-                disabled={disabled}
-                onClick={() => {
-                  setRoutes((rs) => rs.filter((x) => x.ue_id !== r.ue_id));
-                  setRouteWarnings((w) => {
-                    const next = { ...w };
-                    delete next[r.ue_id];
-                    return next;
-                  });
-                }}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <p className="hint">
-            Each route is resampled to the ‘Num points’ step count; all UEs move together
-            per step (one solve per step). Remove every route to go back to the
-            straight start → end line.
-          </p>
-        </div>
-      )}
-      <label
-        className="solver-check"
-        title="Drape the path onto the scene surface + UE height (outdoor); disable for indoor rooms."
-      >
-        <input
-          type="checkbox"
-          checked={followTerrain}
-          disabled={disabled}
-          onChange={(e) => {
-            // A manual toggle takes over: provenance defaults stop overriding it.
-            followTouched.current = true;
-            setFollowTerrain(e.target.checked);
-          }}
-        />
-        Follow terrain
-        <span className="hint" style={{ marginLeft: 6 }}>
-          drape each waypoint onto the surface below + UE height (outdoor slopes)
-        </span>
-      </label>
-      {routes.length > 0 && (
+      {runMode === "routes" ? (
         <label
           className="solver-check"
-          title="Also solve every un-routed RX at its fixed position each step, so fixed and moving UEs share one per-frame link table"
+          title="Drape each route waypoint onto the scene surface + UE height when solving (outdoor slopes)."
+        >
+          <input
+            type="checkbox"
+            checked={followTerrainRoutes}
+            disabled={disabled}
+            onChange={(e) => setFollowTerrainRoutes(e.target.checked)}
+          />
+          Follow terrain
+          <span className="hint" style={{ marginLeft: 6 }}>
+            Drapes the routes at solve time; a Scenario uses the stored waypoints.
+          </span>
+        </label>
+      ) : (
+        <label
+          className="solver-check"
+          title="Drape the path onto the scene surface + UE height (outdoor); disable for indoor rooms."
+        >
+          <input
+            type="checkbox"
+            checked={followTerrain}
+            disabled={disabled}
+            onChange={(e) => {
+              // A manual toggle takes over: provenance defaults stop overriding it.
+              followTouched.current = true;
+              setFollowTerrain(e.target.checked);
+            }}
+          />
+          Follow terrain
+          <span className="hint" style={{ marginLeft: 6 }}>
+            drape each waypoint onto the surface below + UE height (outdoor slopes)
+          </span>
+        </label>
+      )}
+      {runMode === "routes" && (
+        <label
+          className="solver-check"
+          title="Also solve every receiver not in this run at its fixed position each step, so fixed and moving UEs share one per-frame link table"
         >
           <input
             type="checkbox"
@@ -755,7 +810,7 @@ export function TrajectorySection() {
           />
           Include fixed UEs
           <span className="hint" style={{ marginLeft: 6 }}>
-            un-routed RX devices join every step at their scene position
+            receivers not in this run join every step at their scene position
           </span>
         </label>
       )}
@@ -773,20 +828,22 @@ export function TrajectorySection() {
           />
         </span>
       </label>
-      <label className="solver-field">
-        <span className="solver-field-label">dt</span>
-        <span className="solver-field-input">
-          <NumericInput
-            min={0.001}
-            step={0.05}
-            value={dt}
-            disabled={disabled}
-            onChange={setDt}
-            clamp={(v) => clampNum(v, 0.001, 1e6, 0.1)}
-          />
-          <span className="solver-unit">s</span>
-        </span>
-      </label>
+      {runMode === "straight" && (
+        <label className="solver-field">
+          <span className="solver-field-label">dt</span>
+          <span className="solver-field-input">
+            <NumericInput
+              min={0.001}
+              step={0.05}
+              value={dt}
+              disabled={disabled}
+              onChange={setDt}
+              clamp={(v) => clampNum(v, 0.001, 1e6, 0.1)}
+            />
+            <span className="solver-unit">s</span>
+          </span>
+        </label>
+      )}
       <label
         className="solver-field"
         title="Height above the clicked surface for picked/drawn waypoints (and the follow-terrain snap height) — keeps the UE above bumpy ground"
@@ -807,23 +864,12 @@ export function TrajectorySection() {
       <div className="panel-actions">
         <button
           className="primary"
-          disabled={!projectId || disabled}
-          onClick={() =>
-            void simulateTrajectory(
-              routes.length > 0
-                ? {
-                    routes,
-                    num_points: numPoints,
-                    dt_s: dt,
-                    follow_terrain: followTerrain,
-                    follow_height_m: ueHeight,
-                    include_static_rx: includeStaticRx,
-                  }
-                : { start_m: start, end_m: end, num_points: numPoints, dt_s: dt, follow_terrain: followTerrain, follow_height_m: ueHeight },
-            )
-          }
+          disabled={!projectId || disabled || !run}
+          onClick={() => {
+            if (run) void simulateTrajectory(run.body);
+          }}
         >
-          Simulate trajectory{routes.length > 1 ? ` (${routes.length} UEs)` : ""}
+          Simulate trajectory{nIncluded > 1 ? ` (${nIncluded} UEs)` : ""}
         </button>
       </div>
 
@@ -1960,6 +2006,12 @@ export function ScenarioSection() {
     ? routeSelection.routeId
     : scenario?.metadata.trajectory_result_id;
   const receiverRoute = receiverRuns.find((ref) => ref.result_id === routeId)?.result_id ?? "";
+  // The frames' span vs the longest route or actor pass (Fit sets dt only).
+  const durationHint = scenarioDurationHint(
+    scene,
+    Math.round(clampNum(numFrames, 1, 500, 20)),
+    clampNum(dt, 0.001, 1e6, 0.1),
+  );
   const sensingAvailable = (scene?.actors ?? []).some(
     (a) => a.sensing != null && a.sensing.enabled !== false,
   );
@@ -2096,7 +2148,7 @@ export function ScenarioSection() {
       num_frames: Math.round(clampNum(numFrames, 1, 500, 20)),
       dt_s: clampNum(dt, 0.001, 1e6, 0.1),
       include_paths: true,
-      ...(receiverRoute && { trajectory_result_id: receiverRoute }),
+      ...scenarioReceiverMotionBody(receiverRoute),
       sensing: sensingActive
         ? {
             enabled: true,
@@ -2147,19 +2199,18 @@ export function ScenarioSection() {
   return (
     <div className="traj-section">
       <p className="hint">
-        Actors follow their paths from Visual mode. {receiverRuns.length > 0
-          ? "An RX trajectory adds receiver motion on the same clock."
-          : "Run a UE trajectory to make it available here."}
+        Receivers with a route move along it on the scenario clock. A trajectory result
+        replaces the routes of the receivers it contains.
       </p>
       {receiverRuns.length > 0 && (
         <label className="solver-field">
-          <span className="solver-field-label">RX trajectory</span>
+          <span className="solver-field-label">Receiver motion</span>
           <select value={receiverRoute} disabled={disabled}
             onChange={(e) => setRouteSelection({ projectId, scenarioId, routeId: e.target.value })}>
-            <option value="">Actors only</option>
+            <option value="">Scene routes and actors (default)</option>
             {receiverRuns.map((ref) => (
               <option key={ref.result_id} value={ref.result_id}>
-                {ref.label ? `${ref.label} (${ref.result_id})` : ref.result_id}
+                {`Override with trajectory ${ref.label ? `${ref.label} (${ref.result_id})` : ref.result_id}`}
               </option>
             ))}
           </select>
@@ -2193,6 +2244,22 @@ export function ScenarioSection() {
           <span className="solver-unit">s</span>
         </span>
       </label>
+      {durationHint && (
+        <p className="hint">
+          {durationHint.text}{" "}
+          {durationHint.fitDtS !== null && (
+            <button
+              disabled={disabled}
+              title={`Set dt to ${durationHint.fitDtS.toFixed(3)} s so the last frame reaches the end of the longest pass`}
+              onClick={() => {
+                if (durationHint.fitDtS !== null) setDt(durationHint.fitDtS);
+              }}
+            >
+              Fit to routes
+            </button>
+          )}
+        </p>
+      )}
       <label
         className="solver-check"
         title={
