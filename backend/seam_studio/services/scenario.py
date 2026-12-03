@@ -1,7 +1,9 @@
 """Time-stepped multi-actor scenario simulation.
 
 A scenario advances every trajectory-carrying actor frame by frame, moves any
-devices attached to those actors, re-solves the RF paths, and records
+devices attached to those actors and every receiver along its own route
+(Device.route; a trajectory result replaces it per receiver), re-solves the
+RF paths, and records
 per-frame LinkMetrics for every tx->rx pair (plus the actor/device states and,
 optionally, the full ray paths).
 
@@ -32,6 +34,7 @@ from typing import Optional
 
 from seam_studio.services import solve_ctx
 from seam_studio.services import solver_inputs as si
+from seam_studio.schemas.devices import DeviceRoute
 from seam_studio.schemas.actors import (
     ActorState,
     ScenarioDeviceState,
@@ -49,7 +52,7 @@ from seam_studio.services.simulation_backends.base import (
     collapse_thickness_notes,
     repeats_thickness_note,
 )
-from seam_studio.services.simulation_backends.sionna_backend import noise_floor_dbm
+from seam_studio.services.simulation_backends.sionna_backend import _array_key, noise_floor_dbm
 
 
 def _wrap_progress(u: float, span: float, mode: str) -> float:
@@ -101,21 +104,32 @@ def _trajectory_param(traj, time_s: float) -> float:
     return _param_at_distance(lengths, d)
 
 
-def actor_position_at(actor: Actor, time_s: float) -> list[float]:
-    """Actor base position at ``time_s``: LINEAR INTERPOLATION between the
-    trajectory waypoints (smooth motion), honoring once/loop/pingpong modes.
-    Actors without a trajectory stay at their authored position."""
-    traj = actor.trajectory
-    if traj is None or not traj.waypoints:
-        return [float(c) for c in actor.position]
-    if len(traj.waypoints) == 1:
-        return [float(c) for c in traj.waypoints[0]]
-    s = _trajectory_param(traj, time_s)
-    i = int(math.floor(s))
-    i = max(0, min(i, len(traj.waypoints) - 2))
-    frac = s - i
-    a, b = traj.waypoints[i], traj.waypoints[i + 1]
+def _leg_at(path, time_s: float) -> tuple[int, float]:
+    """(leg index i, fraction in [0, 1]) of a path of >= 2 waypoints at ``time_s``."""
+    s = _trajectory_param(path, time_s)
+    i = max(0, min(int(math.floor(s)), len(path.waypoints) - 2))
+    return i, s - i
+
+
+def path_position_at(path, fallback, time_s: float) -> list[float]:
+    """Position on a paced path (ActorTrajectory or DeviceRoute) at ``time_s``:
+    LINEAR INTERPOLATION between the waypoints (smooth motion), honoring
+    once/loop/pingpong modes. Without a path: ``fallback``. The one pacing
+    function of actors and routed receivers (the frontend's route preview
+    mirrors it, pinned by tests/data/route_pacing_fixture.json)."""
+    if path is None or not path.waypoints:
+        return [float(c) for c in fallback]
+    if len(path.waypoints) == 1:
+        return [float(c) for c in path.waypoints[0]]
+    i, frac = _leg_at(path, time_s)
+    a, b = path.waypoints[i], path.waypoints[i + 1]
     return [float(a[k]) + (float(b[k]) - float(a[k])) * frac for k in range(3)]
+
+
+def actor_position_at(actor: Actor, time_s: float) -> list[float]:
+    """Actor base position at ``time_s`` (``path_position_at`` of its
+    trajectory). Actors without a trajectory stay at their authored position."""
+    return path_position_at(actor.trajectory, actor.position, time_s)
 
 
 def actor_heading_at(actor: Actor, time_s: float, eps_s: float = 1e-3) -> float:
@@ -159,16 +173,16 @@ def _knots_between(traj, ua: float, ub: float) -> list[float]:
     return out
 
 
-def actor_velocity_at(actor: Actor, time_s: float, eps_s: float = 1e-3) -> list[float]:
-    """Actor velocity [m/s] (world frame, Z-up) at ``time_s``: the trajectory
+def path_velocity_at(path, time_s: float, eps_s: float = 1e-3) -> list[float]:
+    """Velocity [m/s] (world frame, Z-up) on a paced path at ``time_s``: the
     tangent x speed, from a central finite difference of the interpolated
     position inside a leg. A leg boundary (waypoint, loop wrap, pingpong
     turnaround, end of a ``once`` pass) at or just before ``time_s`` takes the
-    OUTGOING leg (forward difference: 0 once a ``once`` actor has stopped); a
+    OUTGOING leg (forward difference: 0 once a ``once`` path has stopped); a
     boundary just after it keeps the incoming leg (backward difference). Until
-    v0.1.13 a boundary frame got the chord average of both legs. All-zero for
-    a static actor (no trajectory) or a degenerate step."""
-    traj = actor.trajectory
+    v0.1.13 a boundary frame got the chord average of both legs. All-zero
+    without a path or for a degenerate step."""
+    traj = path
     if traj is None or not traj.waypoints:
         return [0.0, 0.0, 0.0]
     t0, t1 = max(0.0, time_s - eps_s), time_s + eps_s
@@ -189,12 +203,39 @@ def actor_velocity_at(actor: Actor, time_s: float, eps_s: float = 1e-3) -> list[
                 t0 = time_s
             elif ahead and not passed:
                 t1 = time_s
-    p_before = actor_position_at(actor, t0)
-    p_after = actor_position_at(actor, t1)
+    origin = traj.waypoints[0]
+    p_before = path_position_at(traj, origin, t0)
+    p_after = path_position_at(traj, origin, t1)
     span = t1 - t0
     if span <= 0.0:
         return [0.0, 0.0, 0.0]
     return [(p_after[a] - p_before[a]) / span for a in range(3)]
+
+
+def actor_velocity_at(actor: Actor, time_s: float, eps_s: float = 1e-3) -> list[float]:
+    """Actor velocity at ``time_s`` (``path_velocity_at`` of its trajectory);
+    all-zero for a static actor."""
+    return path_velocity_at(actor.trajectory, time_s, eps_s)
+
+
+def path_orientation_at(path, time_s: float) -> Optional[list[float]]:
+    """Orientation of the waypoint nearer in the pacing parameter (fraction
+    < 0.5 -> the leg's start), falling back to the other end of the leg when
+    that entry is null; None when the path carries no orientations (same
+    fallback order as trajectory.resample_orientations)."""
+    orientations = getattr(path, "orientations_deg", None) if path is not None else None
+    if not orientations or not path.waypoints:
+        return None
+    if len(path.waypoints) == 1:
+        first = orientations[0]
+        return [float(a) for a in first] if first is not None else None
+    i, frac = _leg_at(path, time_s)
+    near = i if frac < 0.5 else i + 1
+    for idx in (near, i, i + 1):
+        entry = orientations[idx]
+        if entry is not None:
+            return [float(a) for a in entry]
+    return None
 
 
 def _actor_states_at(scene: Scene, time_s: float) -> list[ActorState]:
@@ -355,6 +396,81 @@ class ReceiverTrack:
         return ScenarioDeviceState(
             id=a.ue_id, position=position, velocity_m_s=[diff / dt for diff in delta],
             orientation_deg=(a if frac < 0.5 else b).orientation_deg,
+        )
+
+
+@dataclass(frozen=True)
+class RouteTrack:
+    """A receiver's own route (Device.route) on the scenario clock. Not
+    sampled into a ReceiverTrack, which clamps like ``once``."""
+
+    device_id: str
+    route: DeviceRoute
+
+    def at(self, time_s: float) -> ScenarioDeviceState:
+        return ScenarioDeviceState(
+            id=self.device_id,
+            position=path_position_at(self.route, self.route.waypoints[0], time_s),
+            velocity_m_s=path_velocity_at(self.route, time_s),
+            orientation_deg=path_orientation_at(self.route, time_s),
+        )
+
+
+def device_route_tracks(scene: Scene) -> dict[str, RouteTrack]:
+    """A RouteTrack per routed receiver, in scene order."""
+    return {
+        d.id: RouteTrack(d.id, d.route)
+        for d in scene.devices
+        if d.kind == "rx" and d.route is not None
+    }
+
+
+def _arc_length_at(path, time_s: float) -> float:
+    """Distance travelled along ``path`` (of >= 2 waypoints) at ``time_s``."""
+    lengths = path.segment_lengths_m()
+    i, frac = _leg_at(path, time_s)
+    return sum(lengths[:i]) + frac * lengths[i]
+
+
+def _warn_differing_route_antennas(
+    scene: Scene, route_ids: list[str], warnings: list[str]
+) -> None:
+    """Error case 15: sionna has one scene-level receiver array, so routed
+    receivers with different antennas are not each honored (same wording as
+    the multi-UE trajectory run)."""
+    routed = [d for d in scene.devices if d.id in set(route_ids)]
+    applied = routed[0]
+    key = _array_key(applied.antenna)
+    differing = [d.id for d in routed[1:] if _array_key(d.antenna) != key]
+    if differing:
+        warnings.append(
+            f"sionna applies rx antenna of '{applied.id}' to all routed receivers "
+            f"(scene-level array); differing antennas on "
+            f"{', '.join(differing)} are not individually honored"
+        )
+
+
+def _warn_short_scenario(
+    route_tracks: dict[str, RouteTrack],
+    route_ids: list[str],
+    request: ScenarioSimulateRequest,
+    warnings: list[str],
+) -> None:
+    """A ``once`` route that outlasts the scenario's last frame: say how far
+    short of its last waypoint the receiver stops. Scene routes only."""
+    span = (request.num_frames - 1) * request.dt_s
+    for uid in route_ids:
+        route = route_tracks[uid].route
+        if route.resolved_mode() != "once":
+            continue
+        duration = route.duration_s()
+        if duration <= span + 1e-9:
+            continue
+        left = sum(route.segment_lengths_m()) - _arc_length_at(route, span)
+        warnings.append(
+            f"{uid}'s route takes {duration:.1f} s for one pass; the scenario covers "
+            f"{span:.1f} s, so {uid} stops {left:.1f} m before its last waypoint. "
+            "Raise the time step or the frame count."
         )
 
 
@@ -552,8 +668,17 @@ def run_scenario(
         # Run-wide sensing notes (numerology, detector), already "sensing: ...".
         warnings.extend(tracker.warnings)
 
-    if not scene.actors and not rx_tracks:
+    # Routed receivers move on the scenario clock; a trajectory result
+    # (``rx_tracks``) replaces the routes of the receivers it contains.
+    route_tracks = device_route_tracks(scene)
+    result_tracks = rx_tracks or {}
+    tracks = {**route_tracks, **result_tracks}
+    route_ids = sorted(uid for uid in route_tracks if uid not in result_tracks)
+    if not scene.actors and not tracks:
         warnings.append("scene has no actors; scenario frames are static")
+    if len(route_ids) > 1:
+        _warn_differing_route_antennas(scene, route_ids, warnings)
+    _warn_short_scenario(route_tracks, route_ids, request, warnings)
 
     frames: list[ScenarioFrame] = []
     frame_doppler_spread: list[Optional[float]] = []
@@ -569,11 +694,11 @@ def run_scenario(
         device_states, device_positions = _device_states_at(scene, actor_states)
         actor_velocities, device_velocities = _velocities_at(scene, t)
         device_orientations = {}
-        if rx_tracks:
+        if tracks:
             # An explicitly routed receiver has one pose even when the actor
             # also names it as a rider. Other attached devices follow the actor.
             states = {state.id: state for state in device_states}
-            for uid, track in rx_tracks.items():
+            for uid, track in tracks.items():
                 state = track.at(t)
                 states[uid] = state
                 device_positions[uid] = state.position
@@ -616,7 +741,7 @@ def run_scenario(
             )
             _merge_sensing_warnings(warnings, sensing_warnings, i, seen_sensing_warnings)
         # Every selected device in frame 0; later only those riding an actor
-        # (the others cannot move).
+        # or following a route or trajectory track (the others cannot move).
         frame_states.add(
             i, t,
             [
@@ -649,6 +774,7 @@ def run_scenario(
         "dt_s": request.dt_s,
         "num_actors": len(scene.actors),
         **({"trajectory_result_id": request.trajectory_result_id} if rx_tracks else {}),
+        **({"device_route_ids": route_ids} if route_ids else {}),
         "engine": backend.name,
         # Per-frame Doppler spread [Hz] aligned to ``frames``. Omitted when
         # no frame produced a Doppler value (mock output stays unchanged).

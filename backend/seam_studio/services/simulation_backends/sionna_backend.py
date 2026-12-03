@@ -45,6 +45,7 @@ from seam_studio.services.sensing import (
     echo_model,
     target_summary,
     with_rider_velocities,
+    with_route_velocities,
 )
 
 from .base import (
@@ -1039,7 +1040,8 @@ class SionnaBackend(RayTracingBackend):
                 # caller passing actor_states (scenario frame, live pose) owns
                 # the velocities, absent meaning at rest.
                 actor_velocities = actor_velocities_t0(scene)
-                scene = with_rider_velocities(scene, actor_velocities)
+                # A routed receiver at its start moves at its route's t = 0 velocity.
+                scene = with_route_velocities(with_rider_velocities(scene, actor_velocities))
                 actor_velocities = actor_velocities or None
             try:
                 return self._simulate_paths_impl(
@@ -1631,7 +1633,7 @@ class SionnaBackend(RayTracingBackend):
             # The t = 0 snapshot, as in a plain paths solve: a radar riding a
             # moving actor moves with it.
             actor_velocities = actor_velocities_t0(scene)
-            scene = with_rider_velocities(scene, actor_velocities)
+            scene = with_route_velocities(with_rider_velocities(scene, actor_velocities))
         else:
             # Scenario frame: the caller moved the devices in ``scene`` and
             # owns every actor velocity (absent = at rest).

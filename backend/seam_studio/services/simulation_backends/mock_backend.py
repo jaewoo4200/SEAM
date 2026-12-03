@@ -37,6 +37,7 @@ from seam_studio.services.sensing import (
     echo_model,
     target_summary,
     with_rider_velocities,
+    with_route_velocities,
 )
 
 from .base import (
@@ -586,7 +587,9 @@ class MockBackend(RayTracingBackend):
         frame mode (``actor_states`` set) ``scene`` already carries the frame's
         device positions and velocities."""
         if actor_states is None:
-            scene = with_rider_velocities(scene, actor_velocities_t0(scene))
+            scene = with_route_velocities(
+                with_rider_velocities(scene, actor_velocities_t0(scene))
+            )
         txs = _select_devices(scene, "tx", config.tx_ids)
         rxs = _select_devices(scene, "rx", config.rx_ids)
         lam = SPEED_OF_LIGHT / config.frequency_hz

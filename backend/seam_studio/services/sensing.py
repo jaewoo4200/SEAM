@@ -16,6 +16,7 @@ import numpy as np
 
 from seam_studio.schemas.actors import ActorState
 from seam_studio.schemas.materials import RFMaterialLibrary
+from seam_studio.schemas.motion import POSE_TOL_M
 from seam_studio.schemas.results import SensingResultSet, SensingTargetSummary
 from seam_studio.schemas.scene import Actor, Scene
 from seam_studio.schemas.sensing import (
@@ -297,6 +298,33 @@ def with_rider_velocities(scene: Scene, actor_velocities: dict[str, list[float]]
         d.model_copy(update={"velocity_m_s": [float(c) for c in rider_v[d.id]]})
         if d.id in rider_v and d.velocity_m_s is None
         else d
+        for d in scene.devices
+    ]
+    return scene.model_copy(update={"devices": devices})
+
+
+def with_route_velocities(scene: Scene) -> Scene:
+    """``scene`` with every routed receiver that still sits at its route start
+    given the route's t = 0 velocity (a plain solve is the t = 0 snapshot). A
+    caller that parked the receiver elsewhere (measurement playback,
+    calibration, material impact, drag preview) or set its velocity (a
+    scenario frame, a trajectory step) keeps its meaning. Returns ``scene``
+    itself when nothing moves."""
+    from seam_studio.services.scenario import path_velocity_at
+
+    route_v: dict[str, list[float]] = {}
+    for d in scene.devices:
+        if d.route is None or d.velocity_m_s is not None:
+            continue
+        if math.dist(d.position, d.route.waypoints[0]) > POSE_TOL_M:
+            continue
+        v = path_velocity_at(d.route, 0.0)
+        if any(abs(c) >= 1e-9 for c in v):
+            route_v[d.id] = [float(c) for c in v]
+    if not route_v:
+        return scene
+    devices = [
+        d.model_copy(update={"velocity_m_s": route_v[d.id]}) if d.id in route_v else d
         for d in scene.devices
     ]
     return scene.model_copy(update={"devices": devices})
