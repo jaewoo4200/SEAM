@@ -71,6 +71,24 @@ export function devicePoseOf(d: Device, clock: ReadonlyMap<string, Vec3>, dragPr
   return clock.get(d.id) ?? dragPreviewPose ?? d.position;
 }
 
+/** Where a drag puts device `d` right now, or null when it is not dragged:
+ *  the ray preview's move (Auto update with Paths shown) of the device or of
+ *  the actor it rides (by the actor's delta), else the gizmo's live position
+ *  (`live`, tracked whatever Auto update says), so the dashed route moves
+ *  with the marker in every state. */
+export function deviceDragPose(
+  d: Device,
+  move: { kind: "device" | "actor"; id: string; position: Vec3 } | null | undefined,
+  draggingActor: { position: Vec3; attached_device_ids: string[] } | undefined,
+  live: { id: string; position: Vec3 } | null,
+): Vec3 | null {
+  if (move && draggingActor?.attached_device_ids.includes(d.id)) {
+    return d.position.map((v, i) => v + move.position[i] - draggingActor.position[i]) as Vec3;
+  }
+  if (move?.kind === "device" && move.id === d.id) return move.position;
+  return live?.id === d.id ? live.position : null;
+}
+
 /** Offset of a routed receiver's dashed path while its marker is dragged
  *  (the whole route moves with the receiver); zero otherwise. */
 export function routeDrawOffset(d: Device, dragPreviewPose: Vec3 | null): Vec3 {

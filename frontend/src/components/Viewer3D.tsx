@@ -8,7 +8,7 @@ import { Grid, Html, Line, OrbitControls, PerspectiveCamera, TransformControls, 
 import { useAppStore } from "../store/appStore";
 import type { ResolvedEnvironment } from "../envPresets";
 import { activeDragPreview, cancelDragPosition, communicationRaySource, motionViewActive, queueDragPosition, useCommunicationRayResult, viewportOwner } from "../communicationRays";
-import { clockDevicePoses, devicePoseOf, routeDrawOffset } from "../utils/devicePose";
+import { clockDevicePoses, deviceDragPose, devicePoseOf, routeDrawOffset } from "../utils/devicePose";
 import { drivenDeviceIds } from "../utils/viewportOwner";
 import ViewportOwnerBanner from "./ViewportOwnerBanner";
 import type { Mode } from "../store/appStore";
@@ -551,6 +551,7 @@ function GizmoWrapped({
   kind, id, position,
   rotation,
   onCommit,
+  onLiveMove,
   children,
 }: {
   kind: "actor" | "device";
@@ -558,6 +559,9 @@ function GizmoWrapped({
   position: Vec3;
   rotation?: [number, number, number];
   onCommit: (pos: Vec3) => Promise<void>;
+  /** The gizmo's live position during a drag (null when it ends), whatever
+   *  Auto update says; the ray preview queue runs only with Auto update. */
+  onLiveMove?: (pos: Vec3 | null) => void;
   children: ReactElement;
 }) {
   const controls = useThree((s) => s.controls) as { enabled?: boolean } | null;
@@ -626,6 +630,7 @@ function GizmoWrapped({
       }}
       onObjectChange={(e) => {
         const at = positionFromEvent(e);
+        if (at) onLiveMove?.(at);
         if (at && token.current) queueDragPosition(token.current, { kind, id, position: at });
       }}
       onMouseUp={(e) => {
@@ -635,8 +640,12 @@ function GizmoWrapped({
         if (at) void onCommit(at).finally(() => {
           cancelDragPosition(committing);
           if (token.current === committing) token.current = null;
+          onLiveMove?.(null);
         });
-        else token.current = null;
+        else {
+          token.current = null;
+          onLiveMove?.(null);
+        }
       }}
     >
       {children}
@@ -709,6 +718,10 @@ function Devices() {
   const markerScale = useAppStore((s) => s.viewport.markerScale);
   const picking = useAppStore((s) => s.pick !== null);
   const highlightedRouteWaypoint = useAppStore((s) => s.highlightedRouteWaypoint);
+  // The gizmo's live pose of a routed receiver (its dashed path follows the
+  // drag even when Auto update is off and no ray preview moves it).
+  const [liveDrag, setLiveDrag] = useState<{ id: string; position: Vec3 } | null>(null);
+  useEffect(() => setLiveDrag(null), [selectedDeviceId]);
   // Clock inputs (communicationRays.motionViewActive decides which view is drawn).
   const scenarioOn = useAppStore((s) => motionViewActive(s).scenario);
   const trajectoryOn = useAppStore((s) => motionViewActive(s).trajectory);
@@ -750,13 +763,15 @@ function Devices() {
   // sphere (the full-size marker completely swallowed the UAV drone model).
   const attachedIds = new Set(scene.actors.flatMap((a) => a.attached_device_ids));
   const draggingActor = move?.kind === "actor" ? scene.actors.find((actor) => actor.id === move.id) : undefined;
+  // Only the selected routed receiver's dashed path uses the live gizmo pose
+  // (a gizmo unmounted mid-drag leaves no stale offset behind).
+  const live = liveDrag && liveDrag.id === selectedDeviceId
+    && scene.devices.some((d) => d.id === liveDrag.id && d.route) ? liveDrag : null;
 
   return (
     <group>
       {scene.devices.map((d) => {
-        const dragPose: Vec3 | null = move && draggingActor?.attached_device_ids.includes(d.id)
-          ? d.position.map((v, i) => v + move.position[i] - draggingActor.position[i]) as Vec3
-          : move?.kind === "device" && move.id === d.id ? move.position : null;
+        const dragPose = deviceDragPose(d, move, draggingActor, live);
         const position = devicePoseOf(d, clock, dragPose);
         const selected = d.id === selectedDeviceId;
         const radius = attachedIds.has(d.id) ? baseRadius * 0.35 : baseRadius;
@@ -808,6 +823,7 @@ function Devices() {
             id={d.id}
             position={d.position}
             onCommit={(pos) => updateDevice(d.id, { position: pos })}
+            onLiveMove={d.route ? (pos) => setLiveDrag(pos ? { id: d.id, position: pos } : null) : undefined}
           >
             {inner}
           </GizmoWrapped>

@@ -22,6 +22,7 @@ import type { Device, Scene, Vec3 } from "../types/api";
 import { useAppStore } from "../store/appStore";
 import { motionLayers } from "../utils/motionLayers";
 import { trajectoryStepS } from "../trajectoryUtils";
+import { deviceDragPose, routeDrawOffset } from "../utils/devicePose";
 import type { TrajectoryResultSet, TrajectorySample } from "../types/api";
 
 const SRC = process.env.npm_package_json
@@ -206,4 +207,23 @@ test("every waypoint field is named by its row and axis", () => {
       assert.ok(tag.includes(`aria-label="Waypoint ${row} ${axis} (m)"`), tag);
     });
   }
+});
+
+// ------------------- UX-4: the dashed route follows a drag with Auto update off
+
+test("a routed receiver's drag pose comes from the gizmo when no ray preview runs", () => {
+  const rx = dev("rx_001", { route: ROUTE });
+  const live = { id: "rx_001", position: [3, 4, 1.5] as Vec3 };
+  // Auto update off or Paths hidden: no preview move, the gizmo's live pose.
+  assert.deepEqual(deviceDragPose(rx, null, undefined, live), [3, 4, 1.5]);
+  assert.deepEqual(routeDrawOffset(rx, deviceDragPose(rx, null, undefined, live)), [3, 4, 0]);
+  // The ray preview's move wins when it runs; another device's drag is not ours.
+  const move = { kind: "device" as const, id: "rx_001", position: [1, 1, 1.5] as Vec3 };
+  assert.deepEqual(deviceDragPose(rx, move, undefined, live), [1, 1, 1.5]);
+  assert.equal(deviceDragPose(rx, null, undefined, { id: "rx_002", position: [9, 9, 9] }), null);
+  assert.equal(deviceDragPose(rx, null, undefined, null), null);
+  // A rider follows its dragged actor by the actor's delta.
+  const actorMove = { kind: "actor" as const, id: "uav_001", position: [10, 0, 30] as Vec3 };
+  const actor = { position: [0, 0, 30] as Vec3, attached_device_ids: ["rx_001"] };
+  assert.deepEqual(deviceDragPose(rx, actorMove, actor, null), [10, 0, 1.5]);
 });
