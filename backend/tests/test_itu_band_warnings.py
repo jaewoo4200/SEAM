@@ -235,6 +235,30 @@ def test_import_warns_for_floorboard_at_the_28ghz_default(api_client):
     assert not any("itu_concrete" in w for w in resp.json()["warnings"])
 
 
+def test_import_warns_once_per_material_not_per_shape(api_client):
+    """A floor split into tiles that share one floorboard material gives one
+    warning listing the shapes, as validation and assignment do."""
+    tiles = "".join(
+        f'<shape type="ply" id="mesh-tile{i}"><string name="filename" '
+        f'value="meshes/tile{i}.ply"/><ref id="mat-itu_floorboard" name="bsdf"/></shape>'
+        for i in range(3)
+    )
+    xml = SCENE_XML.replace("</scene>", tiles + "\n</scene>")
+    ply = trimesh.creation.box(extents=[1.0, 1.0, 1.0]).export(file_type="ply")
+    meshes = [("meshes", (f"meshes/{n}.ply", ply, "application/octet-stream"))
+              for n in ("floor", "wall", "tile0", "tile1", "tile2")]
+    resp = api_client.post(
+        "/api/projects/import",
+        files=[("file", ("lab.xml", xml.encode("utf-8"), "application/xml")), *meshes],
+        data={"project_id": "lab_tiles", "name": "lab", "environment": "indoor"},
+    )
+    assert resp.status_code == 201, resp.text
+    band = [w for w in resp.json()["warnings"] if "itu_floorboard" in w]
+    assert len(band) == 1, band
+    for name in ("floor", "tile0", "tile1", "tile2"):
+        assert f"/{name}" in band[0], band[0]
+
+
 def test_rf_assign_warns_for_an_out_of_band_material(api_client):
     make_project(api_client, "itu_concrete")
     resp = api_client.post(

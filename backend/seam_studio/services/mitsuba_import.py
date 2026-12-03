@@ -225,6 +225,9 @@ def import_mitsuba_scene(
     # one persisted file for materials sharing a texture.
     texture_files: dict[str, Path] = {}
     texture_dest_by_source: dict[Path, str] = {}
+    # Out-of-band ITU materials without a safe swap, by material id: one
+    # warning per material after the loop, listing its shapes.
+    band_issues: dict[str, BandIssue] = {}
 
     for shape in root.findall("shape"):
         if shape.get("type") != "ply":
@@ -403,15 +406,15 @@ def import_mitsuba_scene(
                     "frequency."
                 )
             else:
-                issue = BandIssue(
+                earlier = band_issues.get(mapped_mat.id)
+                band_issues[mapped_mat.id] = BandIssue(
                     material_id=mapped_mat.id,
                     itu_name=mapped_mat.itu_name,
                     category=mapped_mat.category,
                     reason=reason,
                     frequency_hz=default_frequency_hz,
-                    prim_ids=(f"/{base}",),
+                    prim_ids=(earlier.prim_ids if earlier else ()) + (f"/{base}",),
                 )
-                warnings.append(f"shape {base}: {issue.message()}")
 
         prims.append(
             Prim(
@@ -435,6 +438,8 @@ def import_mitsuba_scene(
                 ),
             )
         )
+
+    warnings.extend(issue.message() for issue in band_issues.values())
 
     scene = Scene(
         scene_id=scene_id,
