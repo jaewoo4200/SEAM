@@ -180,9 +180,58 @@ measurement_calibrated
 | `kind` | `"tx"` \| `"rx"` | |
 | `position` | [e,n,u] | Z-up ENU 미터 |
 | `orientation_deg` | [yaw,pitch,roll] | 도(degree), ENU 프레임 |
+| `velocity_m_s` | [e,n,u] \| null | 도플러용 속도(Sionna 백엔드); null = 정지. 경로가 있는 수신기에서는 null이어야 함 |
 | `power_dbm` | float | 송신 전력; rx에서는 무시됨 |
 | `antenna` | Antenna | `pattern`(Sionna 이름), `polarization`, `num_rows`, `num_cols` |
 | `color` | `#rrggbb` | 뷰어 마커 색상 |
+| `route` | DeviceRoute \| 없음 | 수신기 자신의 경로; 없으면 `position` 에 고정. 경로가 없으면 파일에 쓰지 않으므로, 경로 없는 씬은 이전과 똑같이 저장(과 해시)됩니다 |
+
+`DeviceRoute`(수신기 전용):
+
+| field | type | notes |
+|---|---|---|
+| `waypoints` | [e,n,u][] | 2개 이상; 모든 좌표는 유한한 수; 경로에 길이가 있어야 함(모든 점이 같으면 안 됨). `waypoints[0]` 이 디바이스의 `position`(t = 0) |
+| `dt_s` | float > 0 | 구간 길이와 상관없이 웨이포인트 한 스텝에 걸리는 초(기본 1.0). `speed_m_s` 가 있으면 무시 |
+| `speed_m_s` | float > 0 \| 없음 | 일정한 이동 속력: 각 구간에 길이 / 속력만큼 걸림. GUI는 새 경로를 1.5 m/s로 시작 |
+| `mode` | `"once"` \| `"loop"` \| `"pingpong"` | 기본 `"once"`(마지막 웨이포인트에서 멈춤) |
+| `orientations_deg` | ([yaw,pitch,roll] \| null)[] \| 없음 | 선택 사항인 웨이포인트별 방향, `waypoints` 와 길이가 같음(null = 디바이스 방향 유지) |
+
+진행 방식은 아래의 `ActorTrajectory` 와 같습니다. 파일 속 경로 수신기의 예:
+
+```json
+{
+  "id": "rx_001", "name": "Receiver", "kind": "rx",
+  "position": [10.0, 0.0, 1.5],
+  "orientation_deg": [0.0, 0.0, 0.0],
+  "velocity_m_s": null,
+  "power_dbm": 30.0,
+  "antenna": { "pattern": "iso", "polarization": "cross", "num_rows": 1, "num_cols": 1,
+               "vertical_spacing": 0.5, "horizontal_spacing": 0.5 },
+  "color": "#2e9bff",
+  "route": {
+    "waypoints": [[10.0, 0.0, 1.5], [30.0, 0.0, 1.5], [30.0, 20.0, 1.5]],
+    "dt_s": 1.0, "speed_m_s": 1.5, "mode": "once"
+  }
+}
+```
+
+씬을 손으로 고칠 때의 규칙:
+
+- 송신기에 경로가 있거나, 경로가 있는 수신기가 액터의 `attached_device_ids` 에도
+  들어 있으면 **씬이 파싱되지 않고**(로드되지 않고) 실패합니다. 수신기는 자기 경로나
+  액터 중 하나만 따릅니다. 이때 백엔드는 복구 사본이나 검증을 통과하는 가장 최근
+  실행 취소 스냅샷으로 대신 열고, 로그에 이유를 남깁니다. 예:
+  `scene.json for my_project failed validation (Value error, rx_001 has a route
+  and also rides actor uav_001. ...); recovered from ...`.
+- **`PUT /scene` 은 422로 거부합니다**: 경로가 있는 수신기의 `position` 이
+  `waypoints[0]` 과 다를 때, `velocity_m_s` 를 지정했을 때, 시작 방향
+  (`orientations_deg[0]`)이 `orientation_deg` 와 다를 때. 검증 보고서는 같은 문제를
+  `ROUTE_START_MISMATCH`, `ROUTE_VELOCITY_SET`, `ROUTE_ORIENTATION_MISMATCH`(오류)로,
+  없는 디바이스를 가리키는 `attached_device_ids` 항목을 `ATTACHED_DEVICE_MISSING`
+  (경고)으로 보여 줍니다.
+- SEAM v0.1.18 이하는 경로가 든 씬을 읽지 못합니다. 경로가 없던 마지막 저장 상태를
+  보여 주고, 그 편집기에서 저장하면 "scene changed on disk"(409)로 실패합니다. 이전
+  버전에서 열기 전에 프로젝트 사본을 만들어 두세요.
 
 ### Actor
 
@@ -192,6 +241,7 @@ measurement_calibrated
 
 | field | type | notes |
 |---|---|---|
+| `attached_device_ids` | str[] | 액터에 타는(액터 위에 장착된) 디바이스. 경로가 있는 수신기는 넣을 수 없음 |
 | `trajectory` | ActorTrajectory \| null | 시나리오에서 액터가 따라가는 웨이포인트 경로; null = 정지 |
 | `sensing` | SensingTargetSpec \| null | `POST /simulate/sensing`용 레이더 센싱 타깃 바인딩; null = 타깃 아님. [guides/sensing.ko.md](guides/sensing.ko.md) 참고 |
 

@@ -181,9 +181,61 @@ state: `/terrain/ground` is `user_confirmed`, `/roads/r01/surface` is
 | `kind` | `"tx"` \| `"rx"` | |
 | `position` | [e,n,u] | Z-up ENU meters |
 | `orientation_deg` | [yaw,pitch,roll] | degrees, ENU frame |
+| `velocity_m_s` | [e,n,u] \| null | velocity for Doppler (Sionna backend); null = at rest. Must stay null on a routed receiver |
 | `power_dbm` | float | transmit power; ignored for rx |
 | `antenna` | Antenna | `pattern` (Sionna name), `polarization`, `num_rows`, `num_cols` |
 | `color` | `#rrggbb` | viewer marker color |
+| `route` | DeviceRoute \| absent | the receiver's own route; absent = fixed at `position`. Left out of the file when there is none, so scenes without routes are saved (and hashed) exactly as before |
+
+`DeviceRoute` (receivers only):
+
+| field | type | notes |
+|---|---|---|
+| `waypoints` | [e,n,u][] | at least 2; every coordinate finite; the route must have a length (not all points the same). `waypoints[0]` is the device's `position` (t = 0) |
+| `dt_s` | float > 0 | seconds per waypoint step, however long the step is (default 1.0). Ignored while `speed_m_s` is set |
+| `speed_m_s` | float > 0 \| absent | constant travel speed: each leg takes length / speed. The GUI starts new routes at 1.5 m/s |
+| `mode` | `"once"` \| `"loop"` \| `"pingpong"` | default `"once"` (stop at the last waypoint) |
+| `orientations_deg` | ([yaw,pitch,roll] \| null)[] \| absent | optional orientation per waypoint, parallel to `waypoints` (null = keep the device's orientation) |
+
+Pacing is the same as `ActorTrajectory` below. A routed receiver in the file:
+
+```json
+{
+  "id": "rx_001", "name": "Receiver", "kind": "rx",
+  "position": [10.0, 0.0, 1.5],
+  "orientation_deg": [0.0, 0.0, 0.0],
+  "velocity_m_s": null,
+  "power_dbm": 30.0,
+  "antenna": { "pattern": "iso", "polarization": "cross", "num_rows": 1, "num_cols": 1,
+               "vertical_spacing": 0.5, "horizontal_spacing": 0.5 },
+  "color": "#2e9bff",
+  "route": {
+    "waypoints": [[10.0, 0.0, 1.5], [30.0, 0.0, 1.5], [30.0, 20.0, 1.5]],
+    "dt_s": 1.0, "speed_m_s": 1.5, "mode": "once"
+  }
+}
+```
+
+Rules for a hand-edited scene:
+
+- **The scene does not parse** (and is not loaded) when a transmitter has a
+  route, or when a receiver has a route and is also listed in an actor's
+  `attached_device_ids`. A receiver follows its own route or an actor, not
+  both. The backend then falls back to the recovery copy or the newest
+  undo snapshot that validates, and its log names the reason, for example
+  `scene.json for my_project failed validation (Value error, rx_001 has a
+  route and also rides actor uav_001. ...); recovered from ...`.
+- **`PUT /scene` refuses (422)** a routed receiver whose `position` is not
+  `waypoints[0]`, that sets `velocity_m_s`, or whose start orientation
+  (`orientations_deg[0]`) differs from `orientation_deg`. The validation
+  report lists the same problems as `ROUTE_START_MISMATCH`,
+  `ROUTE_VELOCITY_SET` and `ROUTE_ORIENTATION_MISMATCH` (errors), and an
+  `attached_device_ids` entry that names no device as
+  `ATTACHED_DEVICE_MISSING` (warning).
+- SEAM v0.1.18 and older cannot read a scene that contains a route: they show
+  the last saved state without it, and saving from their editor fails with
+  "scene changed on disk" (409). Keep a copy of the project before opening it
+  in an older version.
 
 ### Actor
 
@@ -194,6 +246,7 @@ contact) and `shape.size_m` the box extents. The fields relevant here:
 | field | type | notes |
 |---|---|---|
 | `trajectory` | ActorTrajectory \| null | waypoint path the actor follows in scenarios; null = static |
+| `attached_device_ids` | str[] | devices that ride the actor (mounted on top of it). A routed receiver cannot be listed here |
 | `sensing` | SensingTargetSpec \| null | radar sensing-target binding for `POST /simulate/sensing`; null = not a target. See [guides/sensing.md](guides/sensing.md) |
 
 `ActorTrajectory`:
