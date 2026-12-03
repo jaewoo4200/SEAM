@@ -177,3 +177,16 @@ def test_guide_aspect_covers_scenario_frames():
         assert "Simulate scenario" in para
         assert "`velocity_m_s`" in para
 
+
+def test_guide_wraps_the_azimuth_offset():
+    # Demo frame 0: back lobe (phi_c = 180), phi = -161.9, theta = 94.6.
+    unwrapped = -161.9 - 180.0
+    wrapped = (unwrapped + 180.0) % 360.0 - 180.0
+    assert wrapped == pytest.approx(18.1, abs=1e-9)
+    assert _human_model2_db(94.6 - 90.0, unwrapped) == pytest.approx(-5.56, abs=1e-9)
+    assert _human_model2_db(94.6 - 90.0, wrapped) == pytest.approx(1.975, abs=5e-3)
+    for lang, roof in (("en", "roof"), ("ko", "지붕")):
+        text = _guide(lang)
+        assert "[−180°, 180°)" in text
+        formula = _section(text, "Δφ = φ − φ_c", "G_max = 2.14")
+        assert roof in formula

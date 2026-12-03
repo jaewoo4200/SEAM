@@ -146,8 +146,10 @@ front, back, left and right faces and on the roof, each with its own lobe.
 
   `10·lg(σ_M σ_D) = max(G_max − min(12(Δθ/θ_3dB)² + 12(Δφ/φ_3dB)², σ_max) − k1·sin(k2·β/2) + 5·lg cos(β/2), G_max − σ_max)`
 
-  with Δθ = θ − θ_c and Δφ = φ − φ_c (each squared term capped at σ_max). A
-  single-point target uses the one lobe whose sector contains the bisector
+  with Δθ = θ − θ_c and Δφ = φ − φ_c wrapped to [−180°, 180°) (each squared
+  term capped at σ_max). Wrap before squaring: φ = −161.9° on the back lobe
+  (φ_c = 180°) is Δφ = +18.1°, not −341.9°. The roof and bottom lobes have no
+  azimuth term (12(Δφ/φ_3dB)² is 0 for them). A single-point target uses the one lobe whose sector contains the bisector
   (for the vehicle, front for |φ| ≤ 45°); every point of a multi-point target
   uses its own lobe. For `human`: lobes front (φ_c = 0°) and back
   (φ_c = 180°), θ_c = 90° (horizontal), φ_3dB = 216.65°, θ_3dB = 55.7°,
