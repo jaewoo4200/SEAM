@@ -68,8 +68,17 @@ def simulate_scenario(
         backend = resolve_backend(config)
     except BackendUnavailableError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    from seam_studio.api.simulate import _reject_unsolvable_materials
 
     # Validation stays outside the guard so a 4xx never announces a solve.
+    # An ITU material Sionna cannot use at this carrier fails every frame:
+    # 422 now instead of a 200 with every frame failed (sensing solves always
+    # run on the builtin engine).
+    sensing_on = request.sensing is not None and request.sensing.enabled
+    _reject_unsolvable_materials(
+        backend.name, scene, library, config,
+        engine=None if sensing_on else config.engine,
+    )
     if request.sensing is not None and request.sensing.enabled:
         selected = {
             kind: [

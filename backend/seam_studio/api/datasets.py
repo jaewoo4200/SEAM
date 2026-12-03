@@ -42,8 +42,13 @@ def generate_dataset(project_id: str, request: DatasetGenerateRequest) -> Datase
     library = store.load_materials(project_id)
     project_dir = store.resolve(project_id)
     try:
+        from seam_studio.api.simulate import _reject_unsolvable_materials
+
         config = _resolve_config(scene, request)
         backend = resolve_backend(config)
+        _reject_unsolvable_materials(
+            backend.name, scene, library, config, engine=config.engine
+        )
         return dataset_service.generate_dataset(
             project_dir, scene, library, config, request, backend
         )
