@@ -126,6 +126,28 @@ def test_validator_flags_every_out_of_band_itu_material_at_every_config():
     assert "28 GHz" in oob.message and "1-10 GHz" in oob.message
 
 
+def _oob_actions(material: str, freq: float) -> list[str]:
+    scene = band_scene(material, freqs=(freq,))
+    (oob,) = [i for i in validate_scene(scene, load_default_library()).issues
+              if i.code == "MATERIAL_OUT_OF_BAND"]
+    return oob.suggested_actions
+
+
+def test_out_of_band_suggested_actions_follow_the_reason():
+    # load: no carrier helps, so no frequency advice and no ground material.
+    load = _oob_actions("itu_floorboard", 28e9)
+    assert load and not any("frequency" in a.lower() for a in load), load
+    assert not any("ground_28ghz" in a for a in load), load
+    # carrier, ground: exactly what master answered.
+    assert _oob_actions("ground", 28e9) == [
+        "Swap to a constant material valid at this frequency (e.g. ground_28ghz)",
+    ]
+    # carrier, not ground: no ground suggestion; moving the carrier helps.
+    brick = _oob_actions("itu_brick", 60e9)
+    assert not any("ground_28ghz" in a for a in brick), brick
+    assert any("frequency" in a for a in brick), brick
+
+
 def test_validator_reports_an_unloadable_material_once_across_configs():
     """A 'load' issue does not depend on the carrier: one warning, not one
     per solve config."""

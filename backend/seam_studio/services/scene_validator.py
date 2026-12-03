@@ -15,6 +15,7 @@ from seam_studio.schemas.scene import Prim, Scene
 from seam_studio.schemas.validation import Severity, ValidationIssue, ValidationReport
 from seam_studio.services.itu_bands import (
     SAFE_ALTERNATIVE,
+    BandIssue,
     config_band_issues,
     material_band_reason,
 )
@@ -85,9 +86,9 @@ _SUGGESTED_ACTIONS: dict[str, list[str]] = {
         "Review and confirm the suggested RF material",
         "Or reject it to leave the prim unassigned",
     ],
+    # The ground-at-a-high-carrier case; _band_actions picks per reason.
     "MATERIAL_OUT_OF_BAND": [
         "Swap to a constant material valid at this frequency (e.g. ground_28ghz)",
-        "Or move the solve config's frequency into the material's valid band",
     ],
     "UNSUPPORTED_MESH_REF": [
         "Import the referenced visual asset into the project",
@@ -118,16 +119,39 @@ def _issue(
     *,
     prim_id: Optional[str] = None,
     device_id: Optional[str] = None,
+    suggested_actions: Optional[list[str]] = None,
 ) -> ValidationIssue:
-    """Construct a ValidationIssue with the code's canonical suggested_actions."""
+    """Construct a ValidationIssue with the code's canonical suggested_actions
+    (or the given ones)."""
     return ValidationIssue(
         severity=severity,
         code=code,
         message=message,
         prim_id=prim_id,
         device_id=device_id,
-        suggested_actions=list(_SUGGESTED_ACTIONS.get(code, [])),
+        suggested_actions=list(
+            suggested_actions
+            if suggested_actions is not None
+            else _SUGGESTED_ACTIONS.get(code, [])
+        ),
     )
+
+
+def _band_actions(issue: BandIssue) -> list[str]:
+    """MATERIAL_OUT_OF_BAND actions that fit why the material fails: no
+    carrier helps a material Sionna cannot load, and a ground material keeps
+    the canonical swap to its band-safe constant."""
+    if issue.reason == "load":
+        return [
+            "Assign a constant-model material instead; the Sionna backend "
+            "cannot load this ITU material at any carrier",
+        ]
+    if issue.category in SAFE_ALTERNATIVE:
+        return list(_SUGGESTED_ACTIONS["MATERIAL_OUT_OF_BAND"])
+    return [
+        "Swap to a constant-model material, or an ITU material defined at this frequency",
+        "Or move the solve config's frequency into the material's valid band",
+    ]
 
 # Evidence keywords for the VISUAL_RF_MISMATCH heuristic. Matching is
 # exact-token over the prim's visual evidence text, so e.g. "fiberglass" does
@@ -523,6 +547,7 @@ def validate_scene(
                 "MATERIAL_OUT_OF_BAND",
                 band_issue.message(),
                 prim_id=band_issue.prim_ids[0] if band_issue.prim_ids else None,
+                suggested_actions=_band_actions(band_issue),
             )
         )
 
