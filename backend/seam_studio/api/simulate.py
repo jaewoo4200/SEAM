@@ -725,6 +725,31 @@ def _reject_retrack_source(source: ScenarioResultSet) -> None:
     )
 
 
+def _reject_unsolvable_materials(
+    backend_name: str,
+    scene: Scene,
+    library,
+    config: SimulationConfig,
+    *,
+    engine: Optional[str] = None,
+    reasons: tuple = ("carrier", "load"),
+) -> None:
+    """422 before a multi-frame / multi-run Sionna solve whose every frame
+    would fail for an ITU band reason: a material undefined at the carrier, or
+    at the 3.5 GHz Sionna loads every scene at (services/itu_bands.py). The
+    mock backend and alternate engine venvs pass (they keep today's
+    behaviour); frame-specific failures are never predicted here."""
+    from seam_studio.services.itu_bands import UnsolvableMaterialError, check_sionna_solvable
+
+    try:
+        check_sionna_solvable(
+            backend_name, scene, library, config.frequency_hz,
+            engine=engine, reasons=reasons,
+        )
+    except UnsolvableMaterialError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.post(
     "/projects/{project_id}/simulate/trajectory", response_model=TrajectoryResultSet
 )
@@ -745,6 +770,9 @@ def simulate_trajectory(
         except BackendUnavailableError as exc:
             raise HTTPException(status_code=409, detail=str(exc))
 
+        _reject_unsolvable_materials(
+            backend.name, scene, library, config, engine=config.engine
+        )
         project_dir = store.resolve(project_id)
         try:
             result = run_trajectory(backend, project_dir, scene, library, config, request)
@@ -791,6 +819,9 @@ def simulate_playback(
         except BackendUnavailableError as exc:
             raise HTTPException(status_code=409, detail=str(exc))
 
+        _reject_unsolvable_materials(
+            backend.name, scene, library, config, engine=config.engine
+        )
         project_dir = store.resolve(project_id)
         try:
             manifest = load_manifest(project_dir)
@@ -1056,6 +1087,9 @@ def simulate_sensing_coverage(
         backend = resolve_backend(config)
     except BackendUnavailableError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    # Coverage loads the scene for its LOS rays but never sets the carrier, so
+    # only a material Sionna cannot load fails it (every cell blocked before).
+    _reject_unsolvable_materials(backend.name, scene, library, config, reasons=("load",))
 
     with _solve_guard(project_id, "sensing_coverage"):
         result = run_sensing_coverage(
@@ -1131,6 +1165,7 @@ def simulate_sensing_background_ensemble(
             status_code=409,
             detail=f"the background ensemble needs a backend with sensing; {backend.name} has none",
         )
+    _reject_unsolvable_materials(backend.name, scene, library, setup.config)
     project_dir = store.resolve(project_id)
 
     with _solve_guard(project_id, "sensing_background_ensemble"):
@@ -1309,6 +1344,7 @@ def simulate_radio_map_sweep(
             backend = resolve_backend(base)
         except BackendUnavailableError as exc:
             raise HTTPException(status_code=409, detail=str(exc))
+        _reject_unsolvable_materials(backend.name, scene, library, base)
         project_dir = store.resolve(project_id)
 
         runs: list[dict] = []

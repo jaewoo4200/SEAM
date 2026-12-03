@@ -34,7 +34,7 @@ from seam_studio.schemas.results import (
 from seam_studio.schemas.scene import Scene
 from seam_studio.schemas.sensing import SensingSimulateRequest
 from seam_studio.schemas.simulation import BeamformingRequest, SimulationConfig
-from seam_studio.services import atmosphere
+from seam_studio.services import atmosphere, itu_bands
 from seam_studio.services import solver_inputs as si
 from seam_studio.services.sensing import (
     SENSING_PATH_PREFIX,
@@ -59,41 +59,14 @@ from .base import (
 # paths.objects sentinel for "no interaction at this depth" (uint32 max).
 _NO_OBJECT = 0xFFFFFFFF
 
-# Substring Sionna RT raises when an ITU material is evaluated outside its
-# ITU-R P.2040 validity band (e.g. the ground family above ~10 GHz at 28 GHz).
-_ITU_OUT_OF_BAND_MARKER = "not defined for this frequency"
-
-# ITU-R P.2040 validity bands in GHz per Sionna ITU material (inclusive), as
-# hard-coded by sionna-rt 2.0.1 (sionna/rt/radio_materials/itu.py). Mirrored
-# here so the preflight check also runs on the mock/no-sionna path. Outside
-# these bands Sionna raises at solve time and the solve degrades to 0 paths —
-# the 40.0->40.1 GHz "paths stop working" report was brick/plywood's 40 GHz
-# upper bound.
-_ITU_VALIDITY_GHZ: dict[str, tuple[tuple[float, float], ...]] = {
-    "concrete": ((1, 100),),
-    "brick": ((1, 40),),
-    "plasterboard": ((1, 100),),
-    "wood": ((0.001, 100),),
-    "glass": ((0.1, 100), (220, 450)),
-    "ceiling_board": ((1, 100), (220, 450)),
-    "chipboard": ((1, 100),),
-    "plywood": ((1, 40),),
-    "marble": ((1, 60),),
-    "floorboard": ((50, 100),),
-    "metal": ((1, 100),),
-    "very_dry_ground": ((1, 10),),
-    "medium_dry_ground": ((1, 10),),
-    "wet_ground": ((1, 10),),
-}
-
-
-def _itu_bands_for(itu_name: str) -> tuple[tuple[float, float], ...] | None:
-    """Validity bands for a Sionna ITU material name like 'itu_brick'."""
-    return _ITU_VALIDITY_GHZ.get(itu_name.removeprefix("itu_"))
-
-
-def _fmt_bands(bands: tuple[tuple[float, float], ...]) -> str:
-    return " and ".join(f"{lo:g}-{hi:g} GHz" for lo, hi in bands)
+# ITU-R P.2040 validity bands: the single table in services/itu_bands.py
+# (mirror of Sionna's own, checked against it by a test). Outside a band
+# Sionna raises "not defined for this frequency" and the solve degrades to 0
+# paths; a material undefined at Sionna's 3.5 GHz load frequency fails at
+# every carrier.
+_ITU_OUT_OF_BAND_MARKER = itu_bands.SIONNA_OUT_OF_BAND_MARKER
+_itu_bands_for = itu_bands.bands_for
+_fmt_bands = itu_bands.fmt_bands
 
 
 # ------------------------------------------------- Dr.Jit/Mitsuba compute variant
@@ -205,7 +178,16 @@ def _enrich_solve_failure(message: str) -> str:
     )
     name = next((c for c in candidates if _itu_bands_for(c)), None)
     bands = _itu_bands_for(name) if name else None
-    if bands:
+    if bands and not any(
+        lo <= itu_bands.SIONNA_LOAD_FREQUENCY_HZ / 1e9 <= hi for lo, hi in bands
+    ):
+        hint = (
+            f"'itu_{name}' is only valid at {_fmt_bands(bands)}, and Sionna RT "
+            "evaluates every ITU material at 3.5 GHz while it loads a scene, so "
+            "the Sionna backend cannot use it at any carrier — assign a "
+            "constant-model material (valid at every frequency) instead"
+        )
+    elif bands:
         hint = (
             f"'itu_{name}' is only valid at {_fmt_bands(bands)} — move the "
             "frequency into that band, or assign an in-band ITU/constant material"
@@ -2066,39 +2048,16 @@ class SionnaBackend(RayTracingBackend):
     def _frequency_warnings(
         scene: Scene, library: RFMaterialLibrary, config: SimulationConfig
     ) -> list[str]:
-        """Preflight every assigned ITU material against its ITU-R P.2040
-        validity band(s). Out of band, Sionna raises at solve time and the run
-        degrades to zero paths — name the material, its band and the affected
-        prims so the user knows exactly what to change. Constant materials are
-        frequency-independent and never flagged."""
-        f_ghz = config.frequency_hz / 1e9
-        offenders: dict[str, list[str]] = {}
-        for prim in scene.prims:
-            mat = library.get(prim.rf.material_id) if prim.rf.material_id else None
-            if not (mat and mat.model == "itu_frequency_dependent" and mat.itu_name):
-                continue
-            bands = _itu_bands_for(mat.itu_name)
-            if bands is None:
-                continue
-            if not any(lo <= f_ghz <= hi for lo, hi in bands):
-                offenders.setdefault(mat.id, []).append(prim.id)
-        out: list[str] = []
-        for mat_id, prim_ids in sorted(offenders.items()):
-            mat = library.get(mat_id)
-            bands = _itu_bands_for(mat.itu_name) if mat and mat.itu_name else None
-            hint = (
-                "assign the 28 GHz-safe 'ground_28ghz' constant material"
-                if mat and mat.category == "ground" and f_ghz > 10
-                else "switch to an in-band ITU material or a constant material"
-            )
-            out.append(
-                f"'{mat_id}' (ITU model, valid {_fmt_bands(bands) if bands else '?'}) "
-                f"is out of band at {f_ghz:g} GHz on {len(prim_ids)} prim(s) "
-                f"({', '.join(prim_ids[:4])}{'…' if len(prim_ids) > 4 else ''}); "
-                f"{hint}, or move the frequency into the valid band — "
-                "out-of-band ITU materials make Sionna solves fail (0 paths)"
-            )
-        return out
+        """Preflight every compiled ITU material (prims and actors) against
+        its ITU-R P.2040 validity band(s) and Sionna's 3.5 GHz load frequency
+        (services/itu_bands.py). Out of band, Sionna raises at solve time and
+        the run degrades to zero paths — name the material, its band, the
+        carrier, the affected prims/actors and the fix. Constant materials
+        are frequency-independent and never flagged."""
+        return [
+            issue.message()
+            for issue in itu_bands.scene_band_issues(scene, library, config.frequency_hz)
+        ]
 
     @staticmethod
     def _add_devices(rt_scene, txs: list[Device], rxs: list[Device]) -> bool:

@@ -15,6 +15,7 @@ from seam_studio.schemas.materials import (
     RFMaterial,
     RFMaterialLibrary,
 )
+from seam_studio.services.itu_bands import assignment_band_warnings
 from seam_studio.services.material_assignment import (
     UnknownMaterialError,
     apply_batch,
@@ -202,6 +203,11 @@ def assign(project_id: str, body: AssignRequest) -> AssignResponse:
         raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:  # e.g. material set with status "unassigned"
         raise HTTPException(status_code=400, detail=str(exc))
+    result.warnings.extend(
+        assignment_band_warnings(
+            scene, library, [body.rf_material_id], result.updated_prim_ids
+        )
+    )
     store.save_scene(project_id, scene)
     store.append_provenance(
         project_id,
@@ -298,6 +304,14 @@ def batch_assign(project_id: str, body: BatchAssignRequest) -> AssignResponse:
         raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    result.warnings.extend(
+        assignment_band_warnings(
+            scene,
+            library,
+            [item.rf_material_id for item in body.assignments],
+            result.updated_prim_ids,
+        )
+    )
     store.save_scene(project_id, scene)
     store.append_provenance(
         project_id,

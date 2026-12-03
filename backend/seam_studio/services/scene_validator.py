@@ -14,6 +14,12 @@ from seam_studio.schemas.materials import RFMaterialLibrary
 from seam_studio.schemas.scene import Prim, Scene
 from seam_studio.schemas.validation import Severity, ValidationIssue, ValidationReport
 from seam_studio.services.device_routes import route_pose_problems
+from seam_studio.services.itu_bands import (
+    SAFE_ALTERNATIVE,
+    BandIssue,
+    config_band_issues,
+    material_band_reason,
+)
 
 # Geometry-density thresholds (per HANDOFF geometry guardrails). Triangle
 # counts above these slow ray tracing dramatically; the AABB extents bracket
@@ -24,41 +30,28 @@ _SCENE_TRIANGLE_WARN = 2_000_000
 _SCALE_MIN_M = 0.5
 _SCALE_MAX_M = 50_000.0
 
-# Authoritative ITU material frequency-band table (single source of truth;
-# both this validator and the Mitsuba importer read it, so it must not be
-# duplicated/drifted elsewhere). ITU-R P.2040 defines the ground family
-# (medium_dry / wet / very_dry ground) only over ~1-10 GHz; above that the
-# frequency-dependent model is undefined and Sionna raises "Properties of ITU
-# material '<name>' are not defined for this frequency". Each entry maps a
-# material *category* whose model is itu_frequency_dependent to its upper band
-# edge (Hz) and a constant-model, band-safe replacement id in the default
-# library. Keyed by category so it covers every ground material at once.
-_ITU_BAND_MAX_HZ: dict[str, float] = {
-    "ground": 10e9,
-}
-_ITU_SAFE_ALTERNATIVE: dict[str, str] = {
-    "ground": "ground_28ghz",
-}
+# ITU material frequency bands: services/itu_bands.py is the single source
+# (the mirror of Sionna RT's ITU-R P.2040 table). The helpers below keep the
+# importer's category-keyed remap API on top of it.
 
 
 def itu_out_of_band(mat, frequency_hz: float) -> bool:
-    """True if ``mat`` is an ITU frequency-dependent material used above its
-    ITU-R P.2040 validity band at ``frequency_hz``. Constant-model materials
-    (including the safe replacements) are always in band."""
-    if mat is None or mat.model != "itu_frequency_dependent":
-        return False
-    band_max = _ITU_BAND_MAX_HZ.get(mat.category)
-    return band_max is not None and frequency_hz > band_max
+    """True if ``mat`` is an ITU frequency-dependent material that a Sionna
+    solve at ``frequency_hz`` cannot use: undefined at that carrier, or at
+    Sionna's 3.5 GHz load frequency. Constant-model materials (including the
+    safe replacements) are always in band."""
+    return material_band_reason(mat, frequency_hz) is not None
 
 
 def itu_band_max_hz(category: str) -> Optional[float]:
-    """Upper ITU-R P.2040 band edge (Hz) for a material category, or None."""
-    return _ITU_BAND_MAX_HZ.get(category)
+    """Upper band edge (Hz) of the ITU ground family, the one category with a
+    band-safe constant replacement; None for every other category."""
+    return 10e9 if category in SAFE_ALTERNATIVE else None
 
 
 def itu_safe_alternative(category: str) -> Optional[str]:
     """Band-safe constant-model replacement material id for a category, or None."""
-    return _ITU_SAFE_ALTERNATIVE.get(category)
+    return SAFE_ALTERNATIVE.get(category)
 
 # 1-3 concrete next steps per issue code. The validator attaches these so the
 # frontend can render actionable buttons/hints without duplicating the table.
@@ -94,6 +87,7 @@ _SUGGESTED_ACTIONS: dict[str, list[str]] = {
         "Review and confirm the suggested RF material",
         "Or reject it to leave the prim unassigned",
     ],
+    # The ground-at-a-high-carrier case; _band_actions picks per reason.
     "MATERIAL_OUT_OF_BAND": [
         "Swap to a constant material valid at this frequency (e.g. ground_28ghz)",
     ],
@@ -139,16 +133,39 @@ def _issue(
     *,
     prim_id: Optional[str] = None,
     device_id: Optional[str] = None,
+    suggested_actions: Optional[list[str]] = None,
 ) -> ValidationIssue:
-    """Construct a ValidationIssue with the code's canonical suggested_actions."""
+    """Construct a ValidationIssue with the code's canonical suggested_actions
+    (or the given ones)."""
     return ValidationIssue(
         severity=severity,
         code=code,
         message=message,
         prim_id=prim_id,
         device_id=device_id,
-        suggested_actions=list(_SUGGESTED_ACTIONS.get(code, [])),
+        suggested_actions=list(
+            suggested_actions
+            if suggested_actions is not None
+            else _SUGGESTED_ACTIONS.get(code, [])
+        ),
     )
+
+
+def _band_actions(issue: BandIssue) -> list[str]:
+    """MATERIAL_OUT_OF_BAND actions that fit why the material fails: no
+    carrier helps a material Sionna cannot load, and a ground material keeps
+    the canonical swap to its band-safe constant."""
+    if issue.reason == "load":
+        return [
+            "Assign a constant-model material instead; the Sionna backend "
+            "cannot load this ITU material at any carrier",
+        ]
+    if issue.category in SAFE_ALTERNATIVE:
+        return list(_SUGGESTED_ACTIONS["MATERIAL_OUT_OF_BAND"])
+    return [
+        "Swap to a constant-model material, or an ITU material defined at this frequency",
+        "Or move the solve config's frequency into the material's valid band",
+    ]
 
 # Evidence keywords for the VISUAL_RF_MISMATCH heuristic. Matching is
 # exact-token over the prim's visual evidence text, so e.g. "fiberglass" does
@@ -556,37 +573,20 @@ def validate_scene(
                     )
                 )
 
-    # Material frequency-band guardrail: ITU-R P.2040 ground models are only
-    # defined up to ~10 GHz (see _ITU_BAND_MAX_HZ). If the scene's primary
-    # simulation frequency is above that, flag ITU ground materials so the user
-    # swaps to a constant (e.g. ground_28ghz) — an accuracy footgun the RT
-    # engine won't catch until the solve fails.
-    freq = scene.simulation_configs[0].frequency_hz if scene.simulation_configs else None
-    if freq is not None:
-        flagged: set[str] = set()
-        for prim in scene.prims:
-            mat = library.get(prim.rf.material_id) if prim.rf.material_id else None
-            if mat and mat.id not in flagged and itu_out_of_band(mat, freq):
-                flagged.add(mat.id)
-                band_max = itu_band_max_hz(mat.category)
-                safe = itu_safe_alternative(mat.category)
-                fix = (
-                    f"use a constant material such as {safe!r} for mmWave"
-                    if safe
-                    else "use a constant-model material valid at this frequency"
-                )
-                issues.append(
-                    _issue(
-                        "warning",
-                        "MATERIAL_OUT_OF_BAND",
-                        (
-                            f"material {mat.id!r} (ITU {mat.category}) is used at "
-                            f"{freq / 1e9:.1f} GHz, beyond the ~{band_max / 1e9:.0f} GHz "
-                            f"ITU-R P.2040 validity range; {fix}"
-                        ),
-                        prim_id=prim.id,
-                    )
-                )
+    # Material frequency-band guardrail: an ITU material undefined at the
+    # carrier of a solve config (or at Sionna's 3.5 GHz load frequency) makes
+    # every Sionna solve of that config fail. One warning per material and
+    # carrier, naming the band and the fix (services/itu_bands.py).
+    for band_issue in config_band_issues(scene, library):
+        issues.append(
+            _issue(
+                "warning",
+                "MATERIAL_OUT_OF_BAND",
+                band_issue.message(),
+                prim_id=band_issue.prim_ids[0] if band_issue.prim_ids else None,
+                suggested_actions=_band_actions(band_issue),
+            )
+        )
 
     # Actors are compiled as their own RF shapes, so an unknown RF material is
     # as fatal for an actor as for a prim (reuse the same code, with the actor
