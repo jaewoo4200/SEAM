@@ -73,8 +73,9 @@ Steps:
 The project gets a default 28 GHz solve config, and every ITU material of the
 XML is checked against its valid band at that carrier. An ITU ground (valid
 1-10 GHz) is remapped to the constant `ground_28ghz` with a warning. Any
-other ITU material that a Sionna solve cannot use keeps its binding, and a
-warning names the shape, the material, its band and the fix; for example
+other ITU material that a Sionna solve cannot use keeps its binding, and one
+warning per material names it, its band, the shapes that use it and the fix;
+for example
 `itu_floorboard` (50-450 GHz, and Sionna cannot load it at any carrier).
 Assign another material in the RF Materials tab before you solve. The bands
 are listed in [RF materials](../rf_materials.md#valid-frequency-bands-of-itu-materials).

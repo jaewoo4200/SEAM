@@ -191,7 +191,8 @@ footer{border-top:1px solid var(--line)}
     two-step guard for confirmed assignments.</p>
 
     <p>ITU materials are defined only over certain bands (ITU-R P.2040). When the
-    assigned material cannot be used at the frequency of a solve config (an ITU
+    assigned material cannot be used at the frequency of a solve config, or at
+    the 28 GHz default when the project stores none (an ITU
     ground at 28 GHz, or <code>itu_floorboard</code>, which the Sionna backend cannot load
     at any carrier), the assignment still happens and its answer warns, naming
     the material, its band, the carrier and the fix. The bands are listed in

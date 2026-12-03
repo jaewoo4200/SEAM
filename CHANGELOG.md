@@ -21,12 +21,23 @@ described in the GitHub release notes.
   every solve config, prims and actors; it knew only the ground family above
   10 GHz and only the first config) and the Sionna solve warnings. Each
   message names the material, its band, the carrier and the fix. The
-  scenario, trajectory, playback build, background ensemble, radio-map sweep
-  and dataset generation answer **422** before the first solve when the
-  Sionna backend cannot use a material at the carrier; sensing coverage (no
-  carrier is set) stops only for a material Sionna cannot load. Single solves
-  keep their 200 with 0 paths and the warning. The mock backend, alternate
-  engine venvs and frame-specific failures keep today's behaviour.
+  scenario, trajectory, playback build, radio-map sweep and dataset
+  generation answer **422** before the first solve when the Sionna backend
+  cannot use a material at the carrier; sensing coverage (no carrier is set)
+  stops only for a material Sionna cannot load. The background ensemble
+  already stopped with 400 at realization 0 ("background solve failed"); it
+  now answers 422 before solving, with the band message. Single solves keep
+  their 200 with 0 paths and the warning. The mock backend, alternate engine
+  venvs and frame-specific failures keep today's behaviour. A scene with no
+  stored solve config (a blank project) is checked at the 28 GHz default the
+  solve routes fall back to. The import gives one warning per material,
+  listing its shapes. Band edges are inclusive and compared in float32, as
+  Sionna does.
+- `MATERIAL_OUT_OF_BAND` suggested actions follow the reason: a material
+  Sionna cannot load gets only "assign a constant-model material"; any other
+  ITU material outside its band gets the swap and the carrier move. An ITU
+  ground outside its band keeps master's single action (swap to
+  `ground_28ghz`).
 - `itu_floorboard` (defined from 50 GHz) cannot be solved by the Sionna
   backend at any carrier: Sionna evaluates every ITU material at 3.5 GHz
   while it loads a scene. The messages say so instead of asking to move the

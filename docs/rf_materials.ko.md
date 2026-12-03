@@ -90,6 +90,9 @@ defined for this frequency"). SEAM은 모든 ITU 재질을 표 하나,
 | `itu_metal` (`metal`) | 1-100 GHz |
 | ground 계열 (`ground`, `itu_very_dry_ground`, `itu_wet_ground`) | 1-10 GHz |
 
+대역의 양 끝은 대역 안으로 칩니다. 검사는 Sionna처럼 반송파를 float32로
+반올림하므로, 정확히 40 GHz(또는 40.000001 GHz)의 brick은 풀립니다.
+
 재질이 Sionna 솔브를 깨는 경우는 두 가지입니다:
 
 - **반송파가 대역 밖**인 경우(28 GHz의 ITU ground, 60 GHz의 brick). 다른
@@ -108,17 +111,25 @@ constant 모델 재질은 값 자체가 맞는 한 모든 주파수에서 유효
 - **임포트**(Mitsuba XML): 10 GHz 위의 ITU ground는 경고와 함께
   `ground_28ghz`로 재매핑됩니다. 그 밖의 대역 밖 ITU 재질은 바인딩을 유지하고,
   임포트 경고가 재질, 대역, 프로젝트 반송파(기본 28 GHz), 해결책을
-  알려 줍니다.
+  알려 줍니다. 경고는 재질마다 하나이고, 그 재질을 쓰는 셰이프를 나열합니다.
 - **RF 지정**(`POST /rf/assign`, `/rf/batch-assign`): 솔브 설정이 쓸 수
   없는 재질을 지정하면 응답의 `warnings`가 그 재질을 알려 줍니다.
 - **검증**: 재질과 반송파마다 `MATERIAL_OUT_OF_BAND` 경고 하나. 첫 설정뿐
-  아니라 모든 솔브 설정을, 프림뿐 아니라 액터도 검사합니다.
+  아니라 모든 솔브 설정을, 프림뿐 아니라 액터도 검사합니다. Sionna가 불러올
+  수 없는 재질은 설정 수와 상관없이 한 번만 알립니다. 제안 조치는 이유를
+  따릅니다. Sionna가 불러올 수 없는 재질에는 "constant 모델 재질 지정"만,
+  ground 재질에는 `ground_28ghz`로 바꾸기를, 그 밖의 재질에는 재질 바꾸기나
+  반송파 옮기기를 제안합니다.
+- 솔브 설정이 하나도 없는 씬(`POST /projects`로 만든 빈 프로젝트)은 모든
+  솔브 라우트가 기본으로 쓰는 28 GHz에서 검사하고, 메시지에 기본값이라고
+  적습니다.
 - **단일 솔브**(paths, radio map, sensing, ISAC, beamforming)는 지금처럼
   200, 경로 0개, 그리고 재질·대역·해결책을 담은 경고로 답합니다.
 - **다중 프레임 / 다중 실행 Sionna 라우트**(scenario, trajectory, playback
-  빌드, background ensemble, radio-map sweep, dataset 생성)는 모든 프레임을
-  풀고 전부 실패한 채 200으로 답하는 대신, 첫 솔브 전에 **422**로
-  답합니다. sensing coverage는 씬을 불러오기만 하고 반송파는 설정하지 않으므로,
+  빌드, radio-map sweep, dataset 생성)는 모든 프레임을 풀고 전부 실패한 채
+  200으로 답하는 대신, 첫 솔브 전에 **422**로 답합니다. background
+  ensemble은 이미 realization 0에서 **400**("background solve failed")으로
+  멈췄고, 이제는 솔브 전에 대역 메시지와 함께 **422**로 답합니다. sensing coverage는 씬을 불러오기만 하고 반송파는 설정하지 않으므로,
   Sionna가 불러올 수 없는 재질일 때만 멈춥니다. mock 백엔드는 ITU 모델을
   평가하지 않으므로 이런 씬도 예전처럼 풉니다. 별도 엔진 venv
   (`config.engine`)는 검사하지 않습니다.

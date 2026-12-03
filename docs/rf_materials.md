@@ -90,6 +90,9 @@ table, `backend/seam_studio/services/itu_bands.py`, a mirror of Sionna RT
 | `itu_metal` (`metal`) | 1-100 GHz |
 | ground family (`ground`, `itu_very_dry_ground`, `itu_wet_ground`) | 1-10 GHz |
 
+Band edges count as inside, and the check rounds the carrier to float32 as
+Sionna does, so brick at exactly 40 GHz (or 40.000001 GHz) solves.
+
 Two ways a material breaks a Sionna solve:
 
 - **The carrier lies outside its bands** (an ITU ground at 28 GHz, brick at
@@ -108,17 +111,27 @@ values are. Where SEAM tells you:
 - **Import** (Mitsuba XML): an ITU ground above 10 GHz is remapped to
   `ground_28ghz` with a warning; any other out-of-band ITU material keeps its
   binding and the import's warnings name it, its band, the project's carrier
-  (28 GHz by default) and the fix.
+  (28 GHz by default) and the fix: one warning per material, listing the
+  shapes that use it.
 - **RF assignment** (`POST /rf/assign`, `/rf/batch-assign`): the answer's
   `warnings` name an assigned material that a solve config cannot use.
 - **Validation**: a `MATERIAL_OUT_OF_BAND` warning per material and carrier,
   for every solve config (not only the first) and for actors as well as prims.
+  A material Sionna cannot load is reported once, whatever the configs. Its
+  suggested actions follow the reason: only "assign a constant-model
+  material" for a material Sionna cannot load, the swap to `ground_28ghz` for
+  a ground material, and the swap or a carrier move for any other.
+- A scene that stores no solve config (a blank project from `POST /projects`)
+  is checked at 28 GHz, the default every solve route falls back to; the
+  message says it is the default.
 - **Single solves** (paths, radio map, sensing, ISAC, beamforming) keep their
   200 answer with 0 paths and a warning naming the material, band and fix.
 - **Multi-frame / multi-run Sionna routes** (scenario, trajectory, playback
-  build, background ensemble, radio-map sweep, dataset generation) answer
-  **422** before the first solve instead of solving every frame and answering
-  200 with every frame failed. Sensing coverage only loads the scene (it never
+  build, radio-map sweep, dataset generation) answer **422** before the first
+  solve instead of solving every frame and answering 200 with every frame
+  failed. The background ensemble already stopped with **400** at realization
+  0 ("background solve failed"); it now answers **422** before solving, with
+  the band message. Sensing coverage only loads the scene (it never
   sets the carrier), so it stops only for a material Sionna cannot load. The
   mock backend does not evaluate ITU models and keeps solving such scenes as
   before; alternate engine venvs (`config.engine`) are not checked.
