@@ -134,3 +134,18 @@ def test_guide_mock_gap_envelope_is_dense_worst_case():
     assert f"{-low:.1f} dB below" in en and f"{high:.1f} dB above" in en
     assert f"{-low:.1f} dB 낮은" in ko and f"{high:.1f} dB 높은" in ko
 
+
+def test_guide_model1_agreement_is_monostatic_and_deterministic():
+    # Sionna's model 1 is sigma_M - 3 sin(beta/2); the mock and the coverage
+    # map use sigma_M with no beta term and never draw sigma_S.
+    def model1(beta_deg):
+        return _HUMAN_SIGMA_M - 3 * math.sin(math.radians(beta_deg) / 2)
+    assert model1(90.0) - _HUMAN_SIGMA_M == pytest.approx(-2.12, abs=5e-3)
+    assert model1(180.0) - _HUMAN_SIGMA_M == pytest.approx(-3.0, abs=1e-9)
+    en = _section(_guide("en"), *_MOCK_PARA["en"])
+    ko = _section(_guide("ko"), *_MOCK_PARA["ko"])
+    for para, mono in ((en, "monostatic"), (ko, "모노스태틱")):
+        assert mono in para
+        assert "`random_components`" in para
+        assert "3·sin(β/2)" in para
+
