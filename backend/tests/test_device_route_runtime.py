@@ -322,13 +322,49 @@ def test_scenario_warns_on_differing_route_antennas(tmp_path):
                    _rx("rx_003", third))
     result = _scenario(scene, tmp_path, num_frames=2)
     assert (
-        "sionna applies rx antenna of 'rx_001' to all routed receivers (scene-level "
-        "array); differing antennas on rx_002 are not individually honored"
+        "sionna applies rx antenna of 'rx_001' to all selected RXs (scene-level "
+        "array); differing antennas on routed receivers rx_002 are not individually "
+        "honored"
     ) in result.warnings
 
     same = _scene(_rx("rx_001", ROUTE_X), _rx("rx_003", third))
     quiet = _scenario(same, tmp_path, num_frames=2)
     assert not any("routed receivers" in w for w in quiet.warnings)
+
+
+def test_route_antenna_warning_names_the_first_selected_rx(tmp_path):
+    # Sionna's one RX array is the first SELECTED receiver's (scene order,
+    # config.rx_ids), routed or not, as _apply_arrays does: the warning names
+    # that device and every routed receiver whose antenna differs from it.
+    tr = Antenna(pattern="tr38901", num_rows=2, num_cols=2)
+    second = DeviceRoute(waypoints=[[0.0, 20.0, 1.5], [10.0, 20.0, 1.5]], speed_m_s=5.0)
+    scene = _scene(_rx("rx_fixed"), _rx("rx_a", ROUTE_X, antenna=tr), _rx("rx_b", second))
+    result = _scenario(scene, tmp_path, num_frames=2)
+    notes = [w for w in result.warnings if "routed receivers" in w]
+    assert notes == [
+        "sionna applies rx antenna of 'rx_fixed' to all selected RXs (scene-level "
+        "array); differing antennas on routed receivers rx_a are not individually "
+        "honored"
+    ], result.warnings
+
+    # One routed receiver is enough when the applied array is another's.
+    single = _scene(_rx("rx_fixed"), _rx("rx_a", ROUTE_X, antenna=tr))
+    assert any(
+        "differing antennas on routed receivers rx_a" in w
+        for w in _scenario(single, tmp_path, num_frames=2).warnings
+    )
+
+    # A receiver left out by config.rx_ids is neither applied nor named.
+    picked = run_scenario(
+        MockBackend(), tmp_path, scene, RFMaterialLibrary(),
+        SimulationConfig(backend="mock", rx_ids=["rx_a", "rx_b"]),
+        ScenarioSimulateRequest(num_frames=2, dt_s=1.0),
+    )
+    assert (
+        "sionna applies rx antenna of 'rx_a' to all selected RXs (scene-level "
+        "array); differing antennas on routed receivers rx_b are not individually "
+        "honored"
+    ) in picked.warnings
 
 
 def test_scenario_warns_when_route_outlasts_it(tmp_path):

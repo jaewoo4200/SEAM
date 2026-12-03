@@ -433,19 +433,24 @@ def _arc_length_at(path, time_s: float) -> float:
 
 
 def _warn_differing_route_antennas(
-    scene: Scene, route_ids: list[str], warnings: list[str]
+    rxs: list[Device], route_ids: list[str], warnings: list[str]
 ) -> None:
-    """Error case 15: sionna has one scene-level receiver array, so routed
-    receivers with different antennas are not each honored (same wording as
-    the multi-UE trajectory run)."""
-    routed = [d for d in scene.devices if d.id in set(route_ids)]
-    applied = routed[0]
+    """Error case 15: sionna has one scene-level receiver array, the antenna
+    of the first selected receiver (``rxs``: scene order after config.rx_ids,
+    as ``sionna_backend._apply_arrays`` picks it), routed or not. Routed
+    receivers whose antenna differs from it are not each honored."""
+    if not rxs:
+        return
+    applied = rxs[0]
     key = _array_key(applied.antenna)
-    differing = [d.id for d in routed[1:] if _array_key(d.antenna) != key]
+    routed = set(route_ids)
+    differing = [
+        d.id for d in rxs[1:] if d.id in routed and _array_key(d.antenna) != key
+    ]
     if differing:
         warnings.append(
-            f"sionna applies rx antenna of '{applied.id}' to all routed receivers "
-            f"(scene-level array); differing antennas on "
+            f"sionna applies rx antenna of '{applied.id}' to all selected RXs "
+            f"(scene-level array); differing antennas on routed receivers "
             f"{', '.join(differing)} are not individually honored"
         )
 
@@ -676,8 +681,8 @@ def run_scenario(
     route_ids = sorted(uid for uid in route_tracks if uid not in result_tracks)
     if not scene.actors and not tracks:
         warnings.append("scene has no actors; scenario frames are static")
-    if len(route_ids) > 1:
-        _warn_differing_route_antennas(scene, route_ids, warnings)
+    if route_ids:
+        _warn_differing_route_antennas(rxs, route_ids, warnings)
     _warn_short_scenario(route_tracks, route_ids, request, warnings)
 
     frames: list[ScenarioFrame] = []
