@@ -733,7 +733,7 @@ export interface AppState {
   requestPick: (req: Omit<PickRequest, "id">) => number;
   addPickPoint: (p: Vec3) => void;
   cancelPick: (id?: number) => void;
-  /** Esc handler: a "multi" pick with >=2 points COMPLETES with them;
+  /** Esc handler: a "multi" pick with at least minPoints (default 2) points COMPLETES with them;
    *  anything else cancels (finite picks keep their all-or-nothing UX). */
   finishPick: () => void;
   setTrajPreview: (seg: Vec3[] | null) => void;

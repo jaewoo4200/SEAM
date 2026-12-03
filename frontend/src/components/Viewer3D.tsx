@@ -2638,7 +2638,7 @@ function PickController() {
       downRef.current = null;
     };
     const onKey = (e: KeyboardEvent) => {
-      // Esc completes a "multi" pick with the points placed so far (>=2) and
+      // Esc completes a "multi" pick with the points placed so far (at least its minPoints, default 2) and
       // cancels anything else - see finishPick.
       if (e.key === "Escape") useAppStore.getState().finishPick();
       // Enter saves a "multi" pick (the banner's Finish); fixed counts ignore it.
