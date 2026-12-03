@@ -7,11 +7,14 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { Grid, Html, Line, OrbitControls, PerspectiveCamera, TransformControls, useGLTF } from "@react-three/drei";
 import { useAppStore } from "../store/appStore";
 import type { ResolvedEnvironment } from "../envPresets";
-import { activeDragPreview, cancelDragPosition, communicationRaySource, motionViewActive, queueDragPosition, useCommunicationRayResult } from "../communicationRays";
+import { activeDragPreview, cancelDragPosition, communicationRaySource, motionViewActive, queueDragPosition, useCommunicationRayResult, viewportOwner } from "../communicationRays";
+import { clockDevicePoses, devicePoseOf, routeDrawOffset } from "../utils/devicePose";
+import { drivenDeviceIds } from "../utils/viewportOwner";
+import ViewportOwnerBanner from "./ViewportOwnerBanner";
 import type { Mode } from "../store/appStore";
 import { SELECTED_PATH_COLOR } from "./common";
 import { filterPaths, pathColor, powerRange, powerWidth } from "../pathFilter";
-import { UE_COLORS, samplesForUe, trajectoryUeIds } from "../trajectoryUtils";
+import { samplesForUe, trajectoryUeIds } from "../trajectoryUtils";
 import { api } from "../api/client";
 import { directionalPosition, renderQualityDpr } from "../viewportSettings";
 import type { RadioMapColormap } from "../viewportSettings";
@@ -681,7 +684,22 @@ function EntityLabel({
  *  instead of bubbling into r3f with label-relative offsets. */
 const LABEL_PASS_THROUGH = { pointerEvents: "none" } as const;
 
-function Devices({ hiddenIds }: { hiddenIds?: Set<string> }) {
+/** Ids joined by newlines: a primitive store selection that only changes
+ *  when the set does (a Set selection would re-render on every store write). */
+function idKey(ids: Iterable<string>): string {
+  return [...ids].sort().join("\n");
+}
+
+function idSet(key: string): Set<string> {
+  return new Set(key ? key.split("\n") : []);
+}
+
+/** One marker per device in every view (utils/devicePose): the active clock
+ *  (scenario, UE trajectory, GT vs DT playback) or the route preview moves
+ *  the authored marker itself; it stays selectable, and the gizmo is off for
+ *  the devices the clock drives (the owner banner says why). A routed
+ *  receiver also draws its route as a dashed path in its colour. */
+function Devices() {
   const move = useAppStore((s) => activeDragPreview(s)?.move);
   const scene = useAppStore((s) => s.scene);
   const env = useAppStore((s) => s.resolvedEnvironment);
@@ -689,8 +707,44 @@ function Devices({ hiddenIds }: { hiddenIds?: Set<string> }) {
   const selectDevice = useAppStore((s) => s.selectDevice);
   const updateDevice = useAppStore((s) => s.updateDevice);
   const markerScale = useAppStore((s) => s.viewport.markerScale);
+  const picking = useAppStore((s) => s.pick !== null);
+  const highlightedRouteWaypoint = useAppStore((s) => s.highlightedRouteWaypoint);
+  // Clock inputs (communicationRays.motionViewActive decides which view is drawn).
+  const scenarioOn = useAppStore((s) => motionViewActive(s).scenario);
+  const trajectoryOn = useAppStore((s) => motionViewActive(s).trajectory);
+  const playbackOn = useAppStore((s) => motionViewActive(s).playback);
+  const scenario = useAppStore((s) => s.scenario);
+  const scenarioFrame = useAppStore((s) => s.scenarioFrame);
+  const trajectory = useAppStore((s) => s.trajectory);
+  const trajFrame = useAppStore((s) => s.trajFrame);
+  const trajUeFrames = useAppStore((s) => s.trajUeFrames);
+  const playback = useAppStore((s) => s.playback);
+  const playbackFrame = useAppStore((s) => s.playbackFrame);
+  const routePreview = useAppStore((s) => s.routePreview);
+  const drivenKey = useAppStore((s) => idKey(drivenDeviceIds(viewportOwner(s), s.scene)));
+  // A straight start → end run moves its receiver off its saved route: hide
+  // that receiver's dashed path while the run plays.
+  const straightKey = useAppStore((s) => {
+    const o = viewportOwner(s);
+    return o.kind === "trajectory" && o.run === "straight" ? idKey(o.ueIds) : "";
+  });
+  const clock = useMemo(() => {
+    const devices = scene?.devices ?? [];
+    const previewed = routePreview && devices.find((d) => d.id === routePreview.deviceId);
+    return clockDevicePoses({
+      active: { scenario: scenarioOn, trajectory: trajectoryOn, playback: playbackOn },
+      scenario, scenarioFrame, trajectory, trajFrame, trajUeFrames, playback, playbackFrame,
+      preview: routePreview && previewed?.route
+        ? { deviceId: previewed.id, timeS: routePreview.timeS, route: previewed.route } : null,
+      deviceIds: devices.map((d) => d.id),
+    });
+  }, [scene, scenarioOn, trajectoryOn, playbackOn, scenario, scenarioFrame, trajectory, trajFrame,
+    trajUeFrames, playback, playbackFrame, routePreview]);
+  const driven = useMemo(() => idSet(drivenKey), [drivenKey]);
+  const straight = useMemo(() => idSet(straightKey), [straightKey]);
   if (!scene) return null;
   const baseRadius = deviceMarkerRadius(scene, env, markerScale);
+  const wpRadius = baseRadius * 0.4;
   // A device attached to an actor is carried BY that actor — the actor is the
   // visual anchor, so its antenna renders as a small dot instead of the full
   // sphere (the full-size marker completely swallowed the UAV drone model).
@@ -700,10 +754,10 @@ function Devices({ hiddenIds }: { hiddenIds?: Set<string> }) {
   return (
     <group>
       {scene.devices.map((d) => {
-        if (hiddenIds?.has(d.id)) return null;
-        const position: Vec3 = move && draggingActor?.attached_device_ids.includes(d.id)
+        const dragPose: Vec3 | null = move && draggingActor?.attached_device_ids.includes(d.id)
           ? d.position.map((v, i) => v + move.position[i] - draggingActor.position[i]) as Vec3
-          : d.position;
+          : move?.kind === "device" && move.id === d.id ? move.position : null;
+        const position = devicePoseOf(d, clock, dragPose);
         const selected = d.id === selectedDeviceId;
         const radius = attachedIds.has(d.id) ? baseRadius * 0.35 : baseRadius;
         const marker = (
@@ -745,7 +799,9 @@ function Devices({ hiddenIds }: { hiddenIds?: Set<string> }) {
             {marker}
           </group>
         );
-        return selected ? (
+        // No gizmo while a clock drives the device: committing its transient
+        // pose into the scene would corrupt it.
+        const node = selected && !driven.has(d.id) ? (
           <GizmoWrapped
             key={d.id}
             kind="device"
@@ -759,6 +815,26 @@ function Devices({ hiddenIds }: { hiddenIds?: Set<string> }) {
           <group key={d.id} position={position}>
             {inner}
           </group>
+        );
+        const route = d.kind === "rx" ? d.route : null;
+        if (!route || picking || straight.has(d.id)) return node;
+        return (
+          <Fragment key={d.id}>
+            {node}
+            {/* World-space sibling (like the actor path), shifted with the
+                drag preview: the whole route moves with its receiver. */}
+            <group position={routeDrawOffset(d, dragPose)} userData={{ __noFit: true }}>
+              <ActorTrajectoryLine
+                waypoints={route.waypoints}
+                markerRadius={wpRadius}
+                dashed
+                color={d.color}
+                highlightIndex={
+                  highlightedRouteWaypoint?.deviceId === d.id ? highlightedRouteWaypoint.index : null
+                }
+              />
+            </group>
+          </Fragment>
         );
       })}
     </group>
@@ -1046,21 +1122,35 @@ function ActorTrajectoryLine({
   waypoints,
   markerRadius,
   highlightIndex,
+  dashed = false,
+  color = "#ffee58",
 }: {
   waypoints: Vec3[];
   markerRadius: number;
   highlightIndex: number | null;
+  /** A receiver's own route draws dashed in the receiver's colour. */
+  dashed?: boolean;
+  color?: string;
 }) {
   return (
     <group>
-      {waypoints.length > 1 && <Line points={waypoints} color="#ffee58" lineWidth={2} />}
+      {waypoints.length > 1 && (
+        <Line
+          points={waypoints}
+          color={color}
+          lineWidth={2}
+          dashed={dashed}
+          dashSize={markerRadius * 2}
+          gapSize={markerRadius * 1.4}
+        />
+      )}
       {waypoints.map((wp, i) => {
         const hot = i === highlightIndex;
         return (
           <mesh key={i} position={wp}>
             <sphereGeometry args={[hot ? markerRadius * 2.2 : markerRadius, 16, 12]} />
             <meshStandardMaterial
-              color={hot ? "#22d3ee" : "#ffee58"}
+              color={hot ? "#22d3ee" : color}
               emissive={hot ? "#22d3ee" : "#000000"}
               emissiveIntensity={hot ? 0.9 : 0}
               transparent
@@ -1147,18 +1237,23 @@ function RayPaths() {
 
 // ------------------------------------------------------------ trajectory
 
-/** One UE's pulsing marker + visited trail at the current step. */
+/** Grey: a sampled receiver that is no longer a scene device. */
+const NOT_IN_SCENE_COLOR = "#9ca3af";
+
+/** One UE's visited trail at the current step. A scene receiver's own marker
+ *  moves along it (Devices); only a sample id that is not a scene device gets
+ *  a sphere here (grey, not selectable). */
 function UeMarker({
   ueId,
   samples,
   step,
-  color,
+  inScene,
   radius,
 }: {
   ueId: string;
   samples: TrajectoryResultSet["samples"];
   step: number;
-  color: string;
+  inScene: boolean;
   /** Scene-scaled marker radius (same sizing as static device markers — a
    *  hardcoded 0.5 m used to vanish to sub-pixel in campus-scale scenes). */
   radius: number;
@@ -1178,25 +1273,27 @@ function UeMarker({
   return (
     <group>
       {trail.length > 1 && <Line points={trail} color="#ffee58" lineWidth={2} />}
-      <group position={current.position}>
-        <mesh ref={markerRef}>
-          <sphereGeometry args={[radius, 24, 16]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.6} />
-        </mesh>
-        <Html
-          position={[0, 0, radius * 2.4]}
-          center
-          zIndexRange={[10, 0]}
-          style={LABEL_PASS_THROUGH}
-        >
-          <div className="device-label selected">{ueId}</div>
-        </Html>
-      </group>
+      {!inScene && (
+        <group position={current.position}>
+          <mesh ref={markerRef}>
+            <sphereGeometry args={[radius, 24, 16]} />
+            <meshStandardMaterial color={NOT_IN_SCENE_COLOR} emissive={NOT_IN_SCENE_COLOR} emissiveIntensity={0.6} />
+          </mesh>
+          <Html
+            position={[0, 0, radius * 2.4]}
+            center
+            zIndexRange={[10, 0]}
+            style={LABEL_PASS_THROUGH}
+          >
+            <div className="device-label">{`${ueId} (not in scene)`}</div>
+          </Html>
+        </group>
+      )}
     </group>
   );
 }
 
-/** One marker and trail per routed UE at its current playback step. */
+/** One trail per sampled UE at its current playback step. */
 function TrajectoryOverlay({ trajectory }: { trajectory: TrajectoryResultSet }) {
   const trajFrame = useAppStore((s) => s.trajFrame);
   const trajUeFrames = useAppStore((s) => s.trajUeFrames);
@@ -1208,16 +1305,17 @@ function TrajectoryOverlay({ trajectory }: { trajectory: TrajectoryResultSet }) 
   const ueRadius = scene ? deviceMarkerRadius(scene, env, markerScale) * 0.9 : 0.5;
 
   const ueIds = trajectoryUeIds(trajectory);
+  const sceneIds = new Set((scene?.devices ?? []).map((d) => d.id));
   const frameFor = (ueId: string) => trajUeFrames[ueId] ?? trajFrame;
   return (
     <group>
-      {ueIds.map((ueId, i) => (
+      {ueIds.map((ueId) => (
         <UeMarker
           key={ueId}
           ueId={ueId}
           samples={samplesForUe(trajectory, ueId)}
           step={frameFor(ueId)}
-          color={UE_COLORS[i % UE_COLORS.length]}
+          inScene={sceneIds.has(ueId)}
           radius={ueRadius}
         />
       ))}
@@ -1249,9 +1347,12 @@ function PlaybackOverlay({ playback }: { playback: PlaybackResultSet }) {
   // The scene TX stays where it is during playback (only the RX was recorded
   // moving); a missing device just means no lobe, not a broken overlay.
   const tx = scene.devices.find((d) => d.id === playback.tx_id);
+  // A scene receiver's own marker moves to rx_position (Devices); only a
+  // receiver that is not in the scene gets this sphere.
+  const rxInScene = scene.devices.some((d) => d.id === playback.rx_id);
   return (
     <group userData={{ __noFit: true }}>
-      <group position={frame.rx_position}>
+      {!rxInScene && <group position={frame.rx_position}>
         <mesh>
           <sphereGeometry args={[radius, 24, 16]} />
           <meshStandardMaterial
@@ -1268,7 +1369,7 @@ function PlaybackOverlay({ playback }: { playback: PlaybackResultSet }) {
         >
           <div className="device-label selected">{playback.rx_id}</div>
         </Html>
-      </group>
+      </group>}
       {tx && showBeamLobe && (
         <BeamLobeOverlay
           origin={tx.position}
@@ -1285,45 +1386,7 @@ function PlaybackOverlay({ playback }: { playback: PlaybackResultSet }) {
 
 // ------------------------------------------------------------- scenario
 
-/** Per-frame device markers (positions from the scenario frame's device_states,
- *  falling back to the scene device for kind/color). */
-function ScenarioDevices({ states }: { states: Map<string, Vec3> }) {
-  const scene = useAppStore((s) => s.scene);
-  if (!scene) return null;
-  const radius = deviceMarkerRadius(
-    scene,
-    useAppStore.getState().resolvedEnvironment,
-    useAppStore.getState().viewport.markerScale,
-  );
-  return (
-    <group>
-      {scene.devices.map((d) => {
-        // Frame states only carry devices ATTACHED to moving actors; a static
-        // TX/RX stays at its scene position - it must not vanish during
-        // playback (reported: "scenario 켜면 TX가 사라짐").
-        const pos = states.get(d.id) ?? d.position;
-        return (
-          <group key={d.id} position={pos}>
-            <mesh>
-              <sphereGeometry args={[radius, 24, 16]} />
-              <meshStandardMaterial color={d.color} />
-            </mesh>
-            <Html
-              position={[0, 0, radius * 2.4]}
-              center
-              zIndexRange={[10, 0]}
-              style={LABEL_PASS_THROUGH}
-            >
-              <div className="device-label">{d.id}</div>
-            </Html>
-          </group>
-        );
-      })}
-    </group>
-  );
-}
-
-/** Actor and device poses for the shared scenario frame. */
+/** Actor poses and sensing of the shared scenario frame (devices: Devices). */
 function ScenarioOverlay({ showSensing }: { showSensing: boolean }) {
   const scenario = useAppStore((s) => s.scenario);
   const scenarioFrame = useAppStore((s) => s.scenarioFrame);
@@ -1335,12 +1398,9 @@ function ScenarioOverlay({ showSensing }: { showSensing: boolean }) {
   const actorStates = new Map(
     frame.actor_states.map((s) => [s.id, { position: s.position, orientation_deg: s.orientation_deg }]),
   );
-  const deviceStates = new Map(frame.device_states.map((s) => [s.id, s.position]));
-
   return (
     <group>
       <Actors frameStates={actorStates} />
-      <ScenarioDevices states={deviceStates} />
       {showSensing && showScenarioSensing && frame.sensing && (
         <ScenarioSensingLayer scenario={scenario} frameIdx={idx} />
       )}
@@ -2581,6 +2641,13 @@ function PickController() {
       // Esc completes a "multi" pick with the points placed so far (>=2) and
       // cancels anything else - see finishPick.
       if (e.key === "Escape") useAppStore.getState().finishPick();
+      // Enter saves a "multi" pick (the banner's Finish); fixed counts ignore it.
+      if (e.key === "Enter" && pickRef.current?.count === "multi") {
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+        e.preventDefault();
+        useAppStore.getState().finishPick();
+      }
     };
 
     canvas.addEventListener("pointermove", onMove);
@@ -2627,14 +2694,18 @@ function PickController() {
     </group>
   );
   const wantMore = pick.count === "multi" || pickPoints.length < pick.count;
+  // The rubber band starts at the last placed point, or at the pick's anchor
+  // (a route drawn from a receiver starts at the receiver) before any.
+  const bandFrom: Vec3 | null = pickPoints.length > 0
+    ? lift(pickPoints[pickPoints.length - 1]) : pick.anchor ?? null;
   return (
     <>
       {pickPoints.map((p, i) => dot(p, `p${i}`))}
       {hover && dot(hover, "ghost", true)}
       {/* Rubber-band from the last placed point to the cursor. */}
-      {hover && pickPoints.length > 0 && wantMore && (
+      {hover && bandFrom && wantMore && (
         <Line
-          points={[lift(pickPoints[pickPoints.length - 1]), lift(hover)]}
+          points={[bandFrom, lift(hover)]}
           color={PICK_COLOR}
           lineWidth={2}
           dashed
@@ -2995,8 +3066,6 @@ export default function Viewer3D() {
   const setViewport = useAppStore((s) => s.setViewport);
   const resolvedEnv = useAppStore((s) => s.resolvedEnvironment);
   const pickActive = useAppStore((s) => s.pick);
-  const pickCount = useAppStore((s) => s.pickPoints.length);
-  const cancelPick = useAppStore((s) => s.cancelPick);
   const [assetFailed, setAssetFailed] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [rendering, setRendering] = useState(false);
@@ -3221,8 +3290,6 @@ export default function Viewer3D() {
   const scenarioActive = useAppStore((s) => motionViewActive(s).scenario);
   const trajActive = useAppStore((s) => motionViewActive(s).trajectory) && trajectory !== null;
   const playbackActive = useAppStore((s) => motionViewActive(s).playback) && playback !== null;
-  const hiddenDeviceIds = useMemo(() => trajActive ? new Set(trajectoryUeIds(trajectory)) :
-    playbackActive ? new Set([playback.rx_id]) : undefined, [trajActive, playbackActive, trajectory, playback]);
   const sensingActive = sensing !== null && showSensing && mode === "results";
   const isacActive = isac !== null && showIsac && mode === "results";
   const coverageActive = sensingCoverage !== null && showSensingCoverage && mode === "results";
@@ -3440,13 +3507,11 @@ export default function Viewer3D() {
         {/* Per-face material tint of the source prim while a segmentation
             preview is active (visual/results only; gated internally). */}
         <SegmentationTint />
+        {scene && <Devices />}
         {scenarioActive ? (
           <ScenarioOverlay showSensing={mode === "results"} />
         ) : (
-          <>
-            {scene && <Devices hiddenIds={hiddenDeviceIds} />}
-            {scene && <Actors trajectoryActive={trajActive} />}
-          </>
+          scene && <Actors trajectoryActive={trajActive} />
         )}
         {drawRays && <RayPaths />}
         {showRadioMap && <RadioMapPlane radioMap={radioMap} />}
@@ -3496,17 +3561,8 @@ export default function Viewer3D() {
           stacked={!!showRadioMap}
         />
       )}
-      {pickActive && (
-        <div className="viewer-banner pick-banner">
-          <span>
-            Click to place: <strong>{pickActive.label}</strong> ({pickCount}/{pickActive.count})
-            — orbit freely, Esc cancels
-          </span>
-          <button onClick={() => cancelPick()} title="Cancel pick (Esc)">
-            ×
-          </button>
-        </div>
-      )}
+      {/* The pick banner while a pick runs, else the viewport owner. */}
+      <ViewportOwnerBanner />
       {scene && (url === null || assetFailed) && (
         <div className="viewer-banner">Visual asset missing — showing placeholder geometry</div>
       )}

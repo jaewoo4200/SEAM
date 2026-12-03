@@ -4,6 +4,8 @@ import { api } from "./api/client";
 import { useAppStore, type AppState } from "./store/appStore";
 import { samplesForUe, trajectoryUeIds } from "./trajectoryUtils";
 import type { ViewportMotion } from "./utils/motionLayers";
+import { ownerFromState } from "./utils/viewportOwner";
+import type { OwnerState, ViewportOwner } from "./utils/viewportOwner";
 import type { PathResultSet, PlaybackResultSet, RayPath, ScenarioResultSet, SimulationConfig, TrajectoryResultSet, Vec3 } from "./types/api";
 
 type MotionResult = TrajectoryResultSet | ScenarioResultSet | PlaybackResultSet;
@@ -56,6 +58,13 @@ export function viewportMotion(state: AppState): ViewportMotion {
     trajectoryUeIds: active.trajectory ? trajectoryUeIds(state.trajectory) : null,
     playbackRxId: active.playback ? state.playback?.rx_id ?? null : null,
   };
+}
+
+/** Who positions the devices in the viewport (the banner, the gizmo rule):
+ *  utils/viewportOwner.ownerFromState over the store state. Its precedence
+ *  follows communicationRaySource above (viewportBanner.test.ts). */
+export function viewportOwner(state: OwnerState): ViewportOwner {
+  return ownerFromState(state);
 }
 
 // Older runs and independently computed UE tables may exceed the current TX cap.
