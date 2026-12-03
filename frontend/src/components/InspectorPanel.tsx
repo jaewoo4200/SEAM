@@ -4,7 +4,7 @@ import SegmentationPanel from "./SegmentationPanel";
 import SeamAgentPanel from "./SeamAgentPanel";
 import DeviceRouteSection from "./DeviceRouteSection";
 import { AttachReceiverSelect } from "./AttachReceiverSelect";
-import { VELOCITY_FROM_ROUTE, attachInPlaceState } from "../utils/routeInspector";
+import { VELOCITY_FROM_ROUTE, attachInPlaceState, flightButton } from "../utils/routeInspector";
 import {
   MaterialSelect,
   Row,
@@ -1036,6 +1036,7 @@ function ActorTrajectoryEditor({ actor }: { actor: Actor }) {
   const attachedRx = (scene?.devices ?? []).find(
     (d) => d.kind === "rx" && actor.attached_device_ids.includes(d.id),
   );
+  const flight = flightButton(actor, attachedRx);
 
   const traj: ActorTrajectory = actor.trajectory ?? {
     waypoints: [],
@@ -1264,33 +1265,13 @@ function ActorTrajectoryEditor({ actor }: { actor: Actor }) {
           <div className="panel-actions" style={{ marginTop: 6 }}>
             <button
               className="primary"
-              disabled={disabled || traj.waypoints.length < 2 || !attachedRx}
-              title={
-                !attachedRx
-                  ? "Attach an RX to this actor first (Attached devices → “+ Attach RX here”) — rays terminate at antennas, so the attached RX is what flies the path"
-                  : `Solve TX→RX paths at each step along this flight path (UE: ${attachedRx.id})`
-              }
+              disabled={disabled || flight.disabled}
+              title={flight.title}
               onClick={() => {
-                if (!attachedRx) return;
-                // The attached RX flies the actor's authored waypoints: one
-                // solve per step with per-step rays (same engine as the UE
-                // trajectory panel), so an actor path-simulates like a device.
-                const numPoints = Math.min(48, Math.max(12, traj.waypoints.length * 3));
-                void simulateTrajectory({
-                  routes: [
-                    {
-                      ue_id: attachedRx.id,
-                      waypoints: traj.waypoints.map((w) => [...w]),
-                    },
-                  ],
-                  num_points: numPoints,
-                  // Routes are resampled to equal arc-length steps, so a
-                  // constant speed splits one pass's duration evenly.
-                  dt_s:
-                    speed !== null && pathLength > 0
-                      ? pathLength / speed / (numPoints - 1)
-                      : traj.dt_s,
-                });
+                // The attached RX flies the actor's path at its mount offset,
+                // one pass in the actor's own time (utils/deviceRoute
+                // actorFlightRequest): one solve per step with per-step rays.
+                if (flight.request) void simulateTrajectory(flight.request);
               }}
             >
               ⚡ Simulate paths along trajectory
