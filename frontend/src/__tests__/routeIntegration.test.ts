@@ -17,7 +17,7 @@ import { clockDevicePoses } from "../utils/devicePose";
 import { MOTION_MODE_LABEL, deviceBadges, routePositionAt, routePreviewSpanS } from "../utils/deviceRoute";
 import { ownerFromState } from "../utils/viewportOwner";
 import { ownerBannerText } from "../components/ViewportOwnerBanner";
-import { previewAdvance, previewSpanS, routeSummary } from "../utils/routeInspector";
+import { commitInProject, flushDrafts, previewAdvance, previewSpanS, routeSummary } from "../utils/routeInspector";
 import { routeRowText } from "../utils/motionPanels";
 import { TrajectorySection } from "../components/ResultExplorer";
 import type { Device, DeviceRoute, MotionMode, Scene } from "../types/api";
@@ -152,4 +152,18 @@ test("moving a rider onto another actor names where to detach it, as the Route s
   assert.equal(seen.length, 0);
   assert.equal(useAppStore.getState().notice,
     "rx_003 rides uav_001. Detach it in uav_001's Attached devices first.");
+});
+
+test("a route draft committed after a project switch is dropped", () => {
+  let open: string | null = "p1";
+  const saved: DeviceRoute[] = [];
+  const commit = commitInProject("p1", () => open, (r) => saved.push(r));
+  // The unmount flush of a typed draft while p1 is open saves it.
+  flushDrafts(PINGPONG, { "wp:1:0": "30" }, commit);
+  assert.equal(saved.length, 1);
+  // The same flush after the store opened p2 (same write that unmounts the editor).
+  open = "p2";
+  flushDrafts(PINGPONG, { "wp:1:0": "40" }, commit);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].waypoints[1][0], 30);
 });

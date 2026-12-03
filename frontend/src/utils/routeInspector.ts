@@ -206,6 +206,21 @@ export function flushDrafts(
   return errors;
 }
 
+/** `onCommit` that saves only while the project the editor was rendered for
+ *  is still open. A project switch resets the selection in the same store
+ *  write that loads the new scene, so the editor's unmount commit would
+ *  otherwise save a stale draft onto a same-named receiver of the new
+ *  project. */
+export function commitInProject(
+  projectId: string | null,
+  currentProjectId: () => string | null,
+  onCommit: (next: DeviceRoute) => void,
+): (next: DeviceRoute) => void {
+  return (next) => {
+    if (projectId !== null && currentProjectId() === projectId) onCommit(next);
+  };
+}
+
 /** A pick clears the selection and unmounts the inspector, so a typed but
  *  uncommitted value is saved first, then the pick is armed. */
 export function flushThenPick(

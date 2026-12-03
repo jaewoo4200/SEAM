@@ -15,6 +15,7 @@ import type { Device, DeviceRoute, Scene, SceneBounds, Vec3 } from "../types/api
 import { routeBlockedReason, routeInsertRow, routeWaypointWarnings } from "../utils/deviceRoute";
 import {
   DEFAULT_ROUTE_HEIGHT_M,
+  commitInProject,
   FIXED_TEXT,
   PREVIEW_HINT,
   ROUTE_SECTION_TITLE,
@@ -195,6 +196,7 @@ export default function DeviceRouteSection({ device }: { device: Device }) {
   const setHighlighted = useAppStore((s) => s.setHighlightedRouteWaypoint);
   const requestPick = useAppStore((s) => s.requestPick);
   const selectDevice = useAppStore((s) => s.selectDevice);
+  const projectId = useAppStore((s) => s.projectId);
   const [heightM, setHeightM] = useState(String(DEFAULT_ROUTE_HEIGHT_M));
   const [playing, setPlaying] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -286,7 +288,10 @@ export default function DeviceRouteSection({ device }: { device: Device }) {
         onDraw={() => drawDeviceRoute(id, height)}
         onPickStartEnd={() => pickDeviceRouteStartEnd(id, height)}
         onImport={() => fileRef.current?.click()}
-        onCommit={(next) => void setDeviceRoute(id, next)}
+        // The table's unmount commit must not land in a project opened since.
+        onCommit={commitInProject(projectId, () => useAppStore.getState().projectId, (next) =>
+          void setDeviceRoute(id, next),
+        )}
         onRemove={() => {
           setPlaying(false);
           void setDeviceRoute(id, null);
