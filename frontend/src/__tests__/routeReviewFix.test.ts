@@ -6,6 +6,12 @@
 import "./storeNodeGlobals";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { markup } from "./renderMarkup";
+import { OwnerBannerView } from "../components/ViewportOwnerBanner";
 
 import { pickFinishesOnEnter } from "../utils/sceneShortcuts";
 import type { KeyTargetLike } from "../utils/sceneShortcuts";
@@ -16,6 +22,10 @@ import { useAppStore } from "../store/appStore";
 import { motionLayers } from "../utils/motionLayers";
 import { trajectoryStepS } from "../trajectoryUtils";
 import type { TrajectoryResultSet, TrajectorySample } from "../types/api";
+
+const SRC = process.env.npm_package_json
+  ? resolve(dirname(process.env.npm_package_json), "src")
+  : resolve(dirname(fileURLToPath(import.meta.url)), "../../../src");
 
 const ROUTE = { waypoints: [[0, 0, 1.5], [10, 0, 1.5]] as Vec3[], dt_s: 1, speed_m_s: 2, mode: "once" as const };
 
@@ -144,4 +154,27 @@ test("the playback step is the played result's own sample time step", () => {
   assert.equal(trajectoryStepS(traj([sample("rx_001", 0)])), null);
   assert.equal(trajectoryStepS(null), null);
   assert.equal(trajectoryStepS(traj([sample("rx_001", 1), sample("rx_001", 1)])), null);
+});
+
+// ------------------------- UX-6 / UX-8: the owner banner's live region and place
+
+const noop = () => {};
+const SCENARIO: ViewportOwner = { kind: "scenario", frame: 4, frames: 20, timeS: 2, stale: false };
+
+function bannerHtml(owner: ViewportOwner): string {
+  return markup(OwnerBannerView, {
+    owner, scene: scene(), drivenLine: null, visualTip: false, chipOwner: null,
+    onBackToScene: noop, onOpenResults: noop,
+  });
+}
+
+test("the banner's live region holds only the owner's name, not the ticking clock or the buttons", () => {
+  const html = bannerHtml(SCENARIO);
+  const live = [...html.matchAll(/role="status"[^>]*>([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(live, ["Viewport: Scenario"]);
+  assert.doesNotMatch(html, /<div[^>]*class="owner-banner"[^>]*role="status"/);
+  // The clock text stays visible.
+  assert.match(html, /Scenario · frame 5 \/ 20 · t = 2.00 s/);
+  const preview = bannerHtml({ kind: "preview", deviceId: "rx_001", timeS: 1.25, durationS: 5 });
+  assert.deepEqual([...preview.matchAll(/role="status"[^>]*>([^<]*)</g)].map((m) => m[1]), ["Viewport: Route preview"]);
 });

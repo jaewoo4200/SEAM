@@ -75,8 +75,10 @@ export function OwnerBannerView(p: OwnerBannerViewProps) {
     <div
       className={"owner-banner" + (isScene ? " muted" : "")}
       title={p.visualTip && !isScene ? VISUAL_TIP : undefined}
-      role="status"
     >
+      {/* The live region announces only a change of owner; the clock text
+          below ticks every 100 ms and must not flood a screen reader. */}
+      <span className="sr-only" role="status">{`Viewport: ${ownerLabel(p.owner)}`}</span>
       <div className="owner-banner-row">
         <span>{ownerBannerText(p.owner, p.scene)}</span>
         {panel && <span className="owner-banner-panel">({panel})</span>}
