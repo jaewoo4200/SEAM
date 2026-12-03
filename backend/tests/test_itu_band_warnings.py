@@ -34,6 +34,15 @@ def test_band_table_knows_floorboard_and_merges_bands():
     assert itu_bands.defined_at("not_an_itu_material", 28e9) is None
 
 
+def test_band_edges_are_inclusive_like_sionna():
+    """Sionna tests lo <= f <= hi: brick at exactly 40 GHz solves."""
+    assert itu_bands.defined_at("itu_brick", 40e9) is True
+    assert itu_bands.defined_at("itu_brick", 1e9) is True
+    assert itu_bands.defined_at("very_dry_ground", 10e9) is True
+    assert itu_bands.defined_at("itu_floorboard", 50e9) is True
+    assert itu_bands.defined_at("itu_brick", 41e9) is False
+
+
 def test_material_band_reason_load_beats_carrier():
     library = load_default_library()
     # Undefined at 3.5 GHz: Sionna cannot even load the scene, at any carrier.
@@ -117,6 +126,15 @@ def test_validator_flags_every_out_of_band_itu_material_at_every_config():
     assert "28 GHz" in oob.message and "1-10 GHz" in oob.message
 
 
+def test_validator_reports_an_unloadable_material_once_across_configs():
+    """A 'load' issue does not depend on the carrier: one warning, not one
+    per solve config."""
+    scene = band_scene("itu_floorboard", freqs=(28e9, 60e9))
+    oob = [i for i in validate_scene(scene, load_default_library()).issues
+           if i.code == "MATERIAL_OUT_OF_BAND"]
+    assert len(oob) == 1, [i.message for i in oob]
+
+
 def test_validator_flags_out_of_band_actor_material():
     library = load_default_library()
     scene = band_scene("itu_concrete", freqs=(150e9,))
@@ -188,3 +206,16 @@ def test_rf_assign_warns_for_an_out_of_band_material(api_client):
     )
     (warning,) = batch.json()["warnings"]
     assert "'ground'" in warning and "1-10 GHz" in warning
+
+
+def test_assign_does_not_warn_about_prims_it_did_not_change(api_client):
+    """/floor already holds floorboard; an assignment that updates no prim
+    (unknown id) must not report the untouched /floor."""
+    make_project(api_client, "itu_floorboard")
+    batch = api_client.post(
+        f"/api/projects/{PID}/rf/batch-assign",
+        json={"assignments": [{"prim_ids": ["/nope"], "rf_material_id": "itu_floorboard"}]},
+    )
+    assert batch.status_code == 200, batch.text
+    assert batch.json()["updated_prim_ids"] == []
+    assert not any("floorboard" in w for w in batch.json()["warnings"]), batch.json()

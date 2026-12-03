@@ -171,3 +171,98 @@ def test_sensing_coverage_fails_fast_only_when_the_scene_cannot_load(api_client,
 
 class _CoverageOnly(MockBackend):
     name = "sionna"
+
+
+class _SionnaNamedMock(MockBackend):
+    """Named "sionna"; solves as the mock (proves a route did not 422). The
+    Sionna-only keywords the scenario passes are dropped."""
+
+    name = "sionna"
+
+    def simulate_paths(self, project_dir, scene, library, config, **_sionna_only):
+        return super().simulate_paths(project_dir, scene, library, config)
+
+
+def test_scenario_with_sensing_ignores_an_alternate_engine(api_client, monkeypatch):
+    """Echo and background solves always run on the builtin engine, so an
+    alternate config.engine must not skip the check when sensing is on."""
+    make_project(api_client, "itu_floorboard", with_target=True)
+    _use_backend(monkeypatch, _NeverSolves())
+    resp = api_client.post(
+        f"/api/projects/{PID}/simulate/scenario",
+        json={"num_frames": 2, "dt_s": 0.5,
+              "config": {**SIONNA_28, "engine": "sionna_rt_0_19"},
+              "sensing": {"enabled": True}},
+    )
+    assert resp.status_code == 422, resp.text
+    assert "itu_floorboard" in resp.json()["detail"]
+
+
+def test_scenario_without_sensing_trusts_an_alternate_engine(api_client, monkeypatch):
+    """Comm-only frames of an alternate engine venv run another Sionna version,
+    whose bands the table does not describe: no 422."""
+    make_project(api_client, "itu_floorboard")
+    _use_backend(monkeypatch, _SionnaNamedMock())
+    resp = api_client.post(
+        f"/api/projects/{PID}/simulate/scenario",
+        json={"num_frames": 2, "dt_s": 0.5,
+              "config": {**SIONNA_28, "engine": "sionna_rt_0_19"}},
+    )
+    assert resp.status_code == 200, resp.text
+
+
+def test_playback_build_fails_fast_with_422(api_client, monkeypatch):
+    """The check comes before the sensor manifest is read (no manifest here,
+    which would otherwise answer 404)."""
+    make_project(api_client, "itu_floorboard")
+    _use_backend(monkeypatch, _NeverSolves())
+    resp = api_client.post(
+        f"/api/projects/{PID}/simulate/playback", json={"config": SIONNA_28}
+    )
+    assert resp.status_code == 422, resp.text
+    assert "itu_floorboard" in resp.json()["detail"]
+
+
+def _ensemble_body(result_id: str) -> dict:
+    return {"source": {"result_id": result_id, "frame_index": 1},
+            "n_realizations": 2, "noise_frames_per_realization": 10, "seed": 7}
+
+
+def _sensing_scenario(client, config: dict) -> str:
+    resp = client.post(
+        f"/api/projects/{PID}/simulate/scenario",
+        json={"num_frames": 2, "dt_s": 0.5, "config": config, "include_paths": False,
+              "sensing": {"enabled": True}},
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()["result_id"]
+
+
+def test_background_ensemble_fails_fast_with_422(api_client, monkeypatch):
+    """Before: 400 at realization 0 (EnsembleError, background solve failed);
+    now 422 before the solve guard, with the band message."""
+    from seam_studio.api import simulate
+
+    make_project(api_client, "itu_floorboard", with_target=True)
+    # A stored Sionna scenario of this scene (made by skipping the check once).
+    _use_backend(monkeypatch, _SionnaNamedMock())
+    with monkeypatch.context() as m:
+        m.setattr(simulate, "_reject_unsolvable_materials", lambda *a, **k: None)
+        source_id = _sensing_scenario(api_client, SIONNA_28)
+    monkeypatch.setattr(simulate, "get_backend", lambda name: _NeverSolves())
+    resp = api_client.post(
+        f"/api/projects/{PID}/simulate/sensing-background-ensemble",
+        json=_ensemble_body(source_id),
+    )
+    assert resp.status_code == 422, resp.text
+    assert "itu_floorboard" in resp.json()["detail"]
+
+
+def test_background_ensemble_on_the_mock_keeps_solving(api_client):
+    make_project(api_client, "itu_floorboard", with_target=True)
+    source_id = _sensing_scenario(api_client, {**SIONNA_28, "backend": "mock"})
+    resp = api_client.post(
+        f"/api/projects/{PID}/simulate/sensing-background-ensemble",
+        json=_ensemble_body(source_id),
+    )
+    assert resp.status_code == 200, resp.text
