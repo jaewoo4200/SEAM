@@ -342,11 +342,18 @@ TX와 같은 위치의 **TX 1 sensing RX (tx_001_rx)**, 그리고 가로등 마�
 1. **Results** 모드에서 **Scenario playback** 패널을 엽니다(처음에는 접혀 있는 도킹 카드입니다.
    헤더의 **▸** 를 누르세요).
 2. **Num frames**(예: 20)와 **dt**(s)를 설정합니다. 프레임마다 레이를 따로 추적합니다.
-   UE 궤적을 한 번 실행하고 나면(9절) 여기에 **RX trajectory** 셀렉트도 나타나, 같은
-   시계에서 수신기를 그 경로를 따라 움직입니다(**Actors only** 는 수신기를 고정합니다).
+   자기 경로를 가진 수신기는 같은 시계에서 그 경로를 걷습니다(`rx_001` 에 경로를 주려면
+   인스펙터의 **Route** 섹션을 쓰세요:
+   [docs/guides/trajectory_uav.md 2절](docs/guides/trajectory_uav.ko.md)). 경로가 시나리오보다
+   길면 패널이 **Fit to routes** 를 제안합니다. UE 궤적을 한 번 실행하고 나면(9절) 여기에
+   **Receiver motion** 셀렉트도 나타납니다. **Scene routes and actors (default)** 를 그대로
+   두거나, 그 실행을 대신 재생하려면 *Override with trajectory …* 를 고르세요.
 3. **Simulate scenario** 를 누릅니다.
 4. 재생 트랜스포트(▶ / ⏸, 프레임 슬라이더, ⟳ 반복, 속도 0.5×~4×)로 타임라인을
-   재생하며, 프레임별 **Link metrics**(RSS / SINR / 경로 수)를 확인합니다.
+   재생하며, 프레임별 **Link metrics**(RSS / SINR / 경로 수)를 확인합니다. 뷰포트 왼쪽
+   위 배너에 `Scenario · frame 5 / 20 · t = 0.40 s` 가 표시되고, 그동안 디바이스는 프레임
+   위치에 서 있으며 이동 기즈모가 없습니다. **Back to scene** 을 누르면 저장된 위치로
+   돌아옵니다.
 5. (선택) 드론을 탐지하고 추적해 봅니다. **Simulation** 패널의 **Preset** 드롭다운에서 저장
    구성 **Sensing demo (3.5 GHz)**(`sensing_fr1`: 3.5 GHz, 20 MHz, 최대 깊이 2)를 고릅니다(기본
    28 GHz / 100 MHz에서는 드론이 13 dB 임계값에 못 미칩니다). **Num frames** 를 `19`,
@@ -365,7 +372,9 @@ TX와 같은 위치의 **TX 1 sensing RX (tx_001_rx)**, 그리고 가로등 마�
 ## 9. 궤적 라이브 레이 (Simulate trajectory) (1분)
 
 1. **Results** 모드의 **UE trajectory** 패널에서(처음에는 접혀 있는 도킹 카드입니다. 헤더의
-   **▸** 를 누르세요) 이동 구간(**Start** / **End**), **Num points**, **dt**를 설정합니다.
+   **▸** 를 누르세요) **Run:** 을 **Straight line start → end (not saved)** 로 둡니다(경로가
+   있는 수신기가 없으면 이것만 고를 수 있고, 이번 실행에서만 첫 수신기 `rx_001` 을
+   움직입니다). 그리고 이동 구간(**Start** / **End**), **Num points**, **dt**를 설정합니다.
    start/end 는 숫자로 직접 입력하거나,
    **⌖ Pick start → end in viewport** 를 눌러 **뷰포트에서 두 점을 클릭**해
    지정합니다 — 첫 클릭이 start, 둘째 클릭이 end 가 되고, 씬 지오메트리를 보며
@@ -377,7 +386,9 @@ TX와 같은 위치의 **TX 1 sensing RX (tx_001_rx)**, 그리고 가로등 마�
    일정하게 유지할 때 씁니다(실내 씬은 끄세요).
 4. **Simulate trajectory** 를 누릅니다.
 5. RX가 웨이포인트를 따라 이동하며 지점별 **RSS / path gain / RMS delay
-   spread**가 계산되고, ▶로 재생하면 궤적을 따라 레이가 실시간으로 갱신됩니다.
+   spread**가 계산되고, ▶로 재생하면 `rx_001` 마커 자체가 움직이며 궤적을 따라 레이가
+   실시간으로 갱신됩니다(배너에 `Straight-line run · rx_001 · step 3 / 8` 가 표시되고,
+   **Back to scene** 을 누르면 저장된 위치로 돌아옵니다).
    씬에 TX가 여러 개면 지점별 **interference / SINR = S/(I+N)** 도 함께 나오며
    (서빙 TX 이외 모든 TX의 수신전력이 동일채널 간섭, 풀버퍼 가정), 서빙 셀은
    **serving TX** 로 지정합니다(미지정 시 첫 TX).

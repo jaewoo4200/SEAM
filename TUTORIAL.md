@@ -347,12 +347,18 @@ radar sites (TRPs): the rooftop TX with its co-located **TX 1 sensing RX (tx_001
 
 1. In **Results** mode, open the **Scenario playback** panel (a dock card that starts collapsed:
    click **▸** in its header).
-2. Set **Num frames** (e.g. 20) and **dt** (s). Every frame traces its own rays. Once you have run
-   a UE trajectory (section 9), an **RX trajectory** select also appears here: it moves the
-   receiver along that route on the same clock (**Actors only** keeps it fixed).
+2. Set **Num frames** (e.g. 20) and **dt** (s). Every frame traces its own rays. A receiver that
+   has its own route walks it on the same clock (give `rx_001` one in its inspector's **Route**
+   section: [docs/guides/trajectory_uav.md §2](docs/guides/trajectory_uav.md)); when a route
+   lasts longer than the scenario, the panel offers **Fit to routes**. Once you have run a UE
+   trajectory (section 9), a **Receiver motion** select also appears here: keep **Scene routes
+   and actors (default)**, or pick *Override with trajectory …* to replay that run instead.
 3. Press **Simulate scenario**.
 4. With the playback transport (▶ / ⏸, frame slider, ⟳ loop, speed 0.5×–4×), play the timeline
-   and check the per-frame **Link metrics** (RSS / SINR / number of paths).
+   and check the per-frame **Link metrics** (RSS / SINR / number of paths). The banner at the
+   top left of the viewport reads `Scenario · frame 5 / 20 · t = 0.40 s`; while it shows, the
+   devices stand at their frame poses and have no move gizmo. **Back to scene** puts them back
+   at their saved positions.
 5. (Optional) Detect and track the drone. In the **Simulation** panel's **Preset** dropdown pick
    the stored config **Sensing demo (3.5 GHz)** (`sensing_fr1`: 3.5 GHz, 20 MHz, max depth 2; at
    the default 28 GHz / 100 MHz the drone stays below the 13 dB threshold). Set **Num frames** `19` and
@@ -370,7 +376,9 @@ radar sites (TRPs): the rooftop TX with its co-located **TX 1 sensing RX (tx_001
 ## 9. Trajectory live rays (Simulate trajectory) (1 min)
 
 1. In the **UE trajectory** panel of **Results** mode (a dock card that starts collapsed: click
-   **▸** in its header), set the movement segment (**Start** / **End**), **Num points** and **dt**.
+   **▸** in its header), keep **Run:** at **Straight line start → end (not saved)** (the only
+   choice while no receiver has a route; it moves `rx_001`, the first receiver, for this run
+   only) and set the movement segment (**Start** / **End**), **Num points** and **dt**.
    You can enter start/end directly as numbers, or press
    **⌖ Pick start → end in viewport** to specify them by **clicking two points in the viewport** —
    the first click becomes start, the second becomes end, and you can plot the path while looking
@@ -382,7 +390,9 @@ radar sites (TRPs): the rooftop TX with its co-located **TX 1 sensing RX (tx_001
    on sloped outdoor terrain (turn it off for indoor scenes).
 4. Press **Simulate trajectory**.
 5. As the RX moves along the waypoints, the per-point **RSS / path gain / RMS delay spread**
-   is computed, and playing with ▶ updates the rays in real time along the trajectory.
+   is computed, and playing with ▶ moves the `rx_001` marker itself and updates the rays in real
+   time along the trajectory (the banner reads `Straight-line run · rx_001 · step 3 / 8`;
+   **Back to scene** returns it to its saved position).
    If there are multiple TX in the scene, the per-point **interference / SINR = S/(I+N)** also appears
    (the received power of every TX other than the serving TX is co-channel interference, full-buffer assumption),
    and the serving cell is designated as the **serving TX** (the first TX if unspecified).
