@@ -108,7 +108,14 @@ power**. To clear the ray overlay entirely, press **Remove** in the Paths
 section. **Auto update** is on by default: the rays follow a device or actor
 while you drag it (unsaved preview solves) and re-solve after a move and
 after an undo or redo that changes a device or actor. Once you tick the box
-yourself, every other scene edit re-solves too.
+yourself, every other scene edit re-solves too. Dragging a receiver that has
+a route moves its dashed route with it, and the rays are solved at the start
+of the moved route. Auto update also decides what Visual mode shows during a
+playback: with Paths shown and Auto update on, Visual draws the UE
+trajectory, scenario or GT vs DT playback, and moving or editing a device
+ends it; otherwise Visual keeps the scene and the viewport banner says the
+playback *is shown in Results* (see [trajectory_uav.md](trajectory_uav.md)
+§5).
 
 ---
 
@@ -198,7 +205,7 @@ Below it:
   **K-factor**, **RMS DS** (delay spread), **Coh. BW**, and, when the channel
   is time-varying, **Doppler spread** and **Coh. time**. The channel counts
   as time-varying when the TX or RX has a velocity (or rides a moving
-  actor), or when any actor in the scene has a trajectory that moves at
+  actor, or follows a route that moves at t = 0), or when any actor in the scene has a trajectory that moves at
   t = 0 (Sionna backend; see [sensing.md](sensing.md) §4). That holds even
   when no path touches the moving actor: the Doppler spread then reads 0 Hz
   and Coh. time is not shown.

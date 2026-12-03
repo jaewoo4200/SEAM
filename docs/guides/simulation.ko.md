@@ -102,7 +102,13 @@ Beam lobe는 코드북 스윕 빔포밍 실행이 있어야 켜집니다).
 **Remove**를 누르세요. **Auto update**는 기본으로 켜져 있습니다. 디바이스나
 액터를 드래그하는 동안 레이가 따라오고(저장하지 않는 미리보기 솔브), 이동을 마친 뒤와
 디바이스나 액터를 바꾸는 Undo / Redo 뒤에 다시 계산됩니다. 체크박스를 직접 켜 두면
-다른 씬 편집 뒤에도 다시 계산됩니다.
+다른 씬 편집 뒤에도 다시 계산됩니다. 경로가 있는 수신기를 끌면 점선 경로가 함께
+옮겨지고, 레이는 옮겨진 경로의 시작점에서 계산됩니다. Auto update는 재생 중 Visual
+모드에 무엇이 보일지도 정합니다. Paths가 보이고 Auto update가 켜져 있으면 Visual이 UE
+궤적, 시나리오, GT vs DT 재생을 그리고, 디바이스를 옮기거나 고치면 그 재생이
+끝납니다. 그렇지 않으면 Visual은 씬을 그대로 보여 주고, 뷰포트 배너가 재생이 *is
+shown in Results* 라고 알려 줍니다([trajectory_uav.ko.md](trajectory_uav.ko.md)
+5절 참고).
 
 ---
 
@@ -186,8 +192,8 @@ Beam lobe는 코드북 스윕 빔포밍 실행이 있어야 켜집니다).
 - **Link budget** — **RSS**, **SNR**, **SINR**, **Interference**(다중 TX
   씬에서는 간섭 TX 수 포함), **Shannon** 용량, **K-factor**, **RMS DS**
   (지연확산), **Coh. BW**, 그리고 시변 채널이면 **Doppler spread**·
-  **Coh. time**. TX나 RX에 속도가 있거나(움직이는 액터에 타고 있는 경우
-  포함), 씬에 t = 0에 움직이는 궤적을 가진 액터가 하나라도 있으면 시변
+  **Coh. time**. TX나 RX에 속도가 있거나(움직이는 액터에 타고 있거나 t = 0에
+  움직이는 경로를 따르는 경우 포함), 씬에 t = 0에 움직이는 궤적을 가진 액터가 하나라도 있으면 시변
   채널로 봅니다(Sionna 백엔드, [sensing.ko.md](sensing.ko.md) 4절 참고).
   움직이는 액터에 닿는 경로가 하나도 없어도 마찬가지이며, 이때 Doppler
   spread는 0 Hz로 나오고 Coh. time은 표시되지 않습니다.
