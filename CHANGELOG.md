@@ -41,6 +41,24 @@ described in the GitHub release notes.
 - **Playback rays (PR #4):** the viewport and the Paths table show the rays
   of the current scenario / trajectory frame; trajectory samples record the
   waypoint `orientation_deg` when the route authors one.
+- **Receiver routes (`Device.route`).** A receiver can carry its own route
+  (waypoints, speed or time per step, once / loop / ping-pong, optional
+  orientation per waypoint); its `position` is the route's start. Scenarios
+  move routed receivers on the scenario clock (`metadata.device_route_ids`,
+  and a warning when the scenario ends before a route does); a
+  `trajectory_result_id` replaces the routes of the receivers it contains.
+  Plain solves use the start pose and the route's starting velocity. The
+  inspector has a Route section (draw from the receiver, pick start and
+  end, import JSON, waypoint table, speed or time per step, mode, preview,
+  Remove route), the scene tree a "route" badge, and the viewport a dashed
+  path. Adding, editing and removing a route are undo steps.
+- **Viewport owner banner.** Names what positions the devices (Scene, Route
+  preview, RX route playback, Scenario frame N / M, GT vs DT playback) and
+  offers Back to scene; in Visual a chip says when a clock plays only in
+  Results.
+- Validation codes `ATTACHED_DEVICE_MISSING` (warning),
+  `ROUTE_START_MISMATCH`, `ROUTE_VELOCITY_SET` and
+  `ROUTE_ORIENTATION_MISMATCH` (errors).
 
 ### Changed
 
@@ -81,6 +99,31 @@ described in the GitHub release notes.
   panel's Compute paths and Compute radio map are now Simulate paths and
   Simulate radio map, as on the toolbar and the Results card. API names
   and result kinds are unchanged.
+- GUI: one marker per device in every view. The receiver itself moves
+  during a route preview, a scenario and a measurement playback, stays
+  selectable, and shows no gizmo while a clock drives it; dragging a routed
+  receiver moves its whole route.
+- GUI: the UE trajectory panel runs the receivers' saved routes (a per-run
+  include checkbox); drawing there saves the route on the receiver and
+  starts it at the receiver, so the same clicks give one more leg than
+  before. For saved routes Follow terrain is off by default and the time
+  step comes from the routes' speed. The straight start → end run stays.
+- GUI: "+ Attach RX here" became a receiver select with Move onto actor;
+  the checkbox list attaches in place.
+- GUI: multi-point picks show Finish, and the banner says Enter or Esc
+  saves and × discards.
+- A device import onto a routed receiver moves its route; a live state push
+  skips routed receivers.
+- The scene-load fallback log names the validation error.
+- **Compatibility.** A scene without routes is saved byte for byte as
+  before, so its hashes do not change. SEAM v0.1.18 and older cannot read a
+  scene that contains a route: they silently show the last saved state
+  without the route, and saving from their editor then fails with "scene
+  changed on disk" (409). Keep a copy of the project folder before opening
+  it in an older version. PUT /scene rejects (422) a routed receiver whose
+  position is not its route start, that sets `velocity_m_s`, or whose start
+  orientation differs, and a route on a transmitter or on a receiver
+  attached to an actor.
 
 ### Fixed
 
@@ -103,6 +146,11 @@ described in the GitHub release notes.
 - `frame-rays` re-solves with the result's stored `max_num_paths_per_src`;
   it no longer raises the candidate budget to the default when the stored
   config has no `max_returned_paths_per_tx`.
+- "Simulate paths along trajectory" solved the attached receiver at the
+  actor's base and stretched a time-per-step flight; it now uses the mount
+  offset and the actor's pace.
+- Deleting or clearing devices left their ids in actors' Attached devices.
+- The pick banner's × could not be clicked.
 
 ## [0.1.18] - 2026-12-02
 
