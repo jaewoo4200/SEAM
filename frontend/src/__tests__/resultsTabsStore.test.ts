@@ -69,6 +69,29 @@ test("docking right outside Results selects the home tab for the next visit", ()
   assert.equal(state().resultsTab, "links");
 });
 
+test("Reset panel layout off All selects Links, where the expanded Metrics card lives", () => {
+  start("basic", "data");
+  for (const id of ["metrics", "channel", "trajectory", "scenario", "mlDataset"] as const) {
+    state().setPanelDock(id, "float");
+  }
+  assert.equal(state().resultsTab, "data", "floating leaves the tab");
+  state().resetPanelLayout();
+  assert.equal(state().panelLayout.metrics.dock, "right");
+  assert.equal(state().panelLayout.metrics.collapsed, false);
+  assert.equal(state().resultsTab, "links");
+  assert.equal(localStorage.getItem(RESULTS_TAB_KEY), "links");
+  assert.deepEqual(state().revealed, {}, "a reset reveals no group");
+});
+
+test("Reset panel layout on All keeps All", () => {
+  start("advanced", "all");
+  state().setPanelDock("metrics", "float");
+  localStorage.removeItem(RESULTS_TAB_KEY);
+  state().resetPanelLayout();
+  assert.equal(state().resultsTab, "all");
+  assert.equal(localStorage.getItem(RESULTS_TAB_KEY), null, "an unchanged tab is not written");
+});
+
 // ------------------------------------------------- solves select a tab (commit 3)
 
 function dev(id: string): Device {

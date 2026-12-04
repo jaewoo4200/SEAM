@@ -2415,6 +2415,12 @@ export const useAppStore = create<AppState>()((set, get) => {
     resetPanelLayout: () => {
       const fresh = clearPanelLayout();
       set({ panelLayout: fresh.layout, panelZ: fresh.z });
+      // A reset docks every card right, so like setPanelDock it must not hide
+      // them all behind a tab (P6): select the home tab of Metrics, the one
+      // card it leaves expanded (Links), unless the user is on All.
+      const { resultsTab, uiLevel } = get();
+      const tab = tabForDockedCard("metrics", resultsTab, uiLevel);
+      if (tab !== resultsTab) get().setResultsTab(tab);
     },
 
     // ------------------------------------------- interface level and tab
