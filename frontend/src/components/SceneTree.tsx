@@ -6,7 +6,7 @@ import { StatusDot } from "./common";
 import type { Actor, Device, Prim } from "../types/api";
 import { focusDeleteScope } from "../utils/sceneShortcuts";
 import { deviceBadges } from "../utils/deviceRoute";
-import { deviceGroups, nextSensingOpen } from "../utils/sensingSites";
+import { deviceGroups, nextSensingOpen, sensingOpenOnLevel } from "../utils/sensingSites";
 
 const BADGE_STYLE = {
   marginLeft: 6,
@@ -261,6 +261,13 @@ export default function SceneTree() {
     setSeenSelection(selectedDeviceId);
     const groupedIds = new Set(groups.sensing.map((d) => d.id));
     if (nextSensingOpen(sensingOpen, seenSelection, selectedDeviceId, groupedIds)) setSensingOpen(true);
+  }
+  const [seenLevel, setSeenLevel] = useState(uiLevel);
+  if (seenLevel !== uiLevel) {
+    // Same pattern: an Advanced -> Basic switch with a grouped device selected
+    // opens the group, so the selected row stays in the tree.
+    setSeenLevel(uiLevel);
+    if (sensingOpenOnLevel(sensingOpen, seenLevel, uiLevel, groups.sensingSelected)) setSensingOpen(true);
   }
 
   const deviceRow = (d: Device, paddingLeft = 22) => (

@@ -63,3 +63,16 @@ export function nextSensingOpen(
   if (open) return true;
   return nextSelectedId !== prevSelectedId && nextSelectedId !== null && groupedIds.has(nextSelectedId);
 }
+
+/** A level switch into Basic while a grouped device is selected opens the
+ *  group too, so the selected (and maybe focused) row is not hidden; no
+ *  level change and leaving Basic never collapse it. */
+export function sensingOpenOnLevel(
+  open: boolean,
+  prevLevel: UiLevel,
+  nextLevel: UiLevel,
+  sensingSelected: boolean,
+): boolean {
+  if (open) return true;
+  return prevLevel !== "basic" && nextLevel === "basic" && sensingSelected;
+}

@@ -12,7 +12,7 @@ import { useAppStore } from "../store/appStore";
 import type { AppState } from "../store/appStore";
 import type { UiLevel } from "../uiPrefs";
 import SceneTree from "../components/SceneTree";
-import { deviceGroups, nextSensingOpen } from "../utils/sensingSites";
+import { deviceGroups, nextSensingOpen, sensingOpenOnLevel } from "../utils/sensingSites";
 import type { Scene } from "../types/api";
 import { markup } from "./renderMarkup";
 import { SAMPLE_DEMO_DEVICES } from "./fixtures/sampleDemoDevices";
@@ -42,6 +42,13 @@ test("selecting a grouped device opens the group; deselecting does not collapse 
   assert.equal(nextSensingOpen(true, "tx_001_rx", null, grouped), true, "deselecting does not collapse the group");
   assert.equal(nextSensingOpen(true, "tx_001_rx", "rx_001", grouped), true, "selecting elsewhere does not collapse");
   assert.equal(nextSensingOpen(false, "tx_001_rx", "tx_001_rx", grouped), false, "an unchanged selection keeps a user collapse");
+});
+
+test("switching to Basic with a grouped device selected opens the group (review fix U-5F)", () => {
+  assert.equal(sensingOpenOnLevel(false, "advanced", "basic", true), true, "Advanced -> Basic, grouped selection");
+  assert.equal(sensingOpenOnLevel(false, "advanced", "basic", false), false, "no grouped selection: stays collapsed");
+  assert.equal(sensingOpenOnLevel(false, "basic", "basic", true), false, "no level change keeps a user collapse");
+  assert.equal(sensingOpenOnLevel(true, "basic", "advanced", false), true, "leaving Basic never collapses");
 });
 
 // ------------------------------------------------------------------- markup
