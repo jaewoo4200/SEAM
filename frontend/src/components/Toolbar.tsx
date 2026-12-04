@@ -4,6 +4,7 @@ import { useAppStore } from "../store/appStore";
 import type { Mode } from "../store/appStore";
 import { api, ApiError } from "../api/client";
 import { PANEL_REGISTRY } from "./PanelHost";
+import LevelSwitch from "./LevelSwitch";
 import { SIMULATE_PATHS_LABEL } from "../utils/solveActionLabels";
 import type {
   AISettingsUpdate,
@@ -188,6 +189,7 @@ export default function Toolbar() {
           ))}
         </select>
       </label>
+      <LevelSwitch />
 
       <span className="spacer" />
 
