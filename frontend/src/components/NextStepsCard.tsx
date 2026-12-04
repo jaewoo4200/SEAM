@@ -7,8 +7,8 @@
  */
 
 import { useEffect, useRef } from "react";
-import type { CSSProperties } from "react";
 import { useAppStore } from "../store/appStore";
+import { GLYPH_BUTTON } from "./common";
 import { NEXT_STEPS_TITLE, focusAfterRow, nextStepsView } from "../utils/nextSteps";
 import type { NextStepRow } from "../utils/nextSteps";
 import { focusTarget } from "../utils/focusAfter";
@@ -18,15 +18,6 @@ const TREE_ADD_TX = '[data-seam-target="tree:add-tx"]';
 const rowButton = (id: string) => `.next-steps [data-next-step="${id}"]`;
 
 /** Undo the global button chrome for the header's × (as the checklist does). */
-const GLYPH_BUTTON: CSSProperties = {
-  background: "transparent",
-  border: "none",
-  padding: "0 4px",
-  color: "inherit",
-  cursor: "pointer",
-  marginLeft: "auto",
-};
-
 export default function NextStepsCard() {
   const uiLevel = useAppStore((s) => s.uiLevel);
   const projectId = useAppStore((s) => s.projectId);
@@ -90,7 +81,7 @@ export default function NextStepsCard() {
         <button
           type="button"
           aria-label="Close Next steps"
-          style={GLYPH_BUTTON}
+          style={{ ...GLYPH_BUTTON, marginLeft: "auto" }}
           onClick={() => {
             pendingFocus.current = null;
             focusTarget(TREE_ADD_TX);

@@ -5,7 +5,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useAppStore } from "../store/appStore";
-import { ADVANCED_GROUPS, advancedLineText, namesPreview } from "../advancedGroups";
+import { AdvancedLine } from "./Advanced";
 import { visibleActionLabels } from "../utils/actionItems";
 
 export interface ActionItem {
@@ -36,11 +36,8 @@ export default function ActionsMenu({
   const [open, setOpen] = useState(defaultOpen);
   const uiLevel = useAppStore((s) => s.uiLevel);
   const revealed = useAppStore((s) => s.revealed);
-  const toggleReveal = useAppStore((s) => s.toggleReveal);
   const shownLabels = visibleActionLabels(uiLevel, revealed);
   const shown = items.filter((item) => shownLabels.includes(item.label));
-  const group = ADVANCED_GROUPS["toolbar:actions"];
-  const lineOpen = revealed["toolbar:actions"] === true;
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -82,23 +79,7 @@ export default function ActionsMenu({
         <div className="actions-dropdown" role="menu">
           {shown.map((item) => (
             <Fragment key={item.label}>
-              {uiLevel === "basic" && item.label === LINE_BEFORE && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="adv-line"
-                  aria-expanded={lineOpen}
-                  title={
-                    `${group.names.join(", ")}. Shown for this session; ` +
-                    "the Basic / Advanced switch in the toolbar shows every option."
-                  }
-                  disabled={disabled}
-                  onClick={() => toggleReveal("toolbar:actions")}
-                >
-                  {lineOpen ? "▾" : "▸"} {advancedLineText(group.names.length, group.noun)}
-                  <span className="adv-line-names">: {namesPreview(group.names)}</span>
-                </button>
-              )}
+              {item.label === LINE_BEFORE && <AdvancedLine group="toolbar:actions" role="menuitem" disabled={disabled} />}
               <button
                 role="menuitem"
                 className={item.danger ? "danger" : undefined}

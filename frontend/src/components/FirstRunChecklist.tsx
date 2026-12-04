@@ -9,8 +9,8 @@
  * compact view is render-only: `firstRun.collapsed` is not changed.
  */
 
-import type { CSSProperties } from "react";
 import { useAppStore } from "../store/appStore";
+import { GLYPH_BUTTON } from "./common";
 import { FIRST_RUN_STEPS, showMePlan } from "../firstRunSteps";
 import type { FirstRunStep } from "../firstRunSteps";
 import { routedReceivers } from "../utils/motionPanels";
@@ -23,14 +23,6 @@ const GUIDES_URL = "https://jaewoo4200.github.io/SEAM/en/guides/index.html";
 const HELP_SELECTOR = '[data-seam-target="toolbar:help"]';
 
 /** Undo the global button chrome for the header's glyph buttons. */
-const GLYPH_BUTTON: CSSProperties = {
-  background: "transparent",
-  border: "none",
-  padding: "0 4px",
-  color: "inherit",
-  cursor: "pointer",
-};
-
 export default function FirstRunChecklist() {
   const firstRun = useAppStore((s) => s.firstRun);
   const mode = useAppStore((s) => s.mode);

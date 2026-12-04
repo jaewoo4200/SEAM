@@ -28,6 +28,9 @@ import type {
 
 /** SCS options for the OFDM grid (kHz). 15 = LTE, 30 = 5G FR1 default. */
 const SCS_OPTIONS = [15, 30, 60, 120] as const;
+/** The panel's own defaults; the Basic chip names a knob that differs. */
+const SCS_DEFAULT_KHZ = 30;
+const CFR_POINTS_DEFAULT = 128;
 
 /** Live, staged channel parameters editable in the panel (human-facing units). */
 interface LiveParams {
@@ -1016,7 +1019,7 @@ export default function ChannelPanel() {
   const [rxId, setRxId] = useState<string>("");
   // CFR resolution (number of frequency samples across the band). Defaults to
   // the backend default (128) until the user overrides it.
-  const [numCfrPoints, setNumCfrPoints] = useState(128);
+  const [numCfrPoints, setNumCfrPoints] = useState(CFR_POINTS_DEFAULT);
 
   // Default the selects to the first available tx/rx when the scene changes.
   useEffect(() => {
@@ -1037,7 +1040,7 @@ export default function ChannelPanel() {
       bandwidthMhz: pathsConfig.bandwidth_hz / 1e6,
       txPowerDbm: selectedTx?.power_dbm ?? 30,
       noiseFigureDb: pathsConfig.noise_figure_db,
-      scsKhz: 30,
+      scsKhz: SCS_DEFAULT_KHZ,
     }),
     [pathsConfig.frequency_hz, pathsConfig.bandwidth_hz, pathsConfig.noise_figure_db, selectedTx],
   );
@@ -1052,8 +1055,8 @@ export default function ChannelPanel() {
   const channelChip = channelLiveRevealed
     ? []
     : [
-        ...(numCfrPoints !== 128 ? ["CFR points"] : []),
-        ...(live.scsKhz !== 30 ? ["SCS (kHz)"] : []),
+        ...(numCfrPoints !== CFR_POINTS_DEFAULT ? ["CFR points"] : []),
+        ...(live.scsKhz !== SCS_DEFAULT_KHZ ? ["SCS (kHz)"] : []),
       ];
 
   // Re-seed the staged values whenever the selected TX changes (so the power

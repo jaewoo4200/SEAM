@@ -59,7 +59,13 @@ export function TabGate(props: { tabs: ResultsTab[]; children: ReactNode }): JSX
  *  `names` defaults to every name of the group; a call site passes a
  *  filtered list when a name's control would not render. Click reveals the
  *  group in place for this session (it does not change the level). */
-export function AdvancedLine(props: { group: AdvancedGroupId; names?: string[] }): JSX.Element | null {
+export function AdvancedLine(props: {
+  group: AdvancedGroupId;
+  names?: string[];
+  /** "menuitem" inside the Actions menu. */
+  role?: "menuitem";
+  disabled?: boolean;
+}): JSX.Element | null {
   const uiLevel = useAppStore((s) => s.uiLevel);
   const revealed = useAppStore((s) => s.revealed[props.group] === true);
   const toggleReveal = useAppStore((s) => s.toggleReveal);
@@ -69,12 +75,14 @@ export function AdvancedLine(props: { group: AdvancedGroupId; names?: string[] }
   return (
     <button
       type="button"
+      role={props.role}
       className="adv-line"
       aria-expanded={revealed}
       title={
         `${names.join(", ")}. Shown for this session; ` +
         "the Basic / Advanced switch in the toolbar shows every option."
       }
+      disabled={props.disabled}
       onClick={() => toggleReveal(props.group)}
     >
       {revealed ? "▾" : "▸"} {advancedLineText(names.length, def.noun)}

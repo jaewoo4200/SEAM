@@ -3873,7 +3873,6 @@ button.picking {
 }
 
 /* UI overhaul: level gates, advanced lines, results tabs, onboarding cards. */
-.ui-gate { /* display is set inline: contents | none */ }
 .adv-line { background: transparent; border: none; padding: 2px 0; margin: 4px 0 0; color: var(--muted);
   font-size: 12px; text-align: left; cursor: pointer; }
 .adv-line:hover { color: var(--accent); }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type { CSSProperties, InputHTMLAttributes, ReactNode } from "react";
 import { useAppStore } from "../store/appStore";
 import { useSectionOpen } from "../utils/sectionOpenMemory";
 import type {
@@ -279,3 +279,13 @@ export function MaterialSelect({
     </span>
   );
 }
+
+/** A borderless glyph button (▸ / ▾ / ×) in a card header: the Getting
+ *  started and Next steps cards. */
+export const GLYPH_BUTTON: CSSProperties = {
+  background: "transparent",
+  border: "none",
+  padding: "0 4px",
+  color: "inherit",
+  cursor: "pointer",
+};
