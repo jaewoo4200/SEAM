@@ -3,7 +3,7 @@
 
 Reads ``docs/guides/<name>.md`` (English) and ``docs/guides/<name>.ko.md``
 (Korean) and writes ``website/en/guides/<name>.html`` and
-``website/ko/guides/<name>.html`` for the eight user guides. The page chrome
+``website/ko/guides/<name>.html`` for the ten user guides. The page chrome
 (head, styles, top bar, footer, theme script) is taken from the committed
 ``website/<lang>/guides/simulation.html``; the side navigation, eyebrow, title,
 description, canonical/hreflang links and previous/next links are rebuilt for
@@ -20,7 +20,8 @@ Conversion rules:
   draws a divider);
 - ``![alt](../images/NN_x.png)`` (+ an optional ``*caption*`` line right under
   it) becomes a ``figure.doc-shot`` pointing at ``../../assets/guides/NN_x.png``;
-  a screenshot missing from ``website/assets/guides/`` is copied there;
+  a screenshot missing from ``<out>/assets/guides/``, or different from the
+  one in ``docs/images/``, is copied there (a re-captured shot is refreshed);
 - links to sibling guides (``x.md`` / ``x.ko.md``) become ``x.html``, other
   repo links point at the file on GitHub (master), external links are kept;
 - headings get GitHub-style ids, so ``#section`` links keep working.
@@ -37,6 +38,7 @@ Usage (from the repo root)::
 from __future__ import annotations
 
 import argparse
+import filecmp
 import html
 import re
 import shutil
@@ -61,14 +63,16 @@ GUIDES: list[tuple[str, dict[str, str]]] = [
     ("simulation", {"en": "Simulating", "ko": "시뮬레이션"}),
     ("trajectory_uav", {"en": "Trajectories & UAVs", "ko": "궤적 & UAV"}),
     ("datasets_export", {"en": "ML datasets & exports", "ko": "ML 데이터셋 & 내보내기"}),
+    ("sensing_quickstart", {"en": "Sensing in 10 minutes", "ko": "10분 sensing"}),
     ("sensing", {"en": "Radar sensing & ISAC", "ko": "레이더 센싱 & ISAC"}),
     ("playback_dashboard", {"en": "Multimodal playback", "ko": "멀티모달 재생"}),
+    ("going_further", {"en": "Going further", "ko": "더 나아가기"}),
 ]
 GUIDE_NAMES = [name for name, _ in GUIDES]
 
 DESCRIPTIONS: dict[tuple[str, str], str] = {
-    ("getting_started", "en"): "From first launch to a full tour of the SEAM Studio window — the toolbar, the five mode tabs, the scene tree, the inspector, and the dockable panels — all on the built-in Mock backend.",
-    ("getting_started", "ko"): "설치 직후 첫 실행부터 툴바, 다섯 가지 모드 탭, 씬 트리, 인스펙터, 도킹 패널까지 내장 Mock 백엔드만으로 SEAM Studio 화면을 한 바퀴 둘러보는 가이드입니다.",
+    ("getting_started", "en"): "Your first 10 minutes on the Starter scene in Basic: select an object, assign a material, simulate paths and a radio map, analyze a link, make the receiver move and import your own scene.",
+    ("getting_started", "ko"): "Basic 수준에서 Starter 씬으로 처음 10분: 객체 선택, 재질 지정, 경로와 radio map 시뮬레이션, 링크 분석, 수신기 이동, 내 씬 가져오기까지.",
     ("scene_import", "en"): "How to import Mitsuba/Sionna XML scenes, build outdoor scenes from OpenStreetMap areas, and load devices and UE routes from JSON in SEAM Studio.",
     ("scene_import", "ko"): "SEAM Studio에서 Mitsuba/Sionna XML 씬을 불러오고, OpenStreetMap 영역으로 실외 씬을 만들고, JSON으로 디바이스와 UE 경로를 추가하는 방법을 안내합니다.",
     ("materials_and_ai", "en"): "How to assign RF materials from the library, validate scene readiness, and use AI-assisted suggestions to turn visual geometry into a simulatable digital twin in SEAM Studio.",
@@ -82,6 +86,10 @@ DESCRIPTIONS: dict[tuple[str, str], str] = {
     ("sensing", "en"): "Radar sensing in SEAM Studio: RCS targets, echo solves with Doppler, ISAC over time with EKF tracking, beam trade-offs, sensing coverage maps, Pd/Pfa detectors, and labeled sensing datasets.",
     ("sensing", "ko"): "SEAM Studio의 레이더 센싱 가이드: RCS 타깃, 도플러를 포함한 에코 솔브, EKF 추적이 들어간 시간축 ISAC, 빔 트레이드오프, 센싱 커버리지 맵, Pd/Pfa 검출기, 라벨이 붙은 센싱 데이터셋.",
     ("playback_dashboard", "en"): "Replay a recorded drive or flight (camera, LiDAR, measured beam power, UE pose) frame by frame against the SEAM Studio digital twin, with beam curves, KPIs and the measured beam lobe side by side.",
+    ("sensing_quickstart", "en"): "Sensing in 10 minutes: one monostatic sensing run on the Sample Demo in Advanced, and where the sensing reference goes deeper.",
+    ("sensing_quickstart", "ko"): "10분 sensing: Advanced 수준에서 Sample Demo로 monostatic sensing을 한 번 실행하고, 더 깊은 내용은 sensing 레퍼런스로 이어집니다.",
+    ("going_further", "en"): "Going further: the optional knobs, stored configs, theory notes and the programmatic API that the tutorial leaves out.",
+    ("going_further", "ko"): "더 나아가기: 튜토리얼에서 뺀 선택 설정, 저장된 config, 이론 설명, programmatic API.",
     ("playback_dashboard", "ko"): "실제 주행·비행 기록(카메라, LiDAR, 실측 빔 파워, UE 자세)을 SEAM Studio 디지털 트윈과 프레임 단위로 나란히 재생하고, 빔 곡선·KPI·실측 빔 로브로 비교하는 방법을 안내합니다.",
 }
 
@@ -607,12 +615,13 @@ def main() -> int:
 
     for image in sorted(images):
         src = DOCS_IMAGES / image
-        if (WEBSITE / "assets" / "guides" / image).exists():
-            continue
         if not src.exists():
             problems.append(f"image missing from docs/images: {image}")
             continue
         dest = out_root / "assets" / "guides" / image
+        # A re-captured screenshot keeps its name: compare bytes, not existence.
+        if dest.exists() and filecmp.cmp(src, dest, shallow=False):
+            continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
         print(f"copied screenshot {image} -> {dest}")
