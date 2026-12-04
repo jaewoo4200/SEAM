@@ -14,7 +14,7 @@ import { createElement } from "react";
 
 import { useAppStore } from "../store/appStore";
 import type { AppState } from "../store/appStore";
-import MotionCard, { MotionGate, RouteRow } from "../components/MotionCard";
+import MotionCard, { MotionGate, RouteRow, Transport, focusAfterClear } from "../components/MotionCard";
 import type { Actor, Device, DeviceRoute, Scene, ScenarioResultSet } from "../types/api";
 import type { ResultsTab, UiLevel } from "../uiPrefs";
 import { markup } from "./renderMarkup";
@@ -318,7 +318,8 @@ test("a scenario that owns the viewport gets a transport without a timer, and Cl
   } as unknown as ScenarioResultSet;
   on("basic", "motion", { scenario, showScenario: true, scenarioFrame: 1 });
   const html = markup(MotionCard, {});
-  assert.match(html, /<button type="button" title="Play">▶<\/button>/);
+  // The glyph button is named Play / Pause for assistive technology.
+  assert.match(html, /<button type="button" title="Play" aria-label="Play">▶<\/button>/);
   assert.match(html, /<input type="range" min="0" max="2" step="1" aria-label="Frame" value="1"\/>/);
   assert.match(html, />2 \/ 3</);
   assert.match(html, /<button type="button">Clear<\/button>/);
@@ -326,11 +327,51 @@ test("a scenario that owns the viewport gets a transport without a timer, and Cl
   assert.match(html, /<td class="mono">-70\.0<\/td>/);
   const src = readFileSync(join(SRC, "components", "MotionCard.tsx"), "utf8");
   assert.doesNotMatch(src, /setInterval|setTimeout/, "the classic cards own the playback timers");
-  assert.match(src, /focusAfterClear\(\);\s*removeScenario\(\);/);
-  assert.match(src, /focusAfterClear\(\);\s*removeTrajectory\(\);/);
+  // Both transports hand their remove action to the one Transport, whose
+  // Clear moves focus first (behaviour: the Transport tests below).
+  assert.match(src, /onBeforeClear=\{onBeforeClear\}\s*onClear=\{removeScenario\}/);
+  assert.match(src, /onBeforeClear=\{onBeforeClear\}\s*onClear=\{removeTrajectory\}/);
   // Not owning the viewport (playback hidden): no transport.
   on("basic", "motion", { scenario, showScenario: false });
   assert.doesNotMatch(markup(MotionCard, {}), /Link metrics/);
+});
+
+/** A fake focusable control that records focus calls. */
+function focusable(name: string, disabled: boolean, log: string[]) {
+  return { disabled, focus: () => void log.push(name) };
+}
+
+test("Clear focuses the Simulate button, else the What moves? heading", () => {
+  const log: string[] = [];
+  focusAfterClear(focusable("run", false, log), focusable("heading", false, log));
+  assert.deepEqual(log, ["run"]);
+  focusAfterClear(focusable("run", true, log), focusable("heading", false, log));
+  assert.deepEqual(log, ["run", "heading"], "a disabled run button does not take focus");
+  focusAfterClear(null, focusable("heading", false, log));
+  assert.deepEqual(log, ["run", "heading", "heading"], "no run button (nothing ticked)");
+});
+
+test("the Transport's Clear moves focus before it removes the result", () => {
+  // Drive the rendered element's handlers (no DOM): Play is the first child
+  // of the transport row, Clear the last.
+  const calls: string[] = [];
+  const el = Transport({
+    playing: false,
+    frame: 2,
+    last: 2,
+    onPlaying: (p) => calls.push(`playing:${p}`),
+    onFrame: (f) => calls.push(`frame:${f}`),
+    onBeforeClear: () => calls.push("focus"),
+    onClear: () => calls.push("remove"),
+  });
+  type Kid = { props: { onClick?: () => void; children?: unknown } };
+  const kids = (el.props as { children: Kid[] }).children;
+  const clear = kids[kids.length - 1];
+  assert.equal(clear.props.children, "Clear");
+  clear.props.onClick?.();
+  assert.deepEqual(calls, ["focus", "remove"]);
+  kids[0].props.onClick?.();
+  assert.deepEqual(calls.slice(2), ["frame:0", "playing:true"], "Play at the last frame restarts from frame 0");
 });
 
 test("App puts the gated Motion card first in the tab panel", () => {

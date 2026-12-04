@@ -87,13 +87,7 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
 
   const runRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  /** Clear removes the transport: focus the Simulate button first, else the
-   *  What moves? heading (blueprint 1.5). */
-  const focusAfterClear = () => {
-    const run = runRef.current;
-    if (run && !run.disabled) run.focus({ preventScroll: true });
-    else headingRef.current?.focus({ preventScroll: true });
-  };
+  const beforeClear = () => focusAfterClear(runRef.current, headingRef.current);
 
   const toggle = (id: string, on: boolean) =>
     setUnchecked((prev) => {
@@ -212,7 +206,7 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
         </div>
       )}
       {plan.kind === "blocked" && plan.reason !== "nothing" && <p className="hint">{blockedHint(plan.reason)}</p>}
-      <MotionTransport onBeforeClear={focusAfterClear} />
+      <MotionTransport onBeforeClear={beforeClear} />
       {classicShown && (
         <p className="hint">
           This card runs without the Scenario playback card&apos;s Sensing (ISAC) and Receiver motion choices; use
@@ -335,6 +329,76 @@ function MotionTransport({ onBeforeClear }: { onBeforeClear: () => void }) {
   return null;
 }
 
+/** The element-like part of a control that can take focus (fakes in tests). */
+export interface FocusableLike {
+  readonly disabled?: boolean;
+  focus(opts?: FocusOptions): void;
+}
+
+/** Clear removes the transport: focus goes to the Simulate button first,
+ *  else to the What moves? heading, before the transport disappears. */
+export function focusAfterClear(run: FocusableLike | null, heading: FocusableLike | null): void {
+  if (run && !run.disabled) run.focus({ preventScroll: true });
+  else heading?.focus({ preventScroll: true });
+}
+
+/** Play / pause, frame slider, frame count and Clear. `onClear` runs after
+ *  `onBeforeClear` has moved focus to a control that stays. */
+export function Transport({
+  playing,
+  frame,
+  last,
+  onPlaying,
+  onFrame,
+  onBeforeClear,
+  onClear,
+}: {
+  playing: boolean;
+  frame: number;
+  last: number;
+  onPlaying: (playing: boolean) => void;
+  onFrame: (frame: number) => void;
+  onBeforeClear: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="traj-transport">
+      <button
+        type="button"
+        title={playing ? "Pause" : "Play"}
+        aria-label={playing ? "Pause" : "Play"}
+        onClick={() => {
+          if (frame >= last && !playing) onFrame(0);
+          onPlaying(!playing);
+        }}
+      >
+        {playing ? "⏸" : "▶"}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={last}
+        step={1}
+        aria-label="Frame"
+        value={frame}
+        onChange={(e) => onFrame(Number(e.target.value))}
+      />
+      <span className="mono traj-frame-num">
+        {frame + 1} / {last + 1}
+      </span>
+      <button
+        type="button"
+        onClick={() => {
+          onBeforeClear();
+          onClear();
+        }}
+      >
+        Clear
+      </button>
+    </div>
+  );
+}
+
 function ScenarioTransport({ onBeforeClear }: { onBeforeClear: () => void }) {
   const scenario = useAppStore((s) => s.scenario);
   const frame = useAppStore((s) => s.scenarioFrame);
@@ -345,42 +409,17 @@ function ScenarioTransport({ onBeforeClear }: { onBeforeClear: () => void }) {
   if (!scenario || scenario.frames.length === 0) return null;
   const last = scenario.frames.length - 1;
   const i = Math.min(frame, last);
-  const focusAfterClear = onBeforeClear;
   return (
     <div className="traj-playback">
-      <div className="traj-transport">
-        <button
-          type="button"
-          title={playing ? "Pause" : "Play"}
-          onClick={() => {
-            if (i >= last && !playing) setFrame(0);
-            setPlaying(!playing);
-          }}
-        >
-          {playing ? "⏸" : "▶"}
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={last}
-          step={1}
-          aria-label="Frame"
-          value={i}
-          onChange={(e) => setFrame(Number(e.target.value))}
-        />
-        <span className="mono traj-frame-num">
-          {i + 1} / {last + 1}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            focusAfterClear();
-            removeScenario();
-          }}
-        >
-          Clear
-        </button>
-      </div>
+      <Transport
+        playing={playing}
+        frame={i}
+        last={last}
+        onPlaying={setPlaying}
+        onFrame={setFrame}
+        onBeforeClear={onBeforeClear}
+        onClear={removeScenario}
+      />
       <h4>Link metrics</h4>
       <LinkMetricsTable links={scenario.frames[i].links} />
     </div>
@@ -398,42 +437,17 @@ function TrajectoryTransport({ onBeforeClear }: { onBeforeClear: () => void }) {
   if (!trajectory || trajectory.samples.length === 0) return null;
   const last = Math.max(0, trajectorySteps(trajectory) - 1);
   const i = Math.min(frame, last);
-  const focusAfterClear = onBeforeClear;
   return (
     <div className="traj-playback">
-      <div className="traj-transport">
-        <button
-          type="button"
-          title={playing ? "Pause" : "Play"}
-          onClick={() => {
-            if (i >= last && !playing) setFrame(0);
-            setPlaying(!playing);
-          }}
-        >
-          {playing ? "⏸" : "▶"}
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={last}
-          step={1}
-          aria-label="Frame"
-          value={i}
-          onChange={(e) => setFrame(Number(e.target.value))}
-        />
-        <span className="mono traj-frame-num">
-          {i + 1} / {last + 1}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            focusAfterClear();
-            removeTrajectory();
-          }}
-        >
-          Clear
-        </button>
-      </div>
+      <Transport
+        playing={playing}
+        frame={i}
+        last={last}
+        onPlaying={setPlaying}
+        onFrame={setFrame}
+        onBeforeClear={onBeforeClear}
+        onClear={removeTrajectory}
+      />
       {trajectoryUeIds(trajectory).map((ue) => {
         const samples = samplesForUe(trajectory, ue);
         const s = samples[Math.max(0, Math.min(samples.length - 1, ueFrames[ue] ?? frame))];
