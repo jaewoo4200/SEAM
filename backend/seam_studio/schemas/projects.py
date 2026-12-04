@@ -25,7 +25,10 @@ class ProjectCreateRequest(StrictModel):
     project_id: Optional[str] = Field(default=None, pattern=r"^[a-z0-9_\-]+$")
     # "demo" generates the Sample Demo content (toy urban scene + TX/RX +
     # actors) programmatically — how a pip install gets its first project.
-    template: Literal["empty", "demo"] = "empty"
+    # "starter" generates the Starter (1 TX · 1 RX): the Sample Demo's
+    # geometry with tx_001, rx_001, car_001, the default config and every
+    # mesh prim given an RF material (default project_id "starter").
+    template: Literal["empty", "demo", "starter"] = "empty"
 
 
 class HealthBackendStatus(StrictModel):

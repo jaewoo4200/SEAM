@@ -8859,7 +8859,8 @@
             "default": "empty",
             "enum": [
               "empty",
-              "demo"
+              "demo",
+              "starter"
             ],
             "title": "Template",
             "type": "string"
@@ -15424,7 +15425,7 @@
         ]
       },
       "post": {
-        "description": "Create a new project folder under the first configured project root.\n\n``template=\"demo\"`` generates the Sample Demo content (toy urban scene\nGLB, a rooftop TX and two street-mast TXs, each with a co-located sensing\nRX, a street RX, car + pedestrian actors, a drone sensing target, and the\n3.5 GHz ``sensing_fr1`` config next to the 28 GHz default) programmatically\n— this is how a pip install gets its first project without shipping\nbinary assets. Pass ``project_id`` (e.g. ``sample_demo_v2``) to create a\nfresh demo next to an existing one.",
+        "description": "Create a new project folder under the first configured project root.\n\n``template=\"demo\"`` generates the Sample Demo content (toy urban scene\nGLB, a rooftop TX and two street-mast TXs, each with a co-located sensing\nRX, a street RX, car + pedestrian actors, a drone sensing target, and the\n3.5 GHz ``sensing_fr1`` config next to the 28 GHz default) programmatically\n— this is how a pip install gets its first project without shipping\nbinary assets. Pass ``project_id`` (e.g. ``sample_demo_v2``) to create a\nfresh demo next to an existing one.\n\n``template=\"starter\"`` generates the Starter (1 TX · 1 RX): the same\ngeometry with only ``tx_001``, ``rx_001``, the car and the ``default``\nconfig, and every mesh prim given an RF material, so a first solve shows\none link. Its default ``project_id`` is ``starter``.",
         "operationId": "create_project_api_projects_post",
         "requestBody": {
           "content": {
