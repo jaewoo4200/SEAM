@@ -18,7 +18,8 @@ import type { AdvancedGroupId } from "../advancedGroups";
 import type { ResultsTab } from "../uiPrefs";
 import { PanelVisibleContext, usePanelVisible } from "./panelVisibility";
 
-function Gate({ id, shown, children }: { id?: string; shown: boolean; children: ReactNode }) {
+/** The one-div gate every level and tab gate renders (exported for MotionGate). */
+export function Gate({ id, shown, children }: { id?: string; shown: boolean; children: ReactNode }) {
   const parentVisible = usePanelVisible();
   return (
     <div className="ui-gate" id={id} style={shown ? { display: "contents" } : { display: "none" }}>

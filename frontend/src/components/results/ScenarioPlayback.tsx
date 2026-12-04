@@ -4,7 +4,7 @@ import type { LinkMetrics, ScenarioResultSet } from "../../types/api";
 import { scenarioSensingSummary } from "../../utils/scenarioSensing";
 import { ScenarioSensingBlock } from "./scenarioSensingReadout";
 
-function LinkMetricsTable({ links }: { links: LinkMetrics[] }) {
+export function LinkMetricsTable({ links }: { links: LinkMetrics[] }) {
   const fmt = (v: number | null, digits = 1) => (v === null ? "—" : v.toFixed(digits));
   if (links.length === 0) return <p className="hint">No links this frame.</p>;
   // Show "SINR" once any link carries co-channel interference from another TX,

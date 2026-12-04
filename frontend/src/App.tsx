@@ -14,6 +14,7 @@ import AISuggestionPanel from "./components/AISuggestionPanel";
 import ResultExplorer from "./components/ResultExplorer";
 import SolverControls from "./components/SolverControls";
 import ResultsTabs from "./components/ResultsTabs";
+import MotionCard, { MotionGate } from "./components/MotionCard";
 import { FloatingLayer, PanelHost } from "./components/PanelHost";
 import {
   DIALOG_OPEN_SELECTOR,
@@ -182,6 +183,11 @@ export default function App() {
             aria-labelledby={`results-tab-${resultsTab}`}
             className="results-tabpanel"
           >
+            {/* Stage 6: the Motion tab's first card; also on All in Basic,
+                never on All in Advanced (the v0.1.19 column). */}
+            <MotionGate>
+              <MotionCard key={`mc-${projectId}`} />
+            </MotionGate>
             <SolverControls key={`sc-${projectId}`} />
             <ResultExplorer key={`re-${projectId}`} />
           </div>

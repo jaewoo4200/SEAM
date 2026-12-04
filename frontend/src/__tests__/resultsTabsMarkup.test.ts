@@ -78,7 +78,7 @@ test("App renders the strip and a tabpanel around the Results column, PanelHost 
   const app = readFileSync(join(SRC, "App.tsx"), "utf8");
   assert.match(
     app,
-    /<ResultsTabs \/>\s*<div\s+id="results-tabpanel"\s+role="tabpanel"\s+aria-labelledby=\{`results-tab-\$\{resultsTab\}`\}\s+className="results-tabpanel"\s*>\s*<SolverControls key=\{`sc-\$\{projectId\}`\} \/>\s*<ResultExplorer key=\{`re-\$\{projectId\}`\} \/>\s*<\/div>/,
+    /<ResultsTabs \/>\s*<div\s+id="results-tabpanel"\s+role="tabpanel"\s+aria-labelledby=\{`results-tab-\$\{resultsTab\}`\}\s+className="results-tabpanel"\s*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<MotionGate>\s*<MotionCard key=\{`mc-\$\{projectId\}`\} \/>\s*<\/MotionGate>\s*<SolverControls key=\{`sc-\$\{projectId\}`\} \/>\s*<ResultExplorer key=\{`re-\$\{projectId\}`\} \/>\s*<\/div>/,
   );
   // The right-docked cards keep their parent: the aside, after {rightPanel}.
   assert.match(app, /\{rightPanel\}[\s\S]*?<PanelHost side="right" \/>\s*<\/aside>/);
