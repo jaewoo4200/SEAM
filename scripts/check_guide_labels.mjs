@@ -43,6 +43,17 @@
 // temporary-real-mismatch (a real label the guide gets wrong; needs a note;
 // must end empty once the guides are fixed).
 //
+// Level warning (non-fatal): a guide whose lead begins "**Level: Basic.**"
+// (KO "**수준: Basic.**") must not send a reader to a control that Basic
+// hides without saying so. The names Basic hides are read from the `names:`
+// arrays of frontend/src/advancedGroups.ts (regex over the file text, no TS
+// execution). A bold label equal to such a name prints
+//   file:line: warning: **label** is Advanced-only but the paragraph is not marked Advanced
+// unless its paragraph (a block between blank lines) contains the word
+// "Advanced". A section can set its own level: a "**Level: Advanced.**" lead
+// after a heading applies until the next heading of the same or a higher
+// rank. Warnings never change the exit code.
+//
 // Exit codes: 0 all labels found; 1 a label is missing or an allowlist entry
 // is stale (matches nothing); 2 the check could not run (typescript not
 // installed, unreadable or invalid allowlist).
@@ -55,6 +66,7 @@ import { fileURLToPath } from "node:url";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FRONTEND_SRC = path.join(REPO, "frontend", "src");
 const ALLOWLIST_PATH = path.join(REPO, "scripts", "guide_label_allowlist.json");
+const ADVANCED_GROUPS_PATH = path.join(FRONTEND_SRC, "advancedGroups.ts");
 
 // Reason classes an allowlist entry may use. "temporary-real-mismatch" holds
 // labels that ARE meant as UI labels but do not match the UI today; it is a
@@ -254,12 +266,10 @@ function listGuides(docsRoot) {
   return files;
 }
 
-// Yields { line, text } for every bold span outside fenced code. A span may
-// wrap onto the next line of its paragraph (never across a blank line); its
-// line is the line it starts on.
-function* boldSpans(markdown) {
+// The guide's lines with fenced code blanked (line numbers kept).
+function linesOutsideFences(markdown) {
   let fence = null;
-  const lines = markdown.split(/\r?\n/).map((line) => {
+  return markdown.split(/\r?\n/).map((line) => {
     const opener = line.match(/^\s*(```+|~~~+)/);
     if (fence) {
       if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length) fence = null;
@@ -271,6 +281,13 @@ function* boldSpans(markdown) {
     }
     return line;
   });
+}
+
+// Yields { line, text } for every bold span outside fenced code. A span may
+// wrap onto the next line of its paragraph (never across a blank line); its
+// line is the line it starts on.
+function* boldSpans(markdown) {
+  const lines = linesOutsideFences(markdown);
   // An inline code span that holds "**" (`**bold**` written literally, `2**3`)
   // is blanked, keeping newlines; "**`⤓ Import JSON`**" (code inside bold) stays.
   const text = lines
@@ -394,6 +411,78 @@ function closestUiString(corpus, part) {
   return best;
 }
 
+// ---------------------------------------------------------------- level warning
+
+// The names Basic hides: every string of every `names: [ ... ]` array in
+// advancedGroups.ts, with `...CONST` spreads resolved to `const CONST = [ ... ]`
+// of the same file. Lower-cased. Null when the file is missing (the warning is
+// then skipped with a note).
+function loadAdvancedNames() {
+  let text;
+  try {
+    text = fs.readFileSync(ADVANCED_GROUPS_PATH, "utf8");
+  } catch {
+    return null;
+  }
+  text = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+  const strings = (body) => [...body.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
+  const consts = new Map();
+  for (const m of text.matchAll(/const\s+([A-Z_][A-Z0-9_]*)\s*=\s*\[([\s\S]*?)\]/g)) consts.set(m[1], m[2]);
+  const names = new Set();
+  for (const m of text.matchAll(/names:\s*\[([\s\S]*?)\]/g)) {
+    for (const s of strings(m[1])) names.add(s.toLowerCase());
+    for (const spread of m[1].matchAll(/\.\.\.([A-Z_][A-Z0-9_]*)/g)) {
+      for (const s of strings(consts.get(spread[1]) ?? "")) names.add(s.toLowerCase());
+    }
+  }
+  return names;
+}
+
+const LEVEL_LEAD_RE = /^\s*(?:[-*]\s+|>\s*)?\*\*(?:Level|수준): (Basic|Advanced)\.\*\*/;
+
+// Per line (1-based index): { level: "basic" | "advanced" | null, marked }
+// where `marked` says the line's paragraph contains the word "Advanced".
+function levelMap(markdown) {
+  const lines = linesOutsideFences(markdown);
+  const out = new Array(lines.length + 1);
+  let guideLevel = null;
+  let headingDepth = 0; // depth of the last heading (0 = before any "##")
+  const sections = []; // { depth, level } set by a "**Level: …**" lead after a heading
+  let i = 0;
+  while (i < lines.length) {
+    const heading = lines[i].match(/^(#{1,6})\s/);
+    if (heading) {
+      const depth = heading[1].length;
+      if (depth >= 2) {
+        while (sections.length && sections[sections.length - 1].depth >= depth) sections.pop();
+        headingDepth = depth;
+      }
+      out[i + 1] = { level: sections.at(-1)?.level ?? guideLevel, marked: false };
+      i++;
+      continue;
+    }
+    if (lines[i].trim() === "") {
+      out[i + 1] = { level: sections.at(-1)?.level ?? guideLevel, marked: false };
+      i++;
+      continue;
+    }
+    let end = i;
+    while (end < lines.length && lines[end].trim() !== "" && !/^#{1,6}\s/.test(lines[end])) end++;
+    const block = lines.slice(i, end);
+    const lead = block[0].match(LEVEL_LEAD_RE);
+    if (lead) {
+      const level = lead[1].toLowerCase();
+      if (headingDepth < 2 && guideLevel === null) guideLevel = level;
+      else if (headingDepth >= 2) sections.push({ depth: headingDepth, level });
+    }
+    const marked = /\bAdvanced\b/.test(block.join(" "));
+    const level = sections.at(-1)?.level ?? guideLevel;
+    for (let k = i; k < end; k++) out[k + 1] = { level, marked };
+    i = end;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- allowlist
 
 function loadAllowlist() {
@@ -456,16 +545,26 @@ function main() {
   const guides = args.guides.length ? args.guides : listGuides(docsRoot);
   if (guides.length === 0) fail(`no guides found under ${docsRoot}.`);
 
+  const advancedNames = loadAdvancedNames();
   const stats = { spans: 0, skipped: 0, parts: 0, found: 0, allowlisted: 0 };
   const misses = [];
+  const warnings = [];
   for (const file of guides) {
     const markdown = fs.readFileSync(path.join(docsRoot, file), "utf8");
+    const levels = advancedNames ? levelMap(markdown) : null;
     for (const span of boldSpans(markdown)) {
       stats.spans++;
       const label = normaliseLabel(span.text);
       if (!label || skipReason(label)) {
         stats.skipped++;
         continue;
+      }
+      const where = levels?.[span.line];
+      if (where && where.level === "basic" && !where.marked) {
+        const candidates = new Set([label, ...label.split(SPLIT_RE).map((p) => p.trim())]);
+        for (const c of candidates) {
+          if (c && advancedNames.has(c.toLowerCase())) warnings.push({ file, line: span.line, part: c });
+        }
       }
       // A label that the UI renders whole (e.g. "Width (m, E–W)") is not split.
       // Safe because corpus patterns have no wildcard at either end and no
@@ -504,11 +603,22 @@ function main() {
     const why = scanned.has(e.file) ? "no unmatched bold label uses it" : "that guide does not exist";
     console.log(`scripts/guide_label_allowlist.json: stale entry "${e.label}" for ${e.file} (${e.reason}): ${why}; remove it.`);
   }
+  for (const w of warnings) {
+    console.log(`${w.file}:${w.line}: warning: **${w.part}** is Advanced-only but the paragraph is not marked Advanced`);
+  }
   console.log(
     `check_guide_labels: ${guides.length} guides, ${stats.spans} bold spans (${stats.skipped} skipped by rule), ` +
       `${stats.parts} labels: ${stats.found} found in frontend/src, ${stats.allowlisted} allowlisted, ` +
       `${misses.length} missing; ${stale.length} stale allowlist entries.`,
   );
+  if (advancedNames === null) {
+    console.log(`check_guide_labels: note: ${path.relative(REPO, ADVANCED_GROUPS_PATH)} not found; level warnings skipped.`);
+  } else {
+    console.log(
+      `check_guide_labels: ${warnings.length} level warning(s) (non-fatal): a Level: Basic. guide bolds a control ` +
+        "Basic hides; say \"switch to Advanced\" in that paragraph or mark the section **Level: Advanced.**",
+    );
+  }
   // Non-fatal reminder: this class is a to-do list for the guides.
   const pending = [...allowlist.values()].filter((e) => e.reason === "temporary-real-mismatch" && (fullRepoRun || scanned.has(e.file)));
   if (pending.length) {
