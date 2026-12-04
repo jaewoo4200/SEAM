@@ -12,12 +12,13 @@ import { useAppStore } from "../store/appStore";
 import { Collapsible } from "./common";
 import MotionPathEditor from "./MotionPathEditor";
 import type { Device, DeviceRoute, Scene, SceneBounds, Vec3 } from "../types/api";
+import type { UiLevel } from "../uiPrefs";
 import { routeBlockedReason, routeInsertRow, routeWaypointWarnings } from "../utils/deviceRoute";
 import {
   DEFAULT_ROUTE_HEIGHT_M,
   commitInProject,
   FIXED_TEXT,
-  PREVIEW_HINT,
+  previewHint,
   ROUTE_SECTION_TITLE,
   orientationNote,
   previewAdvance,
@@ -51,6 +52,8 @@ export interface RouteSectionProps {
   onPlay: () => void;
   onPause: () => void;
   onScrub: (timeS: number) => void;
+  /** The level the preview hint names a place for (rename 10); default Advanced. */
+  uiLevel?: UiLevel;
 }
 
 export function RouteSectionView(p: RouteSectionProps) {
@@ -156,7 +159,7 @@ export function RouteSectionView(p: RouteSectionProps) {
           {t.toFixed(1)} / {span.toFixed(1)} s
         </span>
       </div>
-      <p className="hint">{PREVIEW_HINT}</p>
+      <p className="hint">{previewHint(p.uiLevel ?? "advanced")}</p>
       <div className="panel-actions" style={{ marginTop: 6 }}>
         <button
           disabled={p.disabled}
@@ -197,6 +200,7 @@ export default function DeviceRouteSection({ device }: { device: Device }) {
   const requestPick = useAppStore((s) => s.requestPick);
   const selectDevice = useAppStore((s) => s.selectDevice);
   const projectId = useAppStore((s) => s.projectId);
+  const uiLevel = useAppStore((s) => s.uiLevel);
   const [heightM, setHeightM] = useState(String(DEFAULT_ROUTE_HEIGHT_M));
   const [playing, setPlaying] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -276,6 +280,7 @@ export default function DeviceRouteSection({ device }: { device: Device }) {
   return (
     <Collapsible title={ROUTE_SECTION_TITLE} defaultOpen rememberAs="inspector.route" meta={meta}>
       <RouteSectionView
+        uiLevel={uiLevel}
         device={device}
         scene={scene}
         bounds={bounds}

@@ -13,6 +13,7 @@ import { useMemo, useRef, useState } from "react";
 import { useAppStore } from "../store/appStore";
 import { StaleChip } from "./ResultExplorer";
 import { PATH_COLORS } from "./common";
+import { metricsTrajectoryHint } from "../utils/levelCopy";
 import {
   BarChart,
   LineChart,
@@ -292,6 +293,8 @@ function EmptyFigure({ title, hint }: { title: string; hint: string }) {
 
 export default function MetricsPanel() {
   const r = useAppStore((s) => s.channelResult);
+  // The empty trajectory figure names where to run one (rename 2).
+  const uiLevel = useAppStore((s) => s.uiLevel);
   const trajectory = useAppStore((s) => s.trajectory);
   const scenario = useAppStore((s) => s.scenario);
   // Which UE's handover to show (multi-UE runs); null = the primary UE.
@@ -727,7 +730,7 @@ export default function MetricsPanel() {
       ) : (
         <EmptyFigure
           title="Trajectory time series"
-          hint="Simulate a trajectory (Trajectory panel) to plot RSS / SNR / delay spread over time."
+          hint={metricsTrajectoryHint(uiLevel)}
         />
       )}
 

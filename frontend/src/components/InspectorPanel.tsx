@@ -26,6 +26,7 @@ import {
 } from "../sensingDefaults";
 import { DEFAULT_SPEED_M_S_BY_KIND } from "../actorDefaults";
 import { rcsLabel } from "../utils/rcsLabel";
+import { actorFlightHint } from "../utils/levelCopy";
 import type {
   Actor,
   ActorTrajectory,
@@ -1040,6 +1041,8 @@ function ActorTrajectoryEditor({ actor }: { actor: Actor }) {
   const setHighlightedWaypoint = useAppStore((s) => s.setHighlightedWaypoint);
   const simulateTrajectory = useAppStore((s) => s.simulateTrajectory);
   const scene = useAppStore((s) => s.scene);
+  // The hint under the flight button names where the run plays (rename 1).
+  const uiLevel = useAppStore((s) => s.uiLevel);
   const disabled = busy !== null;
   // First attached RX = the UE this actor carries; enables "simulate paths
   // along this flight path" straight from the actor.
@@ -1288,7 +1291,7 @@ function ActorTrajectoryEditor({ actor }: { actor: Actor }) {
             </button>
           </div>
           <p className="hint" style={{ marginTop: 6 }}>
-            Animates in Results → Scenario playback.
+            {actorFlightHint(uiLevel)}
           </p>
           <label
             className="solver-field"

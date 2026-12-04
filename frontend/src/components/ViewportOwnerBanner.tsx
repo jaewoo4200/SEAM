@@ -16,6 +16,7 @@ import { drivenLine, ownerFromState, ownerLabel, ownerPanel } from "../utils/vie
 import type { OwnerState, ViewportOwner } from "../utils/viewportOwner";
 import { pickBannerPlacement, pickBannerStyle } from "../utils/pickBannerLayout";
 import { tabForOwner } from "../resultsTabs";
+import type { UiLevel } from "../uiPrefs";
 import type { PickBannerPlacement } from "../utils/pickBannerLayout";
 
 const VISUAL_TIP = "Moving or editing a device ends this view (Auto update).";
@@ -83,11 +84,13 @@ export interface OwnerBannerViewProps {
   /** The viewport settings panel or the shortcut legend is open at the same
    *  top-left anchor: sit to the right of it. */
   besidePanel?: boolean;
+  /** The level the panel reference names a place for (rename 9); default Advanced. */
+  level?: UiLevel;
 }
 
 export function OwnerBannerView(p: OwnerBannerViewProps) {
   const isScene = p.owner.kind === "scene";
-  const panel = ownerPanel(p.owner);
+  const panel = ownerPanel(p.owner, p.level);
   return (
     <div
       className={"owner-banner" + (isScene ? " muted" : "") + (p.besidePanel ? " beside-panel" : "")}
@@ -191,6 +194,7 @@ export default function ViewportOwnerBanner({
   const finishPick = useAppStore((s) => s.finishPick);
   const cancelPick = useAppStore((s) => s.cancelPick);
   const backToScene = useAppStore((s) => s.backToScene);
+  const uiLevel = useAppStore((s) => s.uiLevel);
   const st = useAppStore(useShallow(ownerStateOf));
   if (pick) {
     return (
@@ -217,6 +221,7 @@ export default function ViewportOwnerBanner({
       onBackToScene={backToScene}
       onOpenResults={() => openResultsFor(chipOwner)}
       besidePanel={besidePanel}
+      level={uiLevel}
     />
   );
 }

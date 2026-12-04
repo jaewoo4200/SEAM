@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import { Collapsible } from "../common";
 import { formatBytes } from "./shared";
 import { Advanced, AdvancedLine } from "../Advanced";
+import { exportsEmptyHint } from "../../utils/levelCopy";
 
 /** True when a path is absolute (outside the project dir), so we can't link it
  *  through the project asset endpoint: leading POSIX slash, Windows drive
@@ -140,18 +141,8 @@ export function ExportsSection() {
     >
       {ready === 0 && (
         <p className="hint" style={{ margin: "0 0 4px" }}>
-          {!sensingActionShown ? (
-            // Basic hides the Sensing dataset action (rename 11).
-            <>
-              Run Export RFData or Channel dataset (.npz) from Actions ▾; the
-              exported files are listed here.
-            </>
-          ) : (
-            <>
-              Run Export RFData, Channel dataset (.npz) or Sensing dataset (.npz) from Actions ▾; the
-              exported files are listed here.
-            </>
-          )}
+          {/* Basic hides the Sensing dataset action (rename 11). */}
+          {exportsEmptyHint(sensingActionShown)}
         </p>
       )}
       <RfdataExportRow />

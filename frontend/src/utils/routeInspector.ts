@@ -4,6 +4,7 @@
  * DOM- and store-free so node tests can pin the texts and the rules.
  */
 import type { Actor, Device, DeviceRoute, MotionMode, Scene, Vec3 } from "../types/api";
+import type { UiLevel } from "../uiPrefs";
 import {
   MOTION_MODE_LABEL,
   actorFlightRequest,
@@ -31,6 +32,14 @@ export const START_ROW_HINT =
 export const MIN_ROWS_HINT = "A route needs at least 2 points. Use Remove route to make the receiver fixed.";
 export const PREVIEW_HINT =
   "Preview moves the marker only. For rays along the route use Results › UE trajectory.";
+
+/** The preview hint per level (rename 10): Basic hides the UE trajectory
+ *  card, so it names the Motion tab; Advanced keeps PREVIEW_HINT. */
+export function previewHint(level: UiLevel): string {
+  return level === "basic"
+    ? "Preview moves the marker only. For rays along the route use Results › Motion."
+    : PREVIEW_HINT;
+}
 export const FIXED_TEXT = "Fixed at its position.";
 export const VELOCITY_FROM_ROUTE = "Comes from the route.";
 export const NUMBER_ERROR = "Enter a number";

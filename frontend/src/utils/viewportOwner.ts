@@ -20,6 +20,7 @@ import { trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
 import { routePreviewSpanS } from "./deviceRoute";
 import type { ViewportMotion } from "./motionLayers";
 import { deleteKeyTarget } from "./sceneShortcuts";
+import type { UiLevel } from "../uiPrefs";
 import type { DeleteKeyInput, DeleteTarget } from "./sceneShortcuts";
 
 export type TrajectoryRun = "routes" | "straight" | "other";
@@ -110,19 +111,21 @@ export function ownerLabel(o: ViewportOwner): string {
   }
 }
 
-/** Where the owner is controlled (`<tab> › <panel title>`); null for the scene. */
-export function ownerPanel(o: ViewportOwner): string | null {
+/** Where the owner is controlled (`<tab> › <panel title>`); null for the scene.
+ *  Basic hides the UE trajectory and Scenario playback cards, so it names the
+ *  Motion tab for both (rename 9); Advanced names the PanelHost titles. */
+export function ownerPanel(o: ViewportOwner, level: UiLevel = "advanced"): string | null {
   switch (o.kind) {
     case "scene":
       return null;
     case "preview":
       return "Inspector › Route";
     case "scenario":
-      return "Results › Scenario playback";
+      return level === "basic" ? "Results › Motion" : "Results › Scenario playback";
     case "playback":
       return "Results › GT vs DT playback";
     case "trajectory":
-      return "Results › UE trajectory";
+      return level === "basic" ? "Results › Motion" : "Results › UE trajectory";
   }
 }
 
