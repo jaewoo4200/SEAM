@@ -219,7 +219,8 @@ bash scripts/start.sh</code></pre>
     <h3 id="3-simulate-paths-경로-시뮬레이션">3. Simulate paths (경로 시뮬레이션)</h3>
 
     <ol>
-      <li>툴바 오른쪽 끝의 파란 <b>Simulate paths</b> 버튼을 누릅니다.</li>
+      <li>툴바에서 <b>Actions ▾</b> 옆의 파란 <b>Simulate paths</b> 버튼을 누릅니다(창이 좁으면
+        툴바 두 번째 줄로 넘어감).</li>
       <li>앱이 <b>Results</b> 로 바뀌고 <b>Links</b> 탭이 열립니다.</li>
       <li><code>tx_001</code> 에서 <code>rx_001</code> 까지 레이가 그려집니다. 시안은 가시선(line of sight),
         마젠타는 반사, 주황은 회절입니다.</li>
@@ -228,7 +229,7 @@ bash scripts/start.sh</code></pre>
     </ol>
 
     <p>mock 백엔드는 합성 레이를 그립니다. 앱을 익히기에는 충분합니다. Sionna RT를
-    설치하면 같은 버튼이 실제 레이를 추적합니다.</p>
+    설치하면 같은 버튼이 실제 레이를 추적합니다. 첫 Sionna 솔브 뒤의 노란 경고 상자(예: <code>rf projection was missing; compiled on demand</code> 나 두께가 없는 재질)는 안내일 뿐이며, 솔브는 실행되었습니다.</p>
 
     <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="Simulate paths 뒤의 Links 탭: tx_001에서 rx_001까지의 레이와 경로 표"><figcaption>Links 탭에서 <b>Simulate paths</b> 를 누른 뒤: <code>tx_001</code> 에서 <code>rx_001</code> 까지 링크 하나.</figcaption></figure>
 
@@ -265,7 +266,7 @@ bash scripts/start.sh</code></pre>
       <li><b>Motion</b> 탭을 누릅니다.</li>
       <li><b>Motion</b> 카드가 먼저 수신기에 경로를 주라고 안내합니다. <b>Draw from here</b> 를
         누릅니다.</li>
-      <li><code>rx_001</code> 동쪽 도로 위에 점을 두세 개 클릭합니다.</li>
+      <li><code>rx_001</code> 에서 도로를 따라 더 나아간 곳에 점을 두세 개 클릭합니다.</li>
       <li>Enter를 누릅니다. 경로가 저장되고 점선으로 표시됩니다.</li>
       <li><b>What moves?</b> 아래에 <code>rx_001</code> 과 차 <code>car_001</code> 이 둘 다 체크되어 있습니다.</li>
       <li><b>Simulate scenario</b> 를 누릅니다.</li>
@@ -275,7 +276,8 @@ bash scripts/start.sh</code></pre>
         위치로 돌아갑니다.</li>
     </ol>
 
-    <p><b>dt</b> 필드는 이미 경로에 맞춰져 있어서, 한 번 실행하면 경로 전체를 지나갑니다.</p>
+    <p><b>dt</b> 필드는 이미 가장 긴 경로나 액터 궤적에 맞춰져 있어서, 한 번 실행하면 경로
+    전체를 지나갑니다.</p>
 
     <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/20_motion_card.png" alt="시나리오 뒤의 Motion 카드: rx_001과 car_001이 체크된 What moves?, 재생 트랜스포트, Link metrics"><figcaption>시나리오를 실행한 뒤의 <b>Motion</b> 카드(<b>Simulate scenario</b>).</figcaption></figure>
 
@@ -343,8 +345,8 @@ bash scripts/start.sh</code></pre>
     <p>탭이 열을 작업별로 나눕니다: <b>Links</b>(경로, 빔포밍, 채널 분석, 지표),
     <b>Coverage</b>(radio map), <b>Motion</b>(움직이는 수신기와 액터), <b>Data</b>(ML 데이터셋,
     내보내기, 실행 기록), <b>All</b>(전부 한 열에). Advanced 수준에는 <b>Sensing</b> 탭이
-    더 있습니다. 솔브를 실행하면 그 결과의 탭이 열립니다. <b>All</b> 에 있을 때는 그대로
-    둡니다.</p>
+    더 있습니다. 솔브를 실행하면 그 결과의 탭이 열립니다. <b>All</b> 이나 <b>Data</b> 에 있을
+    때는 그대로 둡니다.</p>
 
     <p>Basic에서는 숨긴 옵션 묶음마다 <code>▸ 2 advanced options: Engine, Seed</code> 같은 줄이
     하나 보입니다. 클릭하면 이번 세션 동안 보입니다. 숨긴 옵션이 프리셋 값과 다르면

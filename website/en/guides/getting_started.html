@@ -222,7 +222,8 @@ bash scripts/start.sh</code></pre>
     <h3 id="3-simulate-paths">3. Simulate paths</h3>
 
     <ol>
-      <li>Press the blue <b>Simulate paths</b> button at the right end of the toolbar.</li>
+      <li>Press the blue <b>Simulate paths</b> button in the toolbar, next to
+        <b>Actions ▾</b> (on a narrow window it wraps to a second toolbar row).</li>
       <li>The app switches to <b>Results</b> and opens the <b>Links</b> tab.</li>
       <li>Rays now run from <code>tx_001</code> to <code>rx_001</code>. Cyan is line of sight, magenta a
         reflection, orange a diffraction.</li>
@@ -231,7 +232,8 @@ bash scripts/start.sh</code></pre>
     </ol>
 
     <p>The mock backend draws synthetic rays, which is enough to learn the app. With
-    Sionna RT installed, the same button traces real rays.</p>
+    Sionna RT installed, the same button traces real rays. A yellow warning box after the first Sionna solve (for example <code>rf projection was missing; compiled on demand</code> or a material with no thickness)
+    is information only; the solve ran.</p>
 
     <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="Results mode on the Links tab after Simulate paths: rays from tx_001 to rx_001 and the path table"><figcaption>The Links tab after <b>Simulate paths</b>: one link, <code>tx_001</code> to <code>rx_001</code>.</figcaption></figure>
 
@@ -268,7 +270,7 @@ bash scripts/start.sh</code></pre>
       <li>Press the <b>Motion</b> tab.</li>
       <li>The <b>Motion</b> card asks you to give the receiver a route first. Press
         <b>Draw from here</b>.</li>
-      <li>Click two or three points on the road, east of <code>rx_001</code>.</li>
+      <li>Click two or three points on the road, further along it from <code>rx_001</code>.</li>
       <li>Press Enter. The route is saved, and a dashed line shows it.</li>
       <li>Under <b>What moves?</b>, <code>rx_001</code> and the car <code>car_001</code> are both ticked.</li>
       <li>Press <b>Simulate scenario</b>.</li>
@@ -279,7 +281,8 @@ bash scripts/start.sh</code></pre>
         device returns to its saved position.</li>
     </ol>
 
-    <p>The <b>dt</b> field already fits the route, so one run covers the whole route.</p>
+    <p>The <b>dt</b> field already fits the longest route or actor path, so one run
+    covers the whole route.</p>
 
     <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/20_motion_card.png" alt="The Motion card after a scenario: What moves? with rx_001 and car_001 ticked, the transport and Link metrics"><figcaption>The <b>Motion</b> card after <b>Simulate scenario</b>.</figcaption></figure>
 
@@ -350,7 +353,7 @@ bash scripts/start.sh</code></pre>
     metrics), <b>Coverage</b> (radio maps), <b>Motion</b> (moving receivers and actors),
     <b>Data</b> (ML datasets, exports, run history) and <b>All</b> (everything in one
     column). The Advanced level adds a <b>Sensing</b> tab. A solve opens the tab of
-    its result, unless you are on <b>All</b>.</p>
+    its result, unless you are on <b>All</b> or <b>Data</b>.</p>
 
     <p>In Basic, a group of hidden options shows one line such as
     <code>▸ 2 advanced options: Engine, Seed</code>. Click it to show them for this session.
