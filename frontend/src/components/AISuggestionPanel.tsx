@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAppStore } from "../store/appStore";
 import { api } from "../api/client";
+import { friendlyMessage } from "../utils/friendlyErrors";
 import { MaterialSelect, Swatch, materialById } from "./common";
 import type {
   AssignmentRule,
@@ -1070,7 +1071,7 @@ function MaterialImpactSection() {
               {running ? "Running…" : "Material impact"}
             </button>
           </div>
-          {error && <div className="disambig-error">{error}</div>}
+          {error && <div className="disambig-error">{friendlyMessage(error)}</div>}
           {report && (
             <>
               <div className="results-meta">

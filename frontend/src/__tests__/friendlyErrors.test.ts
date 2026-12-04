@@ -81,3 +81,11 @@ test("App renders the error toast through friendlyMessage (store error unchanged
   const app = readFileSync(join(SRC, "App.tsx"), "utf8");
   assert.match(app, /toast\.kind === "error" \? friendlyMessage\(toast\.text\) : toast\.text/);
 });
+
+test("the material-impact section renders its inline error through friendlyMessage (row 5, review fix U-5F)", () => {
+  // Row 5's text comes only from POST /material-impact, whose error the
+  // section keeps in local state and shows inline, never in the store toast.
+  const panel = readFileSync(join(SRC, "components/AISuggestionPanel.tsx"), "utf8");
+  const section = panel.slice(panel.indexOf("function MaterialImpactSection()"));
+  assert.match(section, /<div className="disambig-error">\{friendlyMessage\(error\)\}<\/div>/);
+});
