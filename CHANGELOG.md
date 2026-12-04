@@ -97,6 +97,9 @@ project changes; the only backend addition is the Starter template.
   array selects have accessible names, the Accuracy buttons report their
   pressed state, and the Channel analysis section headers report
   expanded/collapsed.
+- The left sidebar ends with a little free space, so its last rows (the
+  scene tree's actors) scroll clear of the floating **Undo** / **Redo**
+  buttons.
 - `scripts/build_website_guides.py` refreshes a re-captured screenshot on the
   website (it copied only missing ones) and lists the two new guides.
 

@@ -3902,3 +3902,7 @@ button.picking {
    whose measured height ResultsTabs writes into --results-tabs-h. */
 .sidebar.right [data-seam-target] { scroll-margin-top: calc(var(--results-tabs-h, 36px) + 8px); }
 .getting-started .gs-hint { margin: 2px 0 4px; color: var(--muted); }
+/* The left sidebar's last rows scroll clear of the floating Undo / Redo group
+   (.undo-fab-group: fixed 14px above the bottom edge, about 31px high), so
+   the end of the scene tree is never under its buttons. */
+.sidebar.left::after { content: ""; flex: 0 0 56px; }
