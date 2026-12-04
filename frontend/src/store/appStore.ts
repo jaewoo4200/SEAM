@@ -2741,7 +2741,10 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
         const devices = get().scene?.devices ?? [];
         set({
           radioMap: result,
-          ...resultsMode("radio_map"),
+          // An automatic run (Auto update or the periodic refresh) passes no
+          // kind: the periodic tick keeps its v0.1.19 mode switch but never
+          // changes or writes the Results tab.
+          ...resultsMode(automatic ? undefined : "radio_map"),
           // Empty because the scene has no transmitter: an error (rename 8),
           // on a manual solve only; auto and periodic reruns keep the notice.
           // A rename error the user has since fixed is cleared.

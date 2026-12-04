@@ -217,6 +217,25 @@ test("an auto radio-map rerun does not change mode or tab, nor write the tab", a
   }
 });
 
+test("a periodic radio-map refresh keeps the tab and does not write it", async () => {
+  arrange("advanced", "links", "visual");
+  useAppStore.setState({ radioMap: null });
+  try {
+    state().setRadioMapInterval(1);
+    const deadline = Date.now() + 5000;
+    while ((state().radioMap?.result_id !== "rm_1" || state().busy !== null) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(state().radioMap?.result_id, "rm_1", "the periodic refresh ran and its result arrived");
+    // v0.1.19 already switched the mode to Results on a periodic tick; that stays.
+    assert.equal(state().mode, "results");
+    assert.equal(state().resultsTab, "links", "a periodic refresh is automatic: the tab stays");
+    assert.equal(localStorage.getItem(RESULTS_TAB_KEY), null, "a periodic refresh never writes the tab");
+  } finally {
+    state().setRadioMapInterval(null);
+  }
+});
+
 test("activateResult does not change the tab", async () => {
   arrange("advanced", "coverage", "visual");
   await state().activateResult({ kind: "paths", result_id: "paths_1" } as never);
@@ -248,7 +267,9 @@ test("every user-started solve passes its result kind to resultsMode; Run histor
     return src.slice(at, at + 1 + next);
   };
   const kinds = (body: string) => [...body.matchAll(/resultsMode\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.deepEqual(kinds(action("simulateRadioMap")), ['"radio_map"']);
+  // A manual radio map passes its kind; an automatic one (Auto update, the
+  // periodic refresh) passes none, so it keeps the tab (behaviour test above).
+  assert.deepEqual(kinds(action("simulateRadioMap")), ['automatic ? undefined : "radio_map"']);
   assert.deepEqual(kinds(action("simulateMeshRadioMap")), ['"mesh_radio_map"']);
   assert.deepEqual(kinds(action("runBeamforming")), ['"beamforming"']);
   assert.deepEqual(kinds(action("simulateTrajectory")), ['"trajectory"']);
