@@ -387,3 +387,19 @@ def test_cli_explicit_roots_detection(monkeypatch):
     monkeypatch.delenv("SEAM_PROJECT_ROOTS")
     monkeypatch.setenv("SIONNATWIN_PROJECT_ROOTS", "D:/twins")
     assert cli._explicit_roots(None) is True
+
+
+def test_openapi_lists_the_starter_template():
+    template = "starter"
+    from seam_studio.main import create_app
+
+    schema = create_app().openapi()
+    enum = schema["components"]["schemas"]["ProjectCreateRequest"]["properties"]["template"]
+    assert template in enum["enum"]
+    committed = json.loads(
+        (Path(__file__).resolve().parents[1] / "openapi.json").read_text(encoding="utf-8")
+    )
+    committed_enum = committed["components"]["schemas"]["ProjectCreateRequest"]["properties"][
+        "template"
+    ]["enum"]
+    assert template in committed_enum
