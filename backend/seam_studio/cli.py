@@ -1,10 +1,12 @@
 """``seam-studio`` console entry point.
 
 Launches the FastAPI backend (which also serves the bundled frontend in a
-pip install) and opens the browser. First run bootstraps the Sample Demo
-project into the default project root (``~/.seam/projects`` when installed;
-in a source checkout the committed examples are copied into the repo's
-``projects/``) so the app never starts empty.
+pip install) and opens the browser. On the default project folder
+(``~/.seam/projects`` when installed; in a source checkout the repo's
+``projects/``, into which the committed examples are copied) the first run
+creates the Sample Demo, and every start creates the Starter (1 TX, 1 RX)
+when it is missing; a new browser opens the Starter first. A folder named
+with ``--project-root`` or SEAM_PROJECT_ROOTS never receives the Starter.
 
     seam-studio                     # start on 127.0.0.1:8000 + open browser
     seam-studio --port 9000
@@ -39,6 +41,32 @@ def _bootstrap_demo() -> None:
         print(f"warning: demo project bootstrap failed: {exc}")
 
 
+def _explicit_roots(project_root: str | None) -> bool:
+    """True when the user named the project roots (--project-root, or the
+    SEAM_PROJECT_ROOTS / legacy SIONNATWIN_PROJECT_ROOTS environment).
+    Must be evaluated before --project-root is written into the environment."""
+    return bool(project_root) or bool(
+        os.environ.get("SEAM_PROJECT_ROOTS") or os.environ.get("SIONNATWIN_PROJECT_ROOTS")
+    )
+
+
+def _bootstrap_starter(store, explicit_roots: bool) -> None:
+    """Create the Starter (1 TX, 1 RX) project in the store's first root when
+    it is missing, only on a default project root (never under an explicit
+    --project-root / SEAM_PROJECT_ROOTS: curated research roots stay as they
+    are). Never fatal, like _bootstrap_demo."""
+    from seam_studio.services.demo_project import seed_starter_project, starter_seeding_allowed
+
+    if not starter_seeding_allowed(explicit_roots):
+        return
+    try:
+        if seed_starter_project(store):
+            # ASCII only (legacy-codepage consoles): no middle dot here.
+            print(f"created the Starter project in {store.roots[0]}")
+    except Exception as exc:  # noqa: BLE001 - never block startup on the Starter
+        print(f"warning: Starter project bootstrap failed: {exc}")
+
+
 def main() -> None:
     # ASCII only: argparse writes help straight to stdout, and on Windows a
     # legacy-codepage console (e.g. Korean cp949) raises UnicodeEncodeError on
@@ -63,6 +91,8 @@ def main() -> None:
         "--no-browser", action="store_true", help="do not open the browser on start"
     )
     args = parser.parse_args()
+    # Before the line below turns --project-root into SEAM_PROJECT_ROOTS.
+    explicit_roots = _explicit_roots(args.project_root)
 
     # Must land in the environment BEFORE seam_studio.core.config's lru_cached
     # get_settings() is first evaluated (hence the local imports below).
@@ -71,6 +101,7 @@ def main() -> None:
 
     import uvicorn
 
+    from seam_studio.api.deps import get_store
     from seam_studio.core.config import get_settings
     from seam_studio.main import app
     from seam_studio.services.demo_project import seed_default_checkout_projects
@@ -81,6 +112,7 @@ def main() -> None:
         roots[0].mkdir(parents=True, exist_ok=True)
     seed_default_checkout_projects()
     _bootstrap_demo()
+    _bootstrap_starter(get_store(), explicit_roots)
 
     url = f"http://{args.host}:{args.port}"
     print(f"SEAM Studio on {url}  (projects: {', '.join(str(r) for r in roots)})")

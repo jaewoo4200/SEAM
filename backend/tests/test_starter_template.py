@@ -12,6 +12,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from seam_studio.services import demo_project
 from seam_studio.services.demo_project import (
     STARTER_ACTOR_IDS,
     STARTER_CONFIG_IDS,
@@ -23,6 +24,9 @@ from seam_studio.services.demo_project import (
     build_starter_scene,
     create_demo_project,
     create_starter_project,
+    seed_default_starter_project,
+    seed_starter_project,
+    starter_seeding_allowed,
 )
 from seam_studio.services.project_store import ProjectStore, load_default_library
 
@@ -241,3 +245,145 @@ def test_a_live_sionna_paths_solve_on_the_starter_sees_every_prim(api_client):
     assert not any("no RF material" in w for w in result["warnings"]), result["warnings"]
     assert len(result["paths"]) >= 1
     assert {(p["tx_id"], p["rx_id"]) for p in result["paths"]} == {("tx_001", "rx_001")}
+
+
+# ------------------------------------------------------------------- seeding
+
+
+def test_seed_starter_project_creates_once_and_then_skips(tmp_path: Path):
+    root = tmp_path / "projects"
+    store = ProjectStore(roots=[root])
+    assert seed_starter_project(store) is True
+    assert sorted(p.name for p in root.iterdir()) == ["starter.seam"]
+    before = _tree_digest(root)
+    assert seed_starter_project(store) is False
+    assert _tree_digest(root) == before
+    assert [p.project_id for p in store.list_projects()] == ["starter"]
+
+
+def test_seed_starter_project_never_rewrites_other_projects(tmp_path: Path):
+    root = tmp_path / "projects"
+    store = ProjectStore(roots=[root])
+    create_demo_project(store)
+    before = _tree_digest(root / "sample_demo.seam")
+    assert seed_starter_project(store) is True
+    assert _tree_digest(root / "sample_demo.seam") == before
+    assert sorted(p.name for p in root.iterdir()) == ["sample_demo.seam", "starter.seam"]
+
+
+def test_seed_starter_project_skips_when_starter_sionnatwin_exists(tmp_path: Path):
+    root = tmp_path / "projects"
+    legacy = root / "starter.sionnatwin"
+    legacy.mkdir(parents=True)
+    (legacy / "scene.sionnatwin.json").write_bytes(b"{}")
+    assert seed_starter_project(ProjectStore(roots=[root])) is False
+    assert sorted(p.name for p in root.iterdir()) == ["starter.sionnatwin"]
+    assert (legacy / "scene.sionnatwin.json").read_bytes() == b"{}"
+
+
+def test_seed_starter_project_skips_when_starter_resolves_in_another_root(tmp_path: Path):
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    create_starter_project(ProjectStore(roots=[second]))
+    store = ProjectStore(roots=[first, second])
+    assert seed_starter_project(store) is False
+    assert list(first.iterdir()) == []
+
+
+def test_seed_starter_project_never_raises_when_the_root_is_read_only(
+    monkeypatch, tmp_path: Path
+):
+    def refuse(self, *args, **kwargs):
+        raise PermissionError("read-only root")
+
+    monkeypatch.setattr(ProjectStore, "create_project", refuse)
+    root = tmp_path / "projects"
+    root.mkdir()
+    assert seed_starter_project(ProjectStore(roots=[root])) is False
+    assert list(root.iterdir()) == []  # no staging folder or half-built project left
+
+
+def test_seed_starter_project_removes_a_stale_staging_folder(tmp_path: Path):
+    root = tmp_path / "projects"
+    stale = root / ".starter.seam.seeding" / "starter.seam"
+    stale.mkdir(parents=True)
+    (stale / "half.txt").write_text("x", encoding="utf-8")
+    assert seed_starter_project(ProjectStore(roots=[root])) is True
+    assert sorted(p.name for p in root.iterdir()) == ["starter.seam"]
+
+
+def test_starter_seeding_allowed_is_false_for_explicit_roots():
+    assert starter_seeding_allowed(explicit_roots=True) is False
+    assert starter_seeding_allowed(explicit_roots=False) is True
+
+
+def test_seed_default_starter_project_is_a_noop_with_explicit_env_roots(
+    monkeypatch, tmp_path: Path
+):
+    calls = []
+    monkeypatch.setattr(demo_project, "seed_starter_project", lambda s: calls.append(s) or True)
+    monkeypatch.setenv("SEAM_PROJECT_ROOTS", str(tmp_path))
+    assert seed_default_starter_project() is False
+    monkeypatch.delenv("SEAM_PROJECT_ROOTS")
+    monkeypatch.setenv("SIONNATWIN_PROJECT_ROOTS", str(tmp_path))
+    assert seed_default_starter_project() is False
+    assert calls == []
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_seed_default_starter_project_targets_the_checkout_projects_root(monkeypatch):
+    from seam_studio.core import config, paths
+
+    calls = []
+    monkeypatch.setattr(demo_project, "seed_starter_project", lambda s: calls.append(s) or True)
+    monkeypatch.delenv("SEAM_PROJECT_ROOTS", raising=False)
+    monkeypatch.delenv("SIONNATWIN_PROJECT_ROOTS", raising=False)
+    config.get_settings.cache_clear()
+    try:
+        assert seed_default_starter_project() is True
+    finally:
+        config.get_settings.cache_clear()
+    assert len(calls) == 1 and calls[0].roots == [paths.REPO_ROOT / "projects"]
+
+
+def test_lifespan_does_not_seed_the_starter_under_explicit_roots(api_client):
+    # conftest's api_client sets SEAM_PROJECT_ROOTS; the lifespan ran.
+    assert api_client.get("/api/projects").json() == []
+
+
+# ----------------------------------------------------------------------- CLI
+
+
+def test_cli_bootstrap_starter_does_not_write_into_an_explicit_project_root(tmp_path: Path):
+    from seam_studio import cli
+
+    root = tmp_path / "curated"
+    root.mkdir()
+    (root / "keep.txt").write_text("mine", encoding="utf-8")
+    before = _tree_digest(root)
+    cli._bootstrap_starter(ProjectStore(roots=[root]), explicit_roots=True)
+    assert _tree_digest(root) == before
+    assert sorted(p.name for p in root.iterdir()) == ["keep.txt"]
+
+
+def test_cli_bootstrap_starter_seeds_a_default_root(tmp_path: Path, capsys):
+    from seam_studio import cli
+
+    root = tmp_path / "default"
+    cli._bootstrap_starter(ProjectStore(roots=[root]), explicit_roots=False)
+    assert sorted(p.name for p in root.iterdir()) == ["starter.seam"]
+    assert "Starter" in capsys.readouterr().out
+
+
+def test_cli_explicit_roots_detection(monkeypatch):
+    from seam_studio import cli
+
+    monkeypatch.delenv("SEAM_PROJECT_ROOTS", raising=False)
+    monkeypatch.delenv("SIONNATWIN_PROJECT_ROOTS", raising=False)
+    assert cli._explicit_roots(None) is False
+    assert cli._explicit_roots("D:/twins") is True
+    monkeypatch.setenv("SEAM_PROJECT_ROOTS", "D:/twins")
+    assert cli._explicit_roots(None) is True
+    monkeypatch.delenv("SEAM_PROJECT_ROOTS")
+    monkeypatch.setenv("SIONNATWIN_PROJECT_ROOTS", "D:/twins")
+    assert cli._explicit_roots(None) is True

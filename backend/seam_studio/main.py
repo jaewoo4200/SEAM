@@ -67,9 +67,15 @@ async def _request_validation_handler(
 async def _lifespan(app: FastAPI):
     # Source checkout on its default root: copy the committed examples into
     # projects/ once, so sessions never edit tracked files. Best-effort.
-    from seam_studio.services.demo_project import seed_default_checkout_projects
+    from seam_studio.services.demo_project import (
+        seed_default_checkout_projects,
+        seed_default_starter_project,
+    )
 
     seed_default_checkout_projects()
+    # Same gate, separate call: the Starter (1 TX · 1 RX) is created when
+    # missing, never under an explicit SEAM_PROJECT_ROOTS root.
+    seed_default_starter_project()
     yield
 
 

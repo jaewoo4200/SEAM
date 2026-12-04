@@ -696,3 +696,76 @@ def create_starter_project(
     return create_demo_project(
         store, project_id=project_id, name=name, scene_builder=build_starter_scene
     )
+
+
+def seed_starter_project(store: ProjectStore) -> bool:
+    """Create the Starter in the store's first root unless a project
+    ``starter`` resolves in any root or a ``starter.seam`` /
+    ``starter.sionnatwin`` folder exists there. Built in a hidden staging
+    folder and renamed into place only when complete, so an interrupted run
+    leaves nothing a later start would skip. No other project is read or
+    written. Returns True when created; logs and returns False on any error,
+    never raises (except KeyboardInterrupt)."""
+    from seam_studio.services.project_store import PROJECT_SUFFIX, ProjectNotFoundError
+
+    if not store.roots:
+        return False
+    root = store.roots[0]
+    staging = _staging_dir(root, STARTER_ID)
+    try:
+        if staging.exists():  # left by a hard kill during an earlier start
+            shutil.rmtree(staging)
+        if _existing_project(root, STARTER_ID):
+            return False
+        try:
+            store.resolve(STARTER_ID)
+            return False
+        except ProjectNotFoundError:
+            pass
+        staging.mkdir(parents=True)
+        # The staging folder acts as a private root: the project is built as
+        # <staging>/starter.seam and moved to <root>/starter.seam.
+        built = create_starter_project(ProjectStore(roots=[staging]))
+        _move_into_place(built, root / f"{STARTER_ID}{PROJECT_SUFFIX}")
+        logger.info("seeded the Starter project into %s", root)
+        return True
+    except Exception:  # noqa: BLE001 - seeding must never block startup
+        logger.warning("could not seed the Starter project into %s", root, exc_info=True)
+        return False
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+def starter_seeding_allowed(explicit_roots: bool) -> bool:
+    """False when the user named the project roots (--project-root,
+    SEAM_PROJECT_ROOTS or SIONNATWIN_PROJECT_ROOTS): curated research roots
+    never receive the Starter. True otherwise (default root: ~/.seam/projects
+    when installed, <repo>/projects in a checkout)."""
+    return not explicit_roots
+
+
+def seed_default_starter_project() -> bool:
+    """Seed the Starter into ``<repo>/projects`` on start.
+
+    The same gate as :func:`seed_default_checkout_projects` (source checkout,
+    no SEAM_PROJECT_ROOTS / SIONNATWIN_PROJECT_ROOTS override, first root is
+    ``<repo>/projects``), kept as a separate function so the checkout seeding
+    and its exact-list tests stay as they were. A no-op otherwise (an
+    installed app is seeded by the ``seam-studio`` CLI). Never raises."""
+    try:
+        from seam_studio.core.config import get_settings
+        from seam_studio.core.paths import IS_SOURCE_CHECKOUT, REPO_ROOT
+
+        if not IS_SOURCE_CHECKOUT or REPO_ROOT is None:
+            return False
+        if os.environ.get("SEAM_PROJECT_ROOTS") or os.environ.get("SIONNATWIN_PROJECT_ROOTS"):
+            return False
+        roots = get_settings().project_roots
+        root = REPO_ROOT / "projects"
+        if not roots or Path(roots[0]) != root:
+            return False
+        return seed_starter_project(ProjectStore(roots=[Path(r) for r in roots]))
+    except Exception:  # noqa: BLE001 - never block startup
+        logger.warning("Starter project seeding failed", exc_info=True)
+        return False
