@@ -4,8 +4,10 @@
  * becomes disabled drops keyboard focus to <body>. The keeper remembers the
  * control that had focus when busy started and, when busy ends, gives focus
  * back to it if it is still on screen and enabled and focus is still on
- * <body>. A user who moved focus (focusin) or clicked (pointerdown) during
- * the busy phase keeps their choice. ResultsTabs reads `heldFocus()` for the
+ * <body>. A control that was remounted during the busy phase (its old node
+ * is gone) hands focus to the new node with the same `data-focus-key`. A user
+ * who moved focus (focusin) or clicked (pointerdown) during the busy phase
+ * keeps their choice. ResultsTabs reads `heldFocus()` for the
  * tab rescue after a solve-driven tab change. Installed once by App.
  */
 
@@ -20,7 +22,12 @@ export interface FocusDoc {
   readonly body: HTMLElement;
   addEventListener(type: string, fn: (e: { target: unknown }) => void, capture?: boolean): void;
   removeEventListener(type: string, fn: (e: { target: unknown }) => void, capture?: boolean): void;
+  querySelector?(selector: string): Element | null;
 }
+
+/** Attribute that names a control across a remount (`data-focus-key="…"`). */
+export const FOCUS_KEY_ATTR = "data-focus-key";
+const FOCUS_KEY = /^[\w:.-]+$/;
 
 let held: HTMLElement | null = null;
 
@@ -54,9 +61,16 @@ export function installBusyFocusKeeper(
   doc.addEventListener("focusin", onFocusIn, true);
   doc.addEventListener("pointerdown", onPointerDown, true);
 
+  /** The held control, or the node that replaced it under the same focus key. */
+  const current = (el: HTMLElement): HTMLElement | null => {
+    if (el.isConnected) return el;
+    const key = typeof el.getAttribute === "function" ? el.getAttribute(FOCUS_KEY_ATTR) : null;
+    if (!key || !FOCUS_KEY.test(key) || !doc.querySelector) return null;
+    return doc.querySelector(`[${FOCUS_KEY_ATTR}="${key}"]`) as HTMLElement | null;
+  };
   const restore = () => {
     if (busyNow()) return; // a chained phase started; wait for its end
-    const el = held;
+    const el = held ? current(held) : null;
     held = null;
     if (el && focusOnBody(doc) && canTakeFocus(el)) el.focus({ preventScroll: true });
   };

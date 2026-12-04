@@ -146,3 +146,52 @@ test("a second busy phase before the restore keeps the held control", () => {
   assert.equal(doc.activeElement, tree as unknown as Element);
   stop();
 });
+
+/** A control that carries a stable `data-focus-key` (a fake element plus the
+ *  attribute and the document lookup the keeper uses). */
+function keyed(name: string, key: string): FakeEl & { getAttribute(a: string): string | null } {
+  return Object.assign(el(name), { getAttribute: (a: string) => (a === "data-focus-key" ? key : null) });
+}
+
+test("a control remounted while busy hands focus to its replacement with the same focus key", () => {
+  // The Motion card's route row moves below the list when the first route
+  // lands: Import JSON… is unmounted and a new one is mounted mid-busy.
+  const store = fakeStore();
+  const { schedule, flush } = queue();
+  const lookups: string[] = [];
+  let replacement: FakeEl | null = null;
+  const keyDoc = Object.assign(doc, {
+    querySelector: (sel: string) => {
+      lookups.push(sel);
+      return replacement as unknown as Element | null;
+    },
+  });
+  const stop = installBusyFocusKeeper(store, keyDoc, schedule);
+  const oldImport = keyed("Import JSON… (lead row)", "motion-route:import");
+  oldImport.focus();
+  store.setBusy("Saving the route of rx_001…");
+  oldImport.isConnected = false; // the row remounted
+  doc.activeElement = body as unknown as Element;
+  replacement = keyed("Import JSON… (row below the list)", "motion-route:import");
+  store.setBusy(null);
+  flush();
+  assert.deepEqual(lookups, ['[data-focus-key="motion-route:import"]']);
+  assert.equal(doc.activeElement, replacement as unknown as Element);
+  stop();
+  delete (keyDoc as { querySelector?: unknown }).querySelector;
+});
+
+test("a removed control without a focus key leaves focus alone", () => {
+  const store = fakeStore();
+  const { schedule, flush } = queue();
+  const stop = installBusyFocusKeeper(store, doc, schedule);
+  const gone = el("Clear");
+  gone.focus();
+  store.setBusy("Removing");
+  gone.isConnected = false;
+  doc.activeElement = body as unknown as Element;
+  store.setBusy(null);
+  flush();
+  assert.equal(doc.activeElement, body as unknown as Element);
+  stop();
+});

@@ -102,7 +102,9 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
   };
 
   // The route row moves below the list once a receiver has a route (a
-  // remount), so the receiver pick lives here and survives the move.
+  // remount, mid-busy while the route is saved), so the receiver pick lives
+  // here and its controls carry focus keys: the busy-focus keeper hands focus
+  // from the old Draw / Import button to the new one.
   const [routePick, setRoutePick] = useState("");
   const routeRow = <RouteRow lead={!anyRouted} picked={routePick} onPick={setRoutePick} />;
 
@@ -268,6 +270,7 @@ export function RouteRow({
             value={drawUe}
             disabled={disabled || drawing}
             aria-label="Receiver"
+            data-focus-key="motion-route:receiver"
             title="Receiver whose route is drawn or imported (saved on the receiver)"
             onChange={(e) => onPick(e.target.value)}
           >
@@ -282,6 +285,7 @@ export function RouteRow({
         <button
           type="button"
           className={drawing ? "picking" : ""}
+          data-focus-key="motion-route:draw"
           disabled={disabled || !drawUe}
           title={
             drawUe
@@ -297,6 +301,7 @@ export function RouteRow({
         <button
           type="button"
           disabled={disabled || !drawUe || !projectId}
+          data-focus-key="motion-route:import"
           title="Load the receiver's route from a JSON file (cartesian x/y/z or geographic lat/lon — auto-detected; underground points are flagged). See docs/point_import.md"
           onClick={() => fileRef.current?.click()}
         >

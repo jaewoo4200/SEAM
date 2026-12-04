@@ -160,6 +160,23 @@ test("the route row's receiver pick comes from the card, so it survives the row 
   assert.match(src, /<RouteRow lead=\{!anyRouted\} picked=\{routePick\} onPick=\{setRoutePick\} \/>/);
 });
 
+test("the route row's controls carry the same focus keys before and after the row moves", () => {
+  // The first saved route remounts the row (busy is set while it saves): the
+  // busy-focus keeper finds the new Draw / Import button by its focus key.
+  const keys = (html: string) => [...html.matchAll(/data-focus-key="([^"]+)"/g)].map((m) => m[1]);
+  const two = (routed: boolean) =>
+    ({ ...starter(routed), devices: [...starter(routed).devices, dev("rx_002", { position: [5, 5, 1.5] })] }) as Scene;
+  on("basic", "motion", { scene: two(false) });
+  const lead = markup(MotionCard, {});
+  on("basic", "motion", { scene: two(true) });
+  const below = markup(MotionCard, {});
+  const expected = ["motion-route:receiver", "motion-route:draw", "motion-route:import"];
+  assert.deepEqual(keys(lead), expected);
+  assert.deepEqual(keys(below), expected);
+  assert.ok(lead.indexOf("motion-route:import") < lead.indexOf("What moves?"), "lead row before the list");
+  assert.ok(below.indexOf("motion-route:import") > below.indexOf("What moves?"), "row below the list");
+});
+
 test("an empty scene says nothing moves and offers no run button", () => {
   on("basic", "motion", { scene: { ...starter(false), actors: [] } as Scene });
   const html = markup(MotionCard, {});
