@@ -9,10 +9,20 @@
 import "./storeNodeGlobals";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
+import { stubResponses } from "./storeNodeGlobals";
 import { useAppStore } from "../store/appStore";
 import { RESULTS_TAB_KEY } from "../uiPrefs";
 import type { ResultsTab, UiLevel } from "../uiPrefs";
+import { openResultsFor } from "../components/ViewportOwnerBanner";
+import type { Device, PathResultSet, RadioMapResultSet, Scene } from "../types/api";
+
+const SRC = process.env.npm_package_json
+  ? resolve(dirname(process.env.npm_package_json), "src")
+  : resolve(dirname(fileURLToPath(import.meta.url)), "../../../src");
 
 const state = () => useAppStore.getState();
 
@@ -57,4 +67,176 @@ test("docking right outside Results selects the home tab for the next visit", ()
   state().setPanelDock("metrics", "right");
   assert.equal(state().mode, "visual");
   assert.equal(state().resultsTab, "links");
+});
+
+// ------------------------------------------------- solves select a tab (commit 3)
+
+function dev(id: string): Device {
+  return {
+    id,
+    name: id,
+    kind: id.startsWith("tx") ? "tx" : "rx",
+    position: [0, 0, 1.5],
+    orientation_deg: [0, 0, 0],
+    power_dbm: 30,
+    antenna: { pattern: "iso", polarization: "cross", num_rows: 1, num_cols: 1 },
+    color: "#2e9bff",
+  } as Device;
+}
+
+const SCENE = {
+  scene_id: "s",
+  prims: [],
+  actors: [],
+  devices: [dev("tx_001"), dev("rx_001")],
+  simulation_configs: [],
+  result_sets: [],
+} as unknown as Scene;
+
+const PATHS = {
+  result_id: "paths_1",
+  kind: "paths",
+  backend: "mock",
+  simulation_config_id: "default",
+  created_at: null,
+  warnings: [],
+  metadata: {},
+  paths: [],
+} as unknown as PathResultSet;
+
+const RADIO_MAP = { result_id: "rm_1", backend: "mock", warnings: [] } as unknown as RadioMapResultSet;
+
+/** A project "p" with one TX and one RX; answers the paths and radio-map
+ *  solves, the scene refetch and the history depth. */
+function arrange(level: UiLevel, tab: ResultsTab, mode: "results" | "visual" = "visual") {
+  useAppStore.setState({
+    projectId: "p",
+    busy: null,
+    error: null,
+    scene: SCENE,
+    pathResults: null,
+    uiLevel: level,
+    resultsTab: tab,
+    mode,
+    revealed: {},
+  });
+  localStorage.removeItem(RESULTS_TAB_KEY);
+  return stubResponses([
+    { method: "POST", match: "/projects/p/simulate/paths", body: PATHS },
+    { method: "POST", match: "/projects/p/simulate/radio-map", body: RADIO_MAP },
+    { method: "GET", match: "/projects/p/results/paths", body: PATHS },
+    { method: "GET", match: /\/projects\/p\/scene\/history$/, body: { depth: 0, redo_depth: 0 } },
+    { method: "GET", match: /\/projects\/p\/scene$/, body: () => useAppStore.getState().scene },
+  ]);
+}
+
+test("a paths solve from Coverage selects Links and persists it", async () => {
+  const seen = arrange("basic", "coverage");
+  await state().simulatePaths();
+  assert.ok(seen.some((r) => r.method === "POST" && r.url.endsWith("/simulate/paths")));
+  assert.equal(state().error, null);
+  assert.equal(state().mode, "results");
+  assert.equal(state().resultsTab, "links");
+  assert.equal(localStorage.getItem(RESULTS_TAB_KEY), "links");
+});
+
+test("a radio map solve on All stays on All", async () => {
+  arrange("advanced", "all");
+  await state().simulateRadioMap();
+  assert.equal(state().error, null);
+  assert.equal(state().mode, "results");
+  assert.equal(state().resultsTab, "all");
+  assert.equal(localStorage.getItem(RESULTS_TAB_KEY), null, "an unchanged tab is not written");
+});
+
+test("a radio map solve from Links selects Coverage", async () => {
+  arrange("advanced", "links", "results");
+  await state().simulateRadioMap();
+  assert.equal(state().resultsTab, "coverage");
+  assert.equal(localStorage.getItem(RESULTS_TAB_KEY), "coverage");
+});
+
+test("a paths solve from Data keeps Data", async () => {
+  arrange("advanced", "data", "results");
+  await state().simulatePaths();
+  assert.equal(state().mode, "results");
+  assert.equal(state().resultsTab, "data");
+});
+
+test("an auto rerun does not change mode or tab", async () => {
+  arrange("basic", "coverage", "visual");
+  useAppStore.setState({ autoPaths: true });
+  const seen = stubResponses([{ method: "POST", match: "/projects/p/simulate/paths", body: PATHS }]);
+  await state().simulatePaths(true);
+  assert.ok(seen.some((r) => r.method === "POST" && r.url.endsWith("/simulate/paths")), "the auto rerun ran");
+  assert.equal(state().pathResults?.result_id, "paths_1", "its result arrived");
+  assert.equal(state().mode, "visual");
+  assert.equal(state().resultsTab, "coverage");
+});
+
+test("activateResult does not change the tab", async () => {
+  arrange("advanced", "coverage", "visual");
+  await state().activateResult({ kind: "paths", result_id: "paths_1" } as never);
+  assert.equal(state().error, null);
+  assert.equal(state().pathResults?.result_id, "paths_1");
+  assert.equal(state().mode, "results");
+  assert.equal(state().resultsTab, "coverage");
+});
+
+test("setUiLevel basic moves Sensing to Links", () => {
+  start("advanced", "sensing");
+  state().setUiLevel("basic");
+  assert.equal(state().resultsTab, "links");
+});
+
+test("setResultsTab ignores sensing in basic", () => {
+  start("basic", "motion");
+  state().setResultsTab("sensing");
+  assert.equal(state().resultsTab, "motion");
+});
+
+test("every user-started solve passes its result kind to resultsMode; Run history Load passes none", () => {
+  const src = readFileSync(join(SRC, "store", "appStore.ts"), "utf8");
+  /** The body of one store action, from `name: async` to the next action. */
+  const action = (name: string): string => {
+    const at = src.indexOf(`\n    ${name}: async`);
+    assert.ok(at >= 0, `action ${name}`);
+    const next = src.slice(at + 1).search(/\n    [a-zA-Z]+: (async )?\(/);
+    return src.slice(at, at + 1 + next);
+  };
+  const kinds = (body: string) => [...body.matchAll(/resultsMode\(([^)]*)\)/g)].map((m) => m[1]);
+  assert.deepEqual(kinds(action("simulateRadioMap")), ['"radio_map"']);
+  assert.deepEqual(kinds(action("simulateMeshRadioMap")), ['"mesh_radio_map"']);
+  assert.deepEqual(kinds(action("runBeamforming")), ['"beamforming"']);
+  assert.deepEqual(kinds(action("simulateTrajectory")), ['"trajectory"']);
+  assert.deepEqual(kinds(action("simulateScenario")), ['"scenario"']);
+  assert.deepEqual(kinds(action("retrackScenario")), ['"scenario"']);
+  assert.deepEqual(kinds(action("runPlaybackBuild")), ['"playback"']);
+  assert.deepEqual(kinds(action("runSensing")), ['"sensing"']);
+  assert.deepEqual(kinds(action("runIsac")), ['"isac"']);
+  assert.deepEqual(kinds(action("runSensingCoverage")), ['"sensing_coverage"']);
+  const load = kinds(action("activateResult"));
+  assert.equal(load.length, 10);
+  assert.ok(load.every((k) => k === ""), "Run history Load keeps the tab");
+  // The manual paths branch keeps its literal mode and adds the tab patch.
+  assert.match(action("simulatePaths"), /mode: "results",\s*\.\.\.tabPatch\("paths"\),/);
+  assert.doesNotMatch(action("analyzeChannel"), /resultsMode|mode: "results"/);
+});
+
+test("the viewport banner's Open Results selects Motion, and All stays All", () => {
+  start("basic", "links", "visual");
+  openResultsFor({ kind: "scenario", frame: 0, frames: 4, timeS: 0, stale: false });
+  assert.equal(state().mode, "results");
+  assert.equal(state().resultsTab, "motion");
+  start("advanced", "data", "visual");
+  openResultsFor({ kind: "playback", rxId: null, frame: 0, frames: 4, stale: false });
+  assert.equal(state().resultsTab, "motion");
+  start("advanced", "all", "visual");
+  openResultsFor({ kind: "scenario", frame: 0, frames: 4, timeS: 0, stale: false });
+  assert.equal(state().mode, "results");
+  assert.equal(state().resultsTab, "all");
+  start("advanced", "coverage", "visual");
+  openResultsFor(null);
+  assert.equal(state().mode, "results");
+  assert.equal(state().resultsTab, "coverage");
 });

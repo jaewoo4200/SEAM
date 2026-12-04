@@ -104,7 +104,8 @@ import { clampRect, clearPanelLayout, loadPanelLayout, savePanelLayout } from ".
 import type { DockTarget, FloatRect, PanelLayout } from "../panelLayout";
 import { loadUiPrefs, saveResultsTab, saveUiLevel, tabsForLevel } from "../uiPrefs";
 import type { ResultsTab, UiLevel } from "../uiPrefs";
-import { tabForDockedCard } from "../resultsTabs";
+import { tabAfterSolve, tabForDockedCard } from "../resultsTabs";
+import type { ResultKindForTab } from "../resultsTabs";
 
 // Loaded once at store creation; normalization guards stale localStorage.
 const initialPanelLayout = loadPanelLayout();
@@ -1211,10 +1212,24 @@ export const useAppStore = create<AppState>()((set, get) => {
     set({ resultEpochs: { ...get().resultEpochs, [kind]: get().sceneEpoch } });
   }
 
+  /** Tab patch of a user-started solve of `kind` (blueprint 1.4): the
+   *  result's tab unless the user is on All or Data or the level has no such
+   *  tab. Persists a changed tab; an unchanged one is not written. */
+  function tabPatch(kind: ResultKindForTab): { resultsTab?: ResultsTab } {
+    const current = get().resultsTab;
+    const next = tabAfterSolve(kind, current, get().uiLevel);
+    if (next === current) return {};
+    saveResultsTab(next);
+    return { resultsTab: next };
+  }
+
   /** Mode patch for result-producing actions: user-initiated runs jump to
-   *  Results; auto reruns leave the current mode alone. */
-  function resultsMode(): { mode?: Mode } {
-    return autoInFlight ? {} : { mode: "results" };
+   *  Results (and, given the result kind, to its tab); auto reruns leave the
+   *  current mode and tab alone. Run history Load passes no kind: loading a
+   *  stored result keeps the tab. */
+  function resultsMode(kind?: ResultKindForTab): { mode?: Mode; resultsTab?: ResultsTab } {
+    if (autoInFlight) return {};
+    return kind ? { mode: "results", ...tabPatch(kind) } : { mode: "results" };
   }
 
   function scheduleAuto(target: AutoTarget): void {
@@ -2572,6 +2587,7 @@ export const useAppStore = create<AppState>()((set, get) => {
             ...motionLayers("static"),
             showPaths: true,
             mode: "results",
+            ...tabPatch("paths"),
             pathResults: result,
             visualPosePaths: null,
             selectedPathId: null,
@@ -2617,7 +2633,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         const result = await api.simulateRadioMap(pid, { config: get().radioMapConfig });
         set({
           radioMap: result,
-          ...resultsMode(),
+          ...resultsMode("radio_map"),
           notice: `Radio map computed via ${result.backend} backend`,
         });
         stampResult("radio_map");
@@ -2647,7 +2663,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         set({
           meshRadioMap: result,
           showMeshRadioMap: true,
-          ...resultsMode(),
+          ...resultsMode("mesh_radio_map"),
           notice:
             `Mesh radio map: ${result.surfaces.length} surface(s), ${tris} triangle(s) via ` +
             `${result.backend} backend`,
@@ -2790,7 +2806,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           playbackFrame: 0,
           playbackPlaying: false,
           ...motionLayers("playback"),
-          ...resultsMode(),
+          ...resultsMode("playback"),
           notice: `Playback pack built: ${result.frames.length} frame(s)`,
         });
         await refetchSceneInner(); // a ResultSetRef was appended to the scene
@@ -2829,7 +2845,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         set({
           sensing: result,
           showSensing: true,
-          ...resultsMode(),
+          ...resultsMode("sensing"),
           notice:
             `Sensing: ${n} echo path(s) from ${result.targets.length} target(s) via ` +
             `${result.backend}` +
@@ -2871,7 +2887,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         set({
           isac: result,
           showIsac: true,
-          ...resultsMode(),
+          ...resultsMode("isac"),
           notice:
             `ISAC: ${result.txs.length} tx via ${result.backend} · comm/sensing beams ` +
             beams +
@@ -2895,7 +2911,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         set({
           sensingCoverage: result,
           showSensingCoverage: true,
-          ...resultsMode(),
+          ...resultsMode("sensing_coverage"),
           notice:
             `Coverage: ${s.pct_cells_detected.toFixed(1)} % detected · ` +
             `${s.pct_cells_fusion_feasible.toFixed(1)} % fusion-feasible · ` +
@@ -3118,7 +3134,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           parts.push(`TX-MRT ${fmt(r.tx_mrt_gain_db)}`);
         }
         if (r.warnings.length) parts.push(r.warnings[0]);
-        set({ beamforming: r, showBeamforming: true, ...resultsMode(), notice: parts.join(" · ") });
+        set({ beamforming: r, showBeamforming: true, ...resultsMode("beamforming"), notice: parts.join(" · ") });
         stampResult("beamforming");
       });
     },
@@ -4426,7 +4442,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           trajFrame: 0,
           trajUeFrames: {},
           trajPlaying: false,
-          ...resultsMode(),
+          ...resultsMode("trajectory"),
           notice: `Trajectory: ${result.samples.length} sample(s) via ${result.backend} backend`,
         });
         stampResult("trajectory");
@@ -4469,7 +4485,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           ...motionLayers("scenario"),
           scenarioFrame: 0,
           scenarioPlaying: false,
-          ...resultsMode(),
+          ...resultsMode("scenario"),
           notice:
             `Scenario: ${result.frames.length} frame(s) via ${result.backend} backend` +
             (summary ? formatSensingNotice(summary) : ""),
@@ -4500,7 +4516,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           showScenario: true,
           scenarioFrame: 0,
           scenarioPlaying: false,
-          ...resultsMode(),
+          ...resultsMode("scenario"),
           notice:
             `Retrack of ${source.result_id} (${association}, ${detections.length} detections)` +
             (summary ? formatSensingNotice(summary) : ""),

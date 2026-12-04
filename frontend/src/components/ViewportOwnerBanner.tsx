@@ -15,6 +15,7 @@ import type { Scene } from "../types/api";
 import { drivenLine, ownerFromState, ownerLabel, ownerPanel } from "../utils/viewportOwner";
 import type { OwnerState, ViewportOwner } from "../utils/viewportOwner";
 import { pickBannerPlacement, pickBannerStyle } from "../utils/pickBannerLayout";
+import { tabForOwner } from "../resultsTabs";
 import type { PickBannerPlacement } from "../utils/pickBannerLayout";
 
 const VISUAL_TIP = "Moving or editing a device ends this view (Auto update).";
@@ -56,6 +57,17 @@ export function visualChipOwner(s: OwnerState): ViewportOwner | null {
   if (here.kind !== "scene" && here.kind !== "preview") return null;
   const inResults = ownerFromState({ ...s, mode: "results" });
   return inResults.kind === "scene" || inResults.kind === "preview" ? null : inResults;
+}
+
+/** "Open Results" of the Visual chip: switch to Results and select the tab
+ *  of the clock shown there (Motion), unless the user is on All. */
+export function openResultsFor(chip: ViewportOwner | null): void {
+  const s = useAppStore.getState();
+  if (chip && chip.kind !== "scene") {
+    const tab = tabForOwner(chip.kind, s.resultsTab, s.uiLevel);
+    if (tab !== s.resultsTab) s.setResultsTab(tab);
+  }
+  s.setMode("results");
 }
 
 export interface OwnerBannerViewProps {
@@ -179,7 +191,6 @@ export default function ViewportOwnerBanner({
   const finishPick = useAppStore((s) => s.finishPick);
   const cancelPick = useAppStore((s) => s.cancelPick);
   const backToScene = useAppStore((s) => s.backToScene);
-  const setMode = useAppStore((s) => s.setMode);
   const st = useAppStore(useShallow(ownerStateOf));
   if (pick) {
     return (
@@ -195,15 +206,16 @@ export default function ViewportOwnerBanner({
   if (!st.scene) return null;
   const owner = viewportOwner(st);
   const line = st.selectedDeviceId ? drivenLine(owner, st.selectedDeviceId, st.scene) : null;
+  const chipOwner = visualChipOwner(st);
   return (
     <OwnerBannerView
       owner={owner}
       scene={st.scene}
       drivenLine={line}
       visualTip={st.mode === "visual" && owner.kind !== "preview"}
-      chipOwner={visualChipOwner(st)}
+      chipOwner={chipOwner}
       onBackToScene={backToScene}
-      onOpenResults={() => setMode("results")}
+      onOpenResults={() => openResultsFor(chipOwner)}
       besidePanel={besidePanel}
     />
   );
