@@ -101,6 +101,11 @@ export interface paths {
          *     — this is how a pip install gets its first project without shipping
          *     binary assets. Pass ``project_id`` (e.g. ``sample_demo_v2``) to create a
          *     fresh demo next to an existing one.
+         *
+         *     ``template="starter"`` generates the Starter (1 TX · 1 RX): the same
+         *     geometry with only ``tx_001``, ``rx_001``, the car and the ``default``
+         *     config, and every mesh prim given an RF material, so a first solve shows
+         *     one link. Its default ``project_id`` is ``starter``.
          */
         post: operations["create_project_api_projects_post"];
         delete?: never;
@@ -5477,7 +5482,7 @@ export interface components {
              * @default empty
              * @enum {string}
              */
-            template: "empty" | "demo";
+            template: "empty" | "demo" | "starter";
         };
         /**
          * ProjectDuplicateRequest

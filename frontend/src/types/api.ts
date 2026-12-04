@@ -1607,7 +1607,7 @@ export interface ScenePositions {
 export interface ProjectCreateRequest {
   name: string;
   project_id?: string | null;
-  template?: "empty" | "demo";
+  template?: "empty" | "demo" | "starter";
 }
 
 // DELETE /projects/{pid} — permanently removes the project folder.
