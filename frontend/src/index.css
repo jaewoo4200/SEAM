@@ -2504,6 +2504,31 @@ button.danger:hover:not(:disabled) {
 .viewer3d.picking canvas {
   cursor: crosshair;
 }
+/* The pick banner leaves the centred .viewer-banner spot, which the button
+   row (+TX +RX ? and the settings cluster, top 10 px, up to ~282 px wide)
+   covers in a narrow viewport. It takes the owner banner's anchor below that
+   row (top 48 px, left 10 px; the owner banner is hidden during a pick),
+   moves right of an open viewport panel / shortcut legend, and stops left of
+   the POV inset, or drops below the inset when that leaves < 260 px. top,
+   left and max-width come inline from utils/pickBannerLayout.ts. The text
+   wraps; Finish and × keep their size. Other .viewer-banner banners keep
+   their centred one-line look. */
+.viewer-banner.pick-banner {
+  transform: none;
+  white-space: normal;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  z-index: 5;
+  box-sizing: border-box;
+}
+.pick-banner-text {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pick-banner button {
+  flex: none;
+}
 .pick-banner {
   display: flex;
   align-items: center;

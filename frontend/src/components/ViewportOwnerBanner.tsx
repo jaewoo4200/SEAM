@@ -14,6 +14,8 @@ import type { AppState, PickRequest } from "../store/appStore";
 import type { Scene } from "../types/api";
 import { drivenLine, ownerFromState, ownerLabel, ownerPanel } from "../utils/viewportOwner";
 import type { OwnerState, ViewportOwner } from "../utils/viewportOwner";
+import { pickBannerPlacement, pickBannerStyle } from "../utils/pickBannerLayout";
+import type { PickBannerPlacement } from "../utils/pickBannerLayout";
 
 const VISUAL_TIP = "Moving or editing a device ends this view (Auto update).";
 
@@ -108,19 +110,22 @@ export function pickBannerText(pick: PickView, points: number): string {
   return `${pick.label} · ${points} points · Enter or Esc saves · × discards`;
 }
 
-export function PickBannerView({ pick, points, onFinish, onDiscard }: {
+export function PickBannerView({ pick, points, onFinish, onDiscard, placement }: {
   pick: PickView;
   points: number;
   onFinish: () => void;
   onDiscard: () => void;
+  /** Where it sits (utils/pickBannerLayout); default: no POV, no panel. */
+  placement?: PickBannerPlacement;
 }) {
   const multi = pick.count === "multi";
   const minPoints = pick.minPoints ?? 2;
+  const style = pickBannerStyle(placement ?? pickBannerPlacement(0, false, false));
   return (
-    <div className="viewer-banner pick-banner">
+    <div className="viewer-banner pick-banner" style={style}>
       {multi ? (
         <>
-          <span>{pickBannerText(pick, points)}</span>
+          <span className="pick-banner-text">{pickBannerText(pick, points)}</span>
           <button
             type="button"
             className="pick-finish"
@@ -132,7 +137,7 @@ export function PickBannerView({ pick, points, onFinish, onDiscard }: {
           </button>
         </>
       ) : (
-        <span>
+        <span className="pick-banner-text">
           Click to place: <strong>{pick.label}</strong> ({points}/{pick.count})
           — orbit freely, Esc cancels
         </span>
@@ -158,7 +163,17 @@ function ownerStateOf(s: AppState): OwnerState & { selectedDeviceId: string | nu
 }
 
 /** Pick banner while a pick runs, else the owner banner. */
-export default function ViewportOwnerBanner({ besidePanel = false }: { besidePanel?: boolean }) {
+export default function ViewportOwnerBanner({
+  besidePanel = false,
+  povVisible = false,
+  viewportWidth = 0,
+}: {
+  besidePanel?: boolean;
+  /** The POV inset is drawn (top right): the pick banner keeps clear of it. */
+  povVisible?: boolean;
+  /** Viewport width in px, 0 = not measured yet. */
+  viewportWidth?: number;
+}) {
   const pick = useAppStore((s) => s.pick);
   const pickPoints = useAppStore((s) => s.pickPoints.length);
   const finishPick = useAppStore((s) => s.finishPick);
@@ -167,7 +182,15 @@ export default function ViewportOwnerBanner({ besidePanel = false }: { besidePan
   const setMode = useAppStore((s) => s.setMode);
   const st = useAppStore(useShallow(ownerStateOf));
   if (pick) {
-    return <PickBannerView pick={pick} points={pickPoints} onFinish={finishPick} onDiscard={() => cancelPick()} />;
+    return (
+      <PickBannerView
+        pick={pick}
+        points={pickPoints}
+        onFinish={finishPick}
+        onDiscard={() => cancelPick()}
+        placement={pickBannerPlacement(viewportWidth, besidePanel, povVisible)}
+      />
+    );
   }
   if (!st.scene) return null;
   const owner = viewportOwner(st);

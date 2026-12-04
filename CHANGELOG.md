@@ -139,6 +139,11 @@ described in the GitHub release notes.
   position is not its start, that sets `velocity_m_s`, or whose start
   orientation differs; a route on a transmitter or on a receiver attached
   to an actor.
+- GUI: the pick banner ("Route for rx_001 · 2 points · … Finish ×") no
+  longer sits centred under the viewport buttons. It takes the owner
+  banner's place below them, keeps clear of the open viewport panel and the
+  POV inset (below the inset when the viewport is too narrow), and wraps
+  its text.
 
 ### Fixed
 

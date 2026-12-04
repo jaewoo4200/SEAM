@@ -3087,6 +3087,17 @@ export default function Viewer3D() {
   const [rendering, setRendering] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const armPlacement = useAppStore((s) => s.armPlacement);
+  // Viewport width for the pick banner's placement (utils/pickBannerLayout).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    setViewportWidth(el.clientWidth);
+    const ro = new ResizeObserver(() => setViewportWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Remote-desktop Chrome can skip the initial ResizeObserver callback, which
   // leaves the r3f canvas at its 300x150 default until the window is resized.
@@ -3419,6 +3430,7 @@ export default function Viewer3D() {
 
   return (
     <div
+      ref={rootRef}
       className={"viewer3d" + (pickActive ? " picking" : "")}
       // Delete may act only while the viewport (or the scene tree) has the
       // focus: see utils/sceneShortcuts.ts.
@@ -3578,7 +3590,11 @@ export default function Viewer3D() {
         />
       )}
       {/* The pick banner while a pick runs, else the viewport owner. */}
-      <ViewportOwnerBanner besidePanel={panelOpen || legendOpen} />
+      <ViewportOwnerBanner
+        besidePanel={panelOpen || legendOpen}
+        povVisible={povVisible}
+        viewportWidth={viewportWidth}
+      />
       {scene && (url === null || assetFailed) && (
         <div className="viewer-banner">Visual asset missing — showing placeholder geometry</div>
       )}
