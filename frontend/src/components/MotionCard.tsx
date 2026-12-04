@@ -9,7 +9,7 @@
  * Mounted first in the Results tab panel behind `MotionGate`: the Motion tab
  * in both levels, and All only in Basic (Advanced + All stays v0.1.19).
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAppStore } from "../store/appStore";
 import { NumericInput } from "./common";
@@ -32,7 +32,12 @@ import {
 } from "../utils/motionCard";
 import { motionTimingLine } from "../utils/levelCopy";
 import { ownerFromState } from "../utils/viewportOwner";
-import { rememberMotionChoices, rememberedMotionChoices } from "../utils/motionChoices";
+import {
+  pruneMotionChoices,
+  rememberMotionChoices,
+  rememberedMotionChoices,
+  sceneEntityIds,
+} from "../utils/motionChoices";
 import type { MotionChoices } from "../utils/motionChoices";
 import { samplesForUe, trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
 
@@ -63,14 +68,17 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
   // pass). Kept per project for the session (utils/motionChoices): App
   // unmounts the card on every switch to another mode tab. Every change is
   // recorded as it is made; `latest` lets changes in one tick build on each
-  // other.
-  const [choices, setChoices] = useState<MotionChoices>(
-    () =>
+  // other. Ticks of ids that left the scene are dropped.
+  const presentIds = useMemo(() => sceneEntityIds(scene), [scene]);
+  const [choices, setChoices] = useState<MotionChoices>(() =>
+    pruneMotionChoices(
       rememberedMotionChoices(projectId) ?? {
         unchecked: new Set(initialUnchecked),
         numFrames: DEFAULT_NUM_FRAMES,
         dtEdited: null,
       },
+      presentIds,
+    ),
   );
   const latest = useRef(choices);
   const choose = (patch: Partial<MotionChoices>) => {
@@ -79,6 +87,14 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
     rememberMotionChoices(projectId, next);
     setChoices(next);
   };
+  useEffect(() => {
+    const pruned = pruneMotionChoices(latest.current, presentIds);
+    if (pruned !== latest.current) {
+      latest.current = pruned;
+      rememberMotionChoices(projectId, pruned);
+      setChoices(pruned);
+    }
+  }, [presentIds, projectId]);
   const { unchecked, numFrames, dtEdited } = choices;
   const setNumFrames = (v: number) => choose({ numFrames: v });
   const setDtEdited = (v: number) => choose({ dtEdited: v });

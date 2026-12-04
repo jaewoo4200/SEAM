@@ -110,6 +110,7 @@ import { tabAfterSolve, tabForDockedCard } from "../resultsTabs";
 import type { ResultKindForTab } from "../resultsTabs";
 import { preferredProjectId } from "../utils/projectPreference";
 import { clearResolvedDeviceError, pathsSolveMessage, radioMapSolveMessage } from "../utils/friendlyErrors";
+import { forgetRemovedMotionRows, sceneEntityIds } from "../utils/motionChoices";
 
 // Loaded once at store creation; normalization guards stale localStorage.
 const initialPanelLayout = loadPanelLayout();
@@ -1404,6 +1405,9 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
    *  drop pose rays, as the undo of the same change does (applyHistoryStep);
    *  Auto update then retraces the rays for the remaining devices. */
   function afterEntityRemoval(): void {
+    // The Motion card's remembered ticks forget removed ids: a device or actor
+    // added later under the same id starts ticked.
+    forgetRemovedMotionRows(get().projectId, sceneEntityIds(get().scene));
     const motion = deletionMotion();
     set(motion.patch);
     afterSceneEdit();
