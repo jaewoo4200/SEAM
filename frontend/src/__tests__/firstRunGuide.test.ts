@@ -3,9 +3,6 @@
  * guide's steps, in the same order and words. The EN guide has one
  * `### N. <title>` heading per step; the KO guide keeps the English title and
  * adds a gloss: `### N. <English title> (<Korean gloss>)`.
- *
- * The guide is rewritten in stage 7; until then this test is skipped (stage 7
- * removes the skip).
  */
 
 import { test } from "node:test";
@@ -38,7 +35,6 @@ const titles = FIRST_RUN_STEPS.map((s) => s.title);
 
 test(
   "the EN getting_started headings are the checklist titles in order",
-  { skip: "guide lands in stage 7" },
   () => {
     const heads = numberedHeadings(readFileSync(join(GUIDES, "getting_started.md"), "utf8"));
     assert.deepEqual(heads.map((h) => h.n), titles.map((_, i) => i + 1));
@@ -48,7 +44,6 @@ test(
 
 test(
   "the KO getting_started headings start with the same English titles in order",
-  { skip: "guide lands in stage 7" },
   () => {
     const heads = numberedHeadings(readFileSync(join(GUIDES, "getting_started.ko.md"), "utf8"));
     assert.deepEqual(heads.map((h) => h.n), titles.map((_, i) => i + 1));
