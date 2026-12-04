@@ -1936,8 +1936,12 @@ export interface SensingTargetSummary {
   /** constant: the bound value; tr38901: the spec's mean monostatic σ_M. */
   rcs_dbsm: number | null;
   /** tr38901 only: largest monostatic RCS the model can return (model 1 σ_M,
-   * model 2 largest G_max). Absent for constant targets and older results. */
+   * model 2 largest G_max) for σ_S = 1. Absent for constant targets and older
+   * results. */
   rcs_model_peak_dbsm?: number;
+  /** tr38901 only: σ_S, XPR and phases drawn per direction pair, so an echo can
+   * exceed rcs_model_peak_dbsm. Absent = false. */
+  random_components?: boolean;
   path_count: number;
 }
 

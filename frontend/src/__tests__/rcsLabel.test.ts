@@ -58,3 +58,31 @@ test("modelPeakDbsm covers every defined pair and rejects the rest", () => {
   assert.equal(modelPeakDbsm("human", null), null);
   assert.equal(modelPeakDbsm(null, 2), null);
 });
+
+test("random components: the peak is the σ_S = 1 level and an echo can exceed it", () => {
+  const m2 = rcsLabel({
+    model: "tr38901", object_type: "human", model_type: 2,
+    rcs_dbsm: -1.37, rcs_model_peak_dbsm: 2.14, random_components: true,
+  });
+  assert.equal(m2.text, "σ_M −1.37 (model 1 mean) · model 2 peak 2.14 dBsm + random σ_S");
+  assert.doesNotMatch(m2.title, /at most/);
+  assert.match(m2.title, /σ_S = 1/);
+  assert.match(m2.title, /can exceed/);
+
+  const m1 = rcsLabel({
+    model: "tr38901", object_type: "human", model_type: 1,
+    rcs_dbsm: -1.37, rcs_model_peak_dbsm: -1.37, random_components: true,
+  });
+  assert.equal(m1.text, "σ_M −1.37 dBsm (model 1 mean) + random σ_S");
+  assert.doesNotMatch(m1.title, /no random components/);
+  assert.match(m1.title, /per direction pair/);
+});
+
+test("without random components the peak is a bound and says σ_S = 1", () => {
+  const m2 = rcsLabel({
+    model: "tr38901", object_type: "human", model_type: 2,
+    rcs_dbsm: -1.37, rcs_model_peak_dbsm: 2.14,
+  });
+  assert.match(m2.title, /at most 2\.14 dBsm/);
+  assert.match(m2.title, /σ_S = 1/);
+});

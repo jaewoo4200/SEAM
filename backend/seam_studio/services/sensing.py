@@ -387,6 +387,7 @@ def target_summary(
         size_m=list(t.size_m),
         rcs_dbsm=t.rcs_dbsm,
         rcs_model_peak_dbsm=model_peak_dbsm(t),
+        random_components=bool(t.random_components),
         path_count=path_count,
     )
 

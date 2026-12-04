@@ -21,6 +21,10 @@ def _is_none(value: object) -> bool:
     return value is None
 
 
+def _is_false(value: object) -> bool:
+    return value is False
+
+
 PathType = Literal[
     "los", "reflection", "diffraction", "scattering", "transmission", "mixed", "sensing"
 ]
@@ -139,12 +143,18 @@ class SensingTargetSummary(StrictModel):
     # is not the level to expect from it. The value feeds the background
     # cache key and the solver-inputs hash: keep it as is.
     rcs_dbsm: Optional[float] = None
-    # tr38901 only: the largest monostatic RCS the model in use can return
-    # (model 1: sigma_M; model 2: the largest lobe G_max, human +2.14 dBsm),
-    # the level a model-2 echo approaches at the best aspect. Left out for a
-    # constant target and in results stored before it existed. The mock
-    # backend uses rcs_dbsm for both models. Not part of any hash or key.
+    # tr38901 only: the largest deterministic (sigma_S = 1) monostatic RCS
+    # the model in use can return (model 1: sigma_M; model 2: the largest
+    # lobe G_max, human +2.14 dBsm), the level a model-2 echo approaches at
+    # the best aspect. With random_components an echo can exceed it by the
+    # random sigma_S (up to 3 std above its mean). Left out for a constant
+    # target and in results stored before it existed. The mock backend uses
+    # rcs_dbsm for both models. Not part of any hash or key.
     rcs_model_peak_dbsm: Optional[float] = Field(default=None, exclude_if=_is_none)
+    # tr38901 only: the target draws sigma_S, XPR and phases per direction
+    # pair (SensingTargetSpec.random_components). Left out when false, so a
+    # result without random components dumps as before.
+    random_components: bool = Field(default=False, exclude_if=_is_false)
     path_count: int = Field(default=0, ge=0)
 
 

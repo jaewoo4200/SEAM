@@ -957,6 +957,7 @@ function ActorSensingEditor({ actor }: { actor: Actor }) {
                 object_type: resolvedType,
                 model_type: resolveModelType(resolvedType, spec),
                 rcs_dbsm: TR38901_NOMINAL_RCS_DBSM[resolvedType],
+                random_components: spec.random_components,
               });
               return (
                 <p className="hint" title={rcs.title}>

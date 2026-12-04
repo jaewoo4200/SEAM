@@ -6822,6 +6822,11 @@ export interface components {
             path_count: number;
             /** Position */
             position: number[];
+            /**
+             * Random Components
+             * @default false
+             */
+            random_components: boolean;
             /** Rcs Dbsm */
             rcs_dbsm?: number | null;
             /** Rcs Model Peak Dbsm */

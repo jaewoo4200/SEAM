@@ -206,10 +206,12 @@ footer{border-top:1px solid var(--line)}
     따라 값이 바뀌며 최댓값이 G_max입니다(<a href="#tr-38901-타깃의-에코-수준-예측">에코 수준 예측</a> 참고). 센싱 결과가
     TR 38.901 타깃에 대해 보고하는 <code>rcs_dbsm</code>(<code>targets[].rcs_dbsm</code>, solver inputs의
     <code>rcs_model.rcs_dbsm</code>)은 모델 2 타깃이어도 항상 σ_M이므로, 모델 2 에코에서 기대할
-    수준이 아닙니다. 그 옆의 <code>targets[].rcs_model_peak_dbsm</code>은 쓰인 모델이 낼 수 있는
-    가장 큰 모노스태틱 σ입니다. 모델 1이면 σ_M, 모델 2면 가장 큰 로브의 G_max(human
-    +2.14 dBsm)입니다. 상수 타깃과 이 필드가 생기기 전에 저장된 결과에는 없고, 해시나
-    캐시 키에는 들어가지 않습니다.</p>
+    수준이 아닙니다. 그 옆의 <code>targets[].rcs_model_peak_dbsm</code>은 쓰인 모델이 결정론적으로
+    (σ_S = 1) 낼 수 있는 가장 큰 모노스태틱 σ입니다. 모델 1이면 σ_M, 모델 2면 가장 큰
+    로브의 G_max(human +2.14 dBsm)입니다. <code>random_components</code>를 켜면 랜덤 σ_S만큼 에코가
+    이 값을 넘을 수 있고(§2 σ_S 참고), 그런 타깃에는 <code>targets[].random_components: true</code>도
+    붙습니다. 둘 다 상수 타깃과 필드가 생기기 전에 저장된 결과에는 없고, 해시나 캐시 키에는
+    들어가지 않습니다.</p>
 
     <p><code>"vehicle"</code>나 <code>"agv"</code>만 쓰면 유효하지 않습니다. Sionna는 단일 산란점 또는 다중
     산란점 변형 중 하나를 요구합니다. 타입이 정의하지 않는 모델 타입(예:
@@ -312,11 +314,13 @@ footer{border-top:1px solid var(--line)}
     human은 aspect와 상관없이 바닥값 −5.56 dBsm입니다.</p>
 
     <p><b>어느 값을 읽을까.</b> 결과는 TR 38.901 타깃마다 두 수준을 보고합니다. <code>rcs_dbsm</code>은
-    σ_M(모델 1 평균)이고 <code>rcs_model_peak_dbsm</code>은 모델의 최댓값(모델 1이면 σ_M, 모델 2면
-    가장 큰 G_max)입니다. Results 패널은 이를 "σ_M −1.37 (model 1 mean) · model 2 peak
-    2.14 dBsm"으로 보여 줍니다. Sionna의 모델 2 에코는 위의 aspect 항과 고각 항만큼 최댓값
-    이하에 있고, G_max − σ_max 아래로는 내려가지 않습니다. 최댓값은 모델이 낼 수 있는 값이지
-    mock이 쓴 값이 아닙니다.</p>
+    σ_M(모델 1 평균)이고 <code>rcs_model_peak_dbsm</code>은 σ_S = 1일 때 모델의 최댓값(모델 1이면
+    σ_M, 모델 2면 가장 큰 G_max)입니다. Results 패널은 이를 "σ_M −1.37 (model 1 mean) ·
+    model 2 peak 2.14 dBsm"으로 보여 줍니다. <code>random_components</code>가 꺼져 있으면 Sionna의
+    모델 2 에코는 위의 aspect 항과 고각 항만큼 최댓값 이하에 있고, G_max − σ_max 아래로는
+    내려가지 않습니다. <code>random_components</code>를 켜면 랜덤 σ_S가 더해져 에코가 최댓값보다 평균
+    위 3 표준편차까지(human은 σ_S 표준편차 3.94 dB로 +10.03 dB) 높아질 수 있고, 패널은
+    "+ random σ_S"를 덧붙입니다. 최댓값은 모델이 낼 수 있는 값이지 mock이 쓴 값이 아닙니다.</p>
 
     <p><b>mock과 커버리지 맵.</b> mock 백엔드와 커버리지 맵(§8)은 σ_M을 상수 점 σ로 씁니다
     (mock은 직육면체 중심, 즉 바닥 + H/2이며 키 1.75 m human이면 0.875 m). 모델 1
@@ -653,7 +657,7 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # 가장 �
         블라인드 속도), 그 실행의 <code>sensing_rx_ids</code>와 <code>sensing_rx_rule</code>, 타깃별 통계가
         들어갑니다. 타깃별로 <code>detection_rate</code>(탐지 링크가 하나 이상인 프레임 비율),
         <code>link_detection_rate</code>, <code>frames_ge3_links_rate</code>, <code>ok_frames</code>, 위치 오차 중앙값과
-        p90, 속도 오차 중앙값, GDOP 중앙값이 있습니다. TR 38.901 타깃에는 모델의 최대 σ인
+        p90, 속도 오차 중앙값, GDOP 중앙값이 있습니다. TR 38.901 타깃에는 σ_S = 1일 때 모델의 최대 σ인
         <code>rcs_model_peak_dbsm</code>(§2)도 있습니다(상수 타깃에는 없고, retrack은 원본 실행의 값을 옮겨 씀).</li>
     </ul>
 

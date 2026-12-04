@@ -51,7 +51,13 @@ export interface RcsTargetLike {
   rcs_dbsm: number | null;
   /** Absent for constant targets and in results stored before the field existed. */
   rcs_model_peak_dbsm?: number | null;
+  /** σ_S, XPR and phases drawn per direction pair; absent = false. */
+  random_components?: boolean;
 }
+
+/** Tooltip sentence for a target with random components. */
+export const RCS_RANDOM_NOTE =
+  "Random components: σ_S is drawn per direction pair (log-normal, linear mean 1, capped 3 standard deviations above its mean, about +10 dB for a human), so a single echo can exceed the σ_S = 1 level by that much.";
 
 export interface RcsLabel {
   text: string;
@@ -69,19 +75,27 @@ export function rcsLabel(t: RcsTargetLike): RcsLabel {
   if (sigmaM == null) return { text: "—", title: RCS_GUIDE_REF };
   const mean = `σ_M ${fmtDb(sigmaM)}`;
   const peak = t.rcs_model_peak_dbsm ?? modelPeakDbsm(t.object_type, t.model_type);
+  const random = t.random_components === true;
+  const suffix = random ? " + random σ_S" : "";
   if (t.model_type === 2 && peak != null) {
+    const bound = random
+      ? `its σ_S = 1 level peaks at ${fmtDb(peak)} dBsm (largest G_max), lower by the aspect ` +
+        `and elevation terms. ${RCS_RANDOM_NOTE}`
+      : `at most ${fmtDb(peak)} dBsm (largest G_max, σ_S = 1), lower by the aspect and ` +
+        `elevation terms.`;
     return {
-      text: `${mean} (model 1 mean) · model 2 peak ${fmtDb(peak)} dBsm`,
+      text: `${mean} (model 1 mean) · model 2 peak ${fmtDb(peak)} dBsm${suffix}`,
       title:
         `rcs_dbsm = σ_M, the TR 38.901 model-1 mean. This target uses model 2: its ` +
-        `monostatic RCS follows the lobes, at most ${fmtDb(peak)} dBsm (largest G_max), ` +
-        `lower by the aspect and elevation terms. ${RCS_MOCK_NOTE} ${RCS_GUIDE_REF}`,
+        `monostatic RCS follows the lobes; ${bound} ${RCS_MOCK_NOTE} ${RCS_GUIDE_REF}`,
     };
   }
   if (t.model_type === 1) {
     return {
-      text: `${mean} dBsm (model 1 mean)`,
-      title: `Model 1: σ_M at every aspect (monostatic, no random components). ${RCS_GUIDE_REF}`,
+      text: `${mean} dBsm (model 1 mean)${suffix}`,
+      title: random
+        ? `Model 1: σ_M at every aspect for σ_S = 1. ${RCS_RANDOM_NOTE} ${RCS_GUIDE_REF}`
+        : `Model 1: σ_M at every aspect (monostatic, no random components). ${RCS_GUIDE_REF}`,
     };
   }
   return {

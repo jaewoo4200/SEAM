@@ -75,10 +75,12 @@ curl -X POST http://127.0.0.1:8000/api/projects -H "Content-Type: application/js
 따라 값이 바뀌며 최댓값이 G_max입니다([에코 수준 예측](#tr-38901-타깃의-에코-수준-예측) 참고). 센싱 결과가
 TR 38.901 타깃에 대해 보고하는 `rcs_dbsm`(`targets[].rcs_dbsm`, solver inputs의
 `rcs_model.rcs_dbsm`)은 모델 2 타깃이어도 항상 σ_M이므로, 모델 2 에코에서 기대할
-수준이 아닙니다. 그 옆의 `targets[].rcs_model_peak_dbsm`은 쓰인 모델이 낼 수 있는
-가장 큰 모노스태틱 σ입니다. 모델 1이면 σ_M, 모델 2면 가장 큰 로브의 G_max(human
-+2.14 dBsm)입니다. 상수 타깃과 이 필드가 생기기 전에 저장된 결과에는 없고, 해시나
-캐시 키에는 들어가지 않습니다.
+수준이 아닙니다. 그 옆의 `targets[].rcs_model_peak_dbsm`은 쓰인 모델이 결정론적으로
+(σ_S = 1) 낼 수 있는 가장 큰 모노스태틱 σ입니다. 모델 1이면 σ_M, 모델 2면 가장 큰
+로브의 G_max(human +2.14 dBsm)입니다. `random_components`를 켜면 랜덤 σ_S만큼 에코가
+이 값을 넘을 수 있고(§2 σ_S 참고), 그런 타깃에는 `targets[].random_components: true`도
+붙습니다. 둘 다 상수 타깃과 필드가 생기기 전에 저장된 결과에는 없고, 해시나 캐시 키에는
+들어가지 않습니다.
 
 `"vehicle"`나 `"agv"`만 쓰면 유효하지 않습니다. Sionna는 단일 산란점 또는 다중
 산란점 변형 중 하나를 요구합니다. 타입이 정의하지 않는 모델 타입(예:
@@ -170,11 +172,13 @@ g = σ − 88.36 dB입니다.
 human은 aspect와 상관없이 바닥값 −5.56 dBsm입니다.
 
 **어느 값을 읽을까.** 결과는 TR 38.901 타깃마다 두 수준을 보고합니다. `rcs_dbsm`은
-σ_M(모델 1 평균)이고 `rcs_model_peak_dbsm`은 모델의 최댓값(모델 1이면 σ_M, 모델 2면
-가장 큰 G_max)입니다. Results 패널은 이를 "σ_M −1.37 (model 1 mean) · model 2 peak
-2.14 dBsm"으로 보여 줍니다. Sionna의 모델 2 에코는 위의 aspect 항과 고각 항만큼 최댓값
-이하에 있고, G_max − σ_max 아래로는 내려가지 않습니다. 최댓값은 모델이 낼 수 있는 값이지
-mock이 쓴 값이 아닙니다.
+σ_M(모델 1 평균)이고 `rcs_model_peak_dbsm`은 σ_S = 1일 때 모델의 최댓값(모델 1이면
+σ_M, 모델 2면 가장 큰 G_max)입니다. Results 패널은 이를 "σ_M −1.37 (model 1 mean) ·
+model 2 peak 2.14 dBsm"으로 보여 줍니다. `random_components`가 꺼져 있으면 Sionna의
+모델 2 에코는 위의 aspect 항과 고각 항만큼 최댓값 이하에 있고, G_max − σ_max 아래로는
+내려가지 않습니다. `random_components`를 켜면 랜덤 σ_S가 더해져 에코가 최댓값보다 평균
+위 3 표준편차까지(human은 σ_S 표준편차 3.94 dB로 +10.03 dB) 높아질 수 있고, 패널은
+"+ random σ_S"를 덧붙입니다. 최댓값은 모델이 낼 수 있는 값이지 mock이 쓴 값이 아닙니다.
 
 **mock과 커버리지 맵.** mock 백엔드와 커버리지 맵(§8)은 σ_M을 상수 점 σ로 씁니다
 (mock은 직육면체 중심, 즉 바닥 + H/2이며 키 1.75 m human이면 0.875 m). 모델 1
@@ -495,7 +499,7 @@ MTI를 끄려면 `mti_min_doppler_hz: 0`으로 두세요.
   블라인드 속도), 그 실행의 `sensing_rx_ids`와 `sensing_rx_rule`, 타깃별 통계가
   들어갑니다. 타깃별로 `detection_rate`(탐지 링크가 하나 이상인 프레임 비율),
   `link_detection_rate`, `frames_ge3_links_rate`, `ok_frames`, 위치 오차 중앙값과
-  p90, 속도 오차 중앙값, GDOP 중앙값이 있습니다. TR 38.901 타깃에는 모델의 최대 σ인
+  p90, 속도 오차 중앙값, GDOP 중앙값이 있습니다. TR 38.901 타깃에는 σ_S = 1일 때 모델의 최대 σ인
   `rcs_model_peak_dbsm`(§2)도 있습니다(상수 타깃에는 없고, retrack은 원본 실행의 값을 옮겨 씀).
 
 **속도 참값.** `velocity_true`(와 솔버가 쓰는 도플러)는 궤적 접선 × 속력입니다. 정확히

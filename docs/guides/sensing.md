@@ -82,9 +82,12 @@ The `rcs_dbsm` that a sensing result reports for a TR 38.901 target
 (`targets[].rcs_dbsm`, `rcs_model.rcs_dbsm` in the solver inputs) is always
 σ_M, also for a model-2 target, so it is not the level to expect from a
 model-2 echo. Next to it, `targets[].rcs_model_peak_dbsm` gives the largest
-monostatic σ the model in use can return: σ_M for model 1, the largest lobe
-G_max for model 2 (human +2.14 dBsm). It is left out for a constant target and
-in results stored before it existed; it is never part of a hash or cache key.
+deterministic (σ_S = 1) monostatic σ the model in use can return: σ_M for
+model 1, the largest lobe G_max for model 2 (human +2.14 dBsm). With
+`random_components` an echo can exceed it by the random σ_S (see §2 σ_S);
+such a target also has `targets[].random_components: true`. Both are left out
+for a constant target and in results stored before they existed; neither is
+part of a hash or cache key.
 
 Plain `"vehicle"` / `"agv"` are not valid: Sionna requires the single- or
 multi-scattering-point variant. A model type the object type does not define
@@ -188,11 +191,14 @@ from above, the elevation term dominates: from a 10 m mast at 4 m ground range
 
 **Which number to read.** A result reports both levels per TR 38.901 target:
 `rcs_dbsm` is σ_M (the model-1 mean) and `rcs_model_peak_dbsm` the model's
-peak (σ_M for model 1, the largest G_max for model 2). The Results panel shows
-them as "σ_M −1.37 (model 1 mean) · model 2 peak 2.14 dBsm". A model-2 echo
-on Sionna lies at or below the peak, by the aspect and elevation terms above,
-and never below G_max − σ_max. The peak states what the model can return, not
-what the mock used.
+peak for σ_S = 1 (σ_M for model 1, the largest G_max for model 2). The
+Results panel shows them as "σ_M −1.37 (model 1 mean) · model 2 peak 2.14
+dBsm". Without `random_components`, a model-2 echo on Sionna lies at or below
+the peak, by the aspect and elevation terms above, and never below
+G_max − σ_max. With `random_components` the random σ_S comes on top: it can
+lift an echo above the peak by up to 3 standard deviations above its mean
+(+10.03 dB for a human, σ_S std 3.94 dB), and the panel adds "+ random σ_S".
+The peak states what the model can return, not what the mock used.
 
 **Mock and coverage map.** The mock backend and the coverage map (§8) use σ_M
 as a constant point σ (the mock at the cuboid center, base + H/2, which is
@@ -552,8 +558,8 @@ so the solutions form a circle, and the estimate reports `diverged`.
   `detection_rate` (frames with ≥1 detected link), `link_detection_rate`,
   `frames_ge3_links_rate`, `ok_frames`, the median and p90 position error,
   the median velocity error and the median GDOP; a TR 38.901 target also has
-  `rcs_model_peak_dbsm`, the model's peak σ (§2; none for a constant target;
-  a retrack copies its source's).
+  `rcs_model_peak_dbsm`, the model's peak σ for σ_S = 1 (§2; none for a
+  constant target; a retrack copies its source's).
 
 **Velocity truth.** `velocity_true` (and the Doppler the solver uses) is the
 trajectory tangent × speed. At an exact waypoint time it is the outgoing

@@ -303,3 +303,30 @@ PINNED: dict = {
 
 def test_dumps_hashes_and_cache_keys_match_master(client):
     assert _fingerprints(client) == PINNED
+
+
+# ------------------------------------------------------------------ random sigma_S
+
+
+def test_peak_is_the_sigma_s_1_level_and_random_targets_say_so():
+    # rcs_model_peak_dbsm is the deterministic peak (sigma_S = 1). With
+    # random_components the Sionna backend draws sigma_S per direction pair
+    # (log-normal, capped 3 std above its mean: +10.03 dB for a human), so an
+    # echo can exceed the peak; the summary flags such a target.
+    from seam_studio.services.sensing import resolve_target, target_summary
+
+    rand = Actor(id="person_r", kind="human", position=[20.0, 0.0, 0.0],
+                 sensing={"model": "tr38901", "random_components": True})
+    s = target_summary(resolve_target(rand), [], 0)
+    assert s.rcs_model_peak_dbsm == 2.14
+    assert s.random_components is True
+    assert s.model_dump(mode="json")["random_components"] is True
+    # Without random components (and for constant targets) the key is left
+    # out, so existing dumps keep their bytes.
+    for actor in _actors():
+        dumped = target_summary(resolve_target(actor), [], 0).model_dump(mode="json")
+        assert "random_components" not in dumped, actor.id
+    # A result stored without the flag reads as False.
+    assert SensingTargetSummary.model_validate({
+        "actor_id": "p", "model": "tr38901", "position": [0, 0, 0], "size_m": [1, 1, 1],
+    }).random_components is False

@@ -12545,6 +12545,11 @@
             "title": "Position",
             "type": "array"
           },
+          "random_components": {
+            "default": false,
+            "title": "Random Components",
+            "type": "boolean"
+          },
           "rcs_dbsm": {
             "anyOf": [
               {

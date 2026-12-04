@@ -62,12 +62,15 @@ described in the GitHub release notes.
   `ROUTE_ORIENTATION_MISMATCH` (errors).
 - **`rcs_model_peak_dbsm` next to `rcs_dbsm` for TR 38.901 targets.** A
   sensing result's `targets[]` (also in the RFData `sensing.json`) and a
-  scenario's `metadata.sensing.targets[id]` gain the largest monostatic RCS
-  the target's model can return: σ_M for model 1, the largest lobe G_max for
-  model 2 (human +2.14 dBsm against σ_M −1.37). `rcs_dbsm` stays σ_M. Left
-  out for constant targets, coverage maps and results stored earlier (a
-  retrack copies its source's value); not part of any request dump, hash or
-  cache key. The mock backend
+  scenario's `metadata.sensing.targets[id]` gain the largest deterministic
+  (σ_S = 1) monostatic RCS the target's model can return: σ_M for model 1,
+  the largest lobe G_max for model 2 (human +2.14 dBsm against σ_M −1.37).
+  `rcs_dbsm` stays σ_M. A target with `random_components` also reports
+  `random_components: true` in `targets[]`, and the labels add "+ random
+  σ_S": its random σ_S can lift an echo above the peak (up to +10.03 dB for
+  a human). Left out for constant targets, coverage maps and results stored
+  earlier (a retrack copies its source's value); not part of any request
+  dump, hash or cache key. The mock backend
   still uses σ_M for both models. The Results panel shows "σ_M −1.37 (model
   1 mean) · model 2 peak 2.14 dBsm", the inspector the same for the bound
   model, and the coverage summary names its σ a point σ.
