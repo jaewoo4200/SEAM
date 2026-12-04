@@ -21,7 +21,8 @@ project changes; the only backend addition is the Starter template.
   options (Engine, Seed, Max depth, Samples, mechanisms, candidate and kept
   path counts, Live & AI, the radio-map period, the Channel analysis live
   parameters, sweeps and spectrograms, the ISAC and sensing sections, the
-  scenario sensing form, sensing and AODT actions) behind one
+  scenario sensing form, sensing and AODT actions, the Metrics dashboard's
+  per-figure PNG / SVG / CSV buttons) behind one
   "▸ N advanced options" line per group; a click shows the group for the
   session. A chip under the Simulation title ("Advanced settings in use: …")
   names a hidden option that differs from its preset. Hidden options keep

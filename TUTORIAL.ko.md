@@ -159,8 +159,9 @@ bash scripts/start.sh
 지표를 한눈에 보여 줍니다. 위에는 KPI 그리드(RSS, RSRP, RSSI, RSRQ, 경로손실, SNR, 용량,
 K-factor, 지연확산 등; 셀에 마우스를 올리면 정의가 나옴), 아래에는
 **Power-delay profile**, **CFR magnitude**, **Doppler fading envelope |h(t)|** 차트가
-있습니다. 차트마다 **PNG**, **SVG**, **CSV** 버튼이 있고, **Export all (CSV)** 는 KPI 표
-전체를 저장합니다.
+있습니다. **Export all (CSV)** 는 KPI 표 전체를 저장합니다. 차트마다 있는 **PNG**, **SVG**,
+**CSV** 버튼은 Basic에서는 카드의 `▸ 1 advanced option` 줄 뒤에 있습니다(Advanced에서는 항상
+보임).
 
 Live parameters(Advanced로 전환), 3GPP 지표 정의, 논문용 그림 내보내기는
 [더 나아가기](docs/guides/going_further.ko.md#6-채널-분석-live-parameters와-이론)에 있습니다.

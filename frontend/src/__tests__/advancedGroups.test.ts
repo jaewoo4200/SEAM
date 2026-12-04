@@ -84,7 +84,14 @@ test("the groups, nouns and names are the blueprint's table", () => {
     "scenario:sensing",
     "toolbar:actions",
     "motion:classic",
+    "metrics:exports",
   ]);
+  // Q13: the Metrics dashboard's per-figure buttons (a context, no gate part).
+  assert.deepEqual(ADVANCED_GROUPS["metrics:exports"], {
+    noun: "option",
+    names: ["Figure export (PNG / SVG / CSV)"],
+    parts: [],
+  });
   assert.deepEqual(ADVANCED_GROUPS["solver:global"], { noun: "option", names: ["Engine", "Seed"], parts: [1, 2] });
   assert.equal(ADVANCED_GROUPS["solver:paths"].names.length, 14);
   assert.equal(

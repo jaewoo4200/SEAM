@@ -8,8 +8,14 @@
  * - No chart library: plain SVG, same approach as the existing viewer plots.
  */
 
-import { useRef } from "react";
+import { createContext, useContext, useRef } from "react";
 import type { ReactNode } from "react";
+
+/** Whether a ChartFrame shows its PNG / SVG / CSV buttons. True everywhere
+ *  except where a provider narrows it: the Metrics dashboard in Basic keeps
+ *  them behind its "metrics:exports" advanced line. Hidden buttons stay
+ *  mounted (`display: none` on their span). */
+export const ChartExportsShownContext = createContext(true);
 
 export const CHART_FONT = '"Times New Roman", "Nimbus Roman", Times, serif';
 export const CHART_COLORS = [
@@ -131,11 +137,12 @@ export function ChartFrame({
   svgRef: React.RefObject<SVGSVGElement>;
   children: ReactNode;
 }) {
+  const exportsShown = useContext(ChartExportsShownContext);
   return (
     <div className="chart-frame">
       <div className="chart-frame-head">
         <span className="chart-frame-title">{title}</span>
-        <span className="chart-frame-actions">
+        <span className="chart-frame-actions" style={exportsShown ? undefined : { display: "none" }}>
           <button title="Download as PNG (3x)" onClick={() => exportPng(svgRef.current, name)}>
             PNG
           </button>

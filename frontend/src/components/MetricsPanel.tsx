@@ -12,6 +12,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useAppStore } from "../store/appStore";
 import { StaleChip } from "./ResultExplorer";
+import { AdvancedLine } from "./Advanced";
 import { PATH_COLORS } from "./common";
 import { metricsTrajectoryHint } from "../utils/levelCopy";
 import {
@@ -19,6 +20,7 @@ import {
   LineChart,
   StemChart,
   ChartFrame,
+  ChartExportsShownContext,
   exportCsv,
   ticks,
   fmtTick,
@@ -295,6 +297,10 @@ export default function MetricsPanel() {
   const r = useAppStore((s) => s.channelResult);
   // The empty trajectory figure names where to run one (rename 2).
   const uiLevel = useAppStore((s) => s.uiLevel);
+  // Basic keeps the per-figure PNG / SVG / CSV buttons behind one advanced
+  // line (Q13); the figures and Export all (CSV) stay.
+  const exportsRevealed = useAppStore((s) => s.revealed["metrics:exports"] === true);
+  const figureExportsShown = uiLevel === "advanced" || exportsRevealed;
   const trajectory = useAppStore((s) => s.trajectory);
   const scenario = useAppStore((s) => s.scenario);
   // Which UE's handover to show (multi-UE runs); null = the primary UE.
@@ -587,6 +593,7 @@ export default function MetricsPanel() {
   }
 
   return (
+    <ChartExportsShownContext.Provider value={figureExportsShown}>
     <div className="panel metrics-panel">
       <div className="metrics-header">
         <button className="metrics-export-all" onClick={exportAll} title="Download the KPI table as metric,value,unit CSV">
@@ -596,6 +603,7 @@ export default function MetricsPanel() {
           Figures export as shown — white background, Times New Roman.
         </span>
       </div>
+      <AdvancedLine group="metrics:exports" />
 
       <div className="results-meta">
         <span className="mono">{r.tx_id}</span> → <span className="mono">{r.rx_id}</span> ·{" "}
@@ -832,5 +840,6 @@ export default function MetricsPanel() {
         </>
       )}
     </div>
+    </ChartExportsShownContext.Provider>
   );
 }

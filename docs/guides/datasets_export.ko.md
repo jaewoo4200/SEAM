@@ -291,7 +291,8 @@ POST /api/projects/{project_id}/export/channel-npz
 - **Metrics dashboard** 패널의 모든 차트(그리고 다른 논문 스타일 차트들)는
   헤더에 **PNG / SVG / CSV** 버튼이 있는 프레임 안에 있습니다 — 3× 비트맵,
   벡터, 또는 원 데이터 CSV. 그림은 보이는 그대로(흰 배경, Times New Roman)
-  내보내집니다.
+  내보내집니다. Basic에서는 Metrics dashboard가 이 버튼들을
+  `▸ 1 advanced option` 줄 뒤에 둡니다(한 번 클릭하면 보임).
 - 대시보드 헤더의 **Export all (CSV)** 버튼은 KPI 표 전체를
   `metric,value,unit` 행으로 다운로드합니다.
 - **Results** 의 경로 테이블에는 **Export filtered CSV (N)** 이 있습니다 —

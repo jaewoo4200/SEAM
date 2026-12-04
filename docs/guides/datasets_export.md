@@ -302,7 +302,8 @@ has its own camera button that saves the POV frame as a full-resolution PNG.
 - Every chart in the **Metrics dashboard** panel (and the other paper-styled
   charts) sits in a frame with **PNG / SVG / CSV** buttons in its header —
   bitmap at 3×, vector, or the raw data as CSV. Figures export as shown: white
-  background, Times New Roman.
+  background, Times New Roman. In Basic, the Metrics dashboard keeps these
+  buttons behind its `▸ 1 advanced option` line (one click shows them).
 - The dashboard header has an **Export all (CSV)** button that downloads the
   entire KPI table as `metric,value,unit` rows.
 - The paths table in **Results** has **Export filtered CSV (N)** — it exports

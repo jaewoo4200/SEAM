@@ -18,7 +18,8 @@ export type AdvancedGroupId =
   | "channel:advanced"
   | "scenario:sensing"
   | "toolbar:actions"
-  | "motion:classic";
+  | "motion:classic"
+  | "metrics:exports";
 
 export type Noun = "option" | "section" | "card" | "action";
 
@@ -96,6 +97,10 @@ export const ADVANCED_GROUPS: Record<AdvancedGroupId, AdvancedGroup> = {
     parts: [],
   },
   "motion:classic": { noun: "card", names: ["UE trajectory", "Scenario playback"], parts: [] },
+  // Hides by a context in the Metrics dashboard (charts.tsx), not by a gate:
+  // each figure's PNG / SVG / CSV buttons, so Links stays <= 52 after the
+  // checklist (decision Q13). Export all (CSV) stays in Basic.
+  "metrics:exports": { noun: "option", names: ["Figure export (PNG / SVG / CSV)"], parts: [] },
 };
 
 /** The Results tab of each `results:research` section (stage 3). The line

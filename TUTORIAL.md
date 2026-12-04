@@ -167,9 +167,9 @@ The **Metrics dashboard** card (expanded on a new browser) shows every metric
 of the last channel analysis at a glance: a KPI grid on top (RSS, RSRP, RSSI,
 RSRQ, path loss, SNR, capacity, K-factor, delay spread and more; hover a cell
 for its definition), and below it the **Power-delay profile**,
-**CFR magnitude** and **Doppler fading envelope |h(t)|** charts. Each chart has
-**PNG**, **SVG** and **CSV** buttons, and **Export all (CSV)** saves the whole
-KPI table.
+**CFR magnitude** and **Doppler fading envelope |h(t)|** charts. **Export all (CSV)** saves the whole
+KPI table. Each chart's **PNG**, **SVG** and **CSV** buttons sit behind the
+card's `▸ 1 advanced option` line in Basic (always shown in Advanced).
 
 The live parameters (switch to Advanced), the 3GPP metric definitions and the
 figure export for papers are in
