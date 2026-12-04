@@ -15,7 +15,8 @@ import type {
   TrackFilter,
   TrackingOptions,
 } from "../../types/api";
-import { scenarioDurationHint, scenarioReceiverMotionBody } from "../../utils/motionPanels";
+import { scenarioDurationHint } from "../../utils/motionPanels";
+import { defaultReceiverRoute, scenarioRunArgs } from "../../utils/motionCard";
 import { ASSOCIATION_METHODS, TRACK_FILTERS } from "../../types/api";
 import { planRetrack, retrackFusion } from "../../utils/scenarioSensing";
 import { WAVEFORM_PRESETS, previewNumerology, type WaveformPresetId } from "../../sensingDefaults";
@@ -87,10 +88,11 @@ export function ScenarioSection() {
     scenarioId: string | null;
     routeId: string;
   } | null>(null);
-  const routeId = routeSelection && routeSelection.projectId === projectId && routeSelection.scenarioId === scenarioId
-    ? routeSelection.routeId
-    : scenario?.metadata.trajectory_result_id;
-  const receiverRoute = receiverRuns.find((ref) => ref.result_id === routeId)?.result_id ?? "";
+  // The user's pick (for this project and loaded scenario), else the default
+  // rule the Motion card shares (defaultReceiverRoute).
+  const receiverRoute = routeSelection && routeSelection.projectId === projectId && routeSelection.scenarioId === scenarioId
+    ? receiverRuns.find((ref) => ref.result_id === routeSelection.routeId)?.result_id ?? ""
+    : defaultReceiverRoute(scene, scenario);
   // The frames' span vs the longest route or actor pass (Fit sets dt only).
   const durationHint = scenarioDurationHint(
     scene,
@@ -232,11 +234,10 @@ export function ScenarioSection() {
   const retrack = () => void retrackScenario(trackingOptions(), retrackFusion(tieBreak));
 
   const simulate = () =>
-    void simulateScenario({
-      num_frames: Math.round(clampNum(numFrames, 1, 500, 20)),
-      dt_s: clampNum(dt, 0.001, 1e6, 0.1),
-      include_paths: true,
-      ...scenarioReceiverMotionBody(receiverRoute),
+    void simulateScenario(scenarioRunArgs({
+      numFrames,
+      dt,
+      receiverRoute,
       sensing: sensingActive
         ? {
             enabled: true,
@@ -282,7 +283,7 @@ export function ScenarioSection() {
             ...(tieBreak !== "ground" ? { fusion: { tie_break: tieBreak } } : {}),
           }
         : null,
-    });
+    }));
 
   return (
     <div className="traj-section">
