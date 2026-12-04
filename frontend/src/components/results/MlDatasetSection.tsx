@@ -4,6 +4,8 @@ import { api, ApiError } from "../../api/client";
 import type { DatasetInfo, DatasetGenerateRequest, DatasetSampling, Vec3 } from "../../types/api";
 import { formatBytes, formatCreatedAt } from "./shared";
 
+// --------------------------------------------------------- ML dataset section
+
 /** Per-row dataset delete: two-step (× → ✓?) inline confirm, auto-reverting
  *  after ~4s. Mirrors SceneTree's RowDeleteButton armed-confirm pattern. */
 function DatasetDeleteButton({

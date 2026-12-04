@@ -23,6 +23,8 @@ import { clampNum } from "../../utils/clampNum";
 import { BACKGROUND_MODE_LABEL } from "./scenarioSensingReadout";
 import { ScenarioPlayback } from "./ScenarioPlayback";
 
+// -------------------------------------------------------- scenario section
+
 const ASSOCIATION_LABEL: Record<AssociationMethod, string> = {
   oracle: "Oracle (labels)",
   nn: "NN",
