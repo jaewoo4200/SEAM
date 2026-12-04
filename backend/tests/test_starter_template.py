@@ -411,6 +411,25 @@ def test_cli_bootstrap_starter_is_quiet_when_the_starter_exists(tmp_path: Path, 
     assert capsys.readouterr().out == ""
 
 
+def test_cli_bootstrap_starter_never_raises_when_the_root_cannot_be_listed(
+    tmp_path: Path, capsys, monkeypatch
+):
+    from seam_studio import cli
+
+    def denied(self, *args, **kwargs):
+        raise PermissionError("Access is denied")
+
+    # Seeding fails and the Starter check cannot list the root either: the CLI
+    # prints its warning and starts the server anyway.
+    monkeypatch.setattr(demo_project, "seed_starter_project", lambda _store: False)
+    monkeypatch.setattr(ProjectStore, "resolve", denied)
+    root = tmp_path / "default"
+    cli._bootstrap_starter(ProjectStore(roots=[root]), explicit_roots=False)
+    out = capsys.readouterr().out
+    assert "warning: could not create the Starter project" in out
+    assert out.isascii()
+
+
 def test_cli_explicit_roots_detection(monkeypatch):
     from seam_studio import cli
 

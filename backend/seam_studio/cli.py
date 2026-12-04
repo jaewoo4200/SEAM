@@ -71,7 +71,8 @@ def _bootstrap_starter(store, explicit_roots: bool) -> None:
         return
     try:
         store.resolve(STARTER_ID)
-    except ProjectNotFoundError:
+    except (ProjectNotFoundError, OSError):
+        # OSError: the root cannot be listed either; still not fatal.
         root = store.roots[0] if store.roots else "the project root"
         print(f"warning: could not create the Starter project in {root} (details in the log)")
 
