@@ -139,6 +139,12 @@ class SensingTargetSummary(StrictModel):
     # is not the level to expect from it. The value feeds the background
     # cache key and the solver-inputs hash: keep it as is.
     rcs_dbsm: Optional[float] = None
+    # tr38901 only: the largest monostatic RCS the model in use can return
+    # (model 1: sigma_M; model 2: the largest lobe G_max, human +2.14 dBsm),
+    # the level a model-2 echo approaches at the best aspect. Left out for a
+    # constant target and in results stored before it existed. The mock
+    # backend uses rcs_dbsm for both models. Not part of any hash or key.
+    rcs_model_peak_dbsm: Optional[float] = Field(default=None, exclude_if=_is_none)
     path_count: int = Field(default=0, ge=0)
 
 

@@ -6824,6 +6824,8 @@ export interface components {
             position: number[];
             /** Rcs Dbsm */
             rcs_dbsm?: number | null;
+            /** Rcs Model Peak Dbsm */
+            rcs_model_peak_dbsm?: number | null;
             /** Scattering Points */
             scattering_points?: number[][];
             /** Size M */

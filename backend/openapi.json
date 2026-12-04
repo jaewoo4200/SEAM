@@ -12556,6 +12556,17 @@
             ],
             "title": "Rcs Dbsm"
           },
+          "rcs_model_peak_dbsm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rcs Model Peak Dbsm"
+          },
           "scattering_points": {
             "items": {
               "items": {

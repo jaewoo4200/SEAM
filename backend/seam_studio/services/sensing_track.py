@@ -93,6 +93,8 @@ from seam_studio.services.sensing import (
     SensingRequestError,
     echo_model,
     geometry_groups,
+    model_peak_dbsm,
+    resolve_target,
     resolve_target_state,
     site_index,
 )
@@ -3038,6 +3040,12 @@ class SensingTracker:
                 "median_velocity_error_m_s": _median(vel_err),
                 "median_gdop": _median(gdops),
             }
+            # TR 38.901 targets of a solved run: the model's peak RCS (none
+            # for constant targets; a retrack copies its source's value).
+            actor = self._actor_by_id.get(aid)
+            peak = model_peak_dbsm(resolve_target(actor)) if actor is not None else None
+            if peak is not None:
+                targets[aid]["rcs_model_peak_dbsm"] = peak
             if self._tracking is not None:
                 lost_by_std = (
                     sum(n for k, n in self._lost_by_std.items() if self._labels.get(k) == aid)

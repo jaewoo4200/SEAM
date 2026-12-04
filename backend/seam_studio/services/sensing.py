@@ -25,6 +25,7 @@ from seam_studio.schemas.sensing import (
     metadata_dump,
     resolve_model_type,
     resolve_object_type,
+    tr38901_model_peak_dbsm,
 )
 from seam_studio.schemas.simulation import SimulationConfig
 
@@ -361,6 +362,14 @@ def select_targets(
     return out
 
 
+def model_peak_dbsm(t: ResolvedSensingTarget) -> Optional[float]:
+    """rcs_model_peak_dbsm of a target: the largest monostatic RCS its
+    TR 38.901 model can return; None for a constant target."""
+    if t.model != "tr38901":
+        return None
+    return tr38901_model_peak_dbsm(t.object_type, t.model_type)
+
+
 def target_summary(
     t: ResolvedSensingTarget, scattering_points: list[list[float]], path_count: int
 ) -> SensingTargetSummary:
@@ -377,6 +386,7 @@ def target_summary(
         velocity_m_s=list(t.velocity_m_s),
         size_m=list(t.size_m),
         rcs_dbsm=t.rcs_dbsm,
+        rcs_model_peak_dbsm=model_peak_dbsm(t),
         path_count=path_count,
     )
 

@@ -37,6 +37,30 @@ TR38901_NOMINAL_RCS_DBSM: dict[str, float] = {
     "vehicle-single-sp": 11.25, "vehicle-multi-sp": 11.25,
     "agv-single-sp": -4.25, "agv-multi-sp": -4.25,
 }
+# Largest lobe G_max of the model-2 tables (dBsm): the highest monostatic RCS
+# model 2 can return for the object type (sionna-rt 2.2 TARGET_PARAMETERS,
+# pinned per lobe by tests/test_tr38901_rcs_reference.py).
+TR38901_MODEL2_PEAK_RCS_DBSM: dict[str, float] = {
+    "uav-large-size": 13.55, "human": 2.14,
+    "vehicle-single-sp": 21.26, "vehicle-multi-sp": 21.12,
+    "agv-single-sp": 13.02, "agv-multi-sp": 13.00,
+}
+
+
+def tr38901_model_peak_dbsm(
+    object_type: Optional[str], model_type: Optional[int]
+) -> Optional[float]:
+    """Largest monostatic RCS [dBsm] the TR 38.901 model in use can return:
+    sigma_M for model 1 (aspect independent), the largest lobe G_max for
+    model 2. None when the object type or model type is unknown or the pair
+    is not defined. Reported as rcs_model_peak_dbsm; never hashed."""
+    if object_type is None or model_type not in TR38901_MODEL_TYPES.get(object_type, ()):
+        return None
+    if model_type == 1:
+        return TR38901_NOMINAL_RCS_DBSM[object_type]
+    return TR38901_MODEL2_PEAK_RCS_DBSM[object_type]
+
+
 # Actor kind -> TR 38.901 object type used when sensing.object_type is None.
 DEFAULT_OBJECT_TYPE_BY_KIND: dict[str, Optional[str]] = {
     "car": "vehicle-multi-sp", "human": "human", "uav": "uav-small-size", "custom": None,

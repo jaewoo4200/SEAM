@@ -1935,6 +1935,9 @@ export interface SensingTargetSummary {
   size_m: Vec3;
   /** constant: the bound value; tr38901: the spec's mean monostatic σ_M. */
   rcs_dbsm: number | null;
+  /** tr38901 only: largest monostatic RCS the model can return (model 1 σ_M,
+   * model 2 largest G_max). Absent for constant targets and older results. */
+  rcs_model_peak_dbsm?: number;
   path_count: number;
 }
 

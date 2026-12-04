@@ -544,7 +544,10 @@ def test_scenario_sensing_mock_end_to_end():
         "frames_ge3_links", "frames_ge3_links_rate", "ok_frames",
         "median_position_error_m", "p90_position_error_m",
         "median_velocity_error_m_s", "median_gdop",
+        # TR 38.901 uav-small-size (model 1): sigma_M.
+        "rcs_model_peak_dbsm",
     }
+    assert stats["rcs_model_peak_dbsm"] == -12.81
     assert stats["frames"] == 5 and stats["ok_frames"] == 5
     assert stats["detection_rate"] == 1.0
     assert 0.0 < stats["link_detection_rate"] <= 1.0

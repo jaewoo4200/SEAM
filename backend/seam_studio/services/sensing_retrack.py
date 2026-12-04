@@ -477,7 +477,23 @@ def run_retrack(
         }))
     summary = tracker.summary(frames)
     _row_detection_stats(summary, labels, n, len(setup.tx_ids) * len(setup.rx_ids))
+    _carry_rcs_model_peak(summary, setup.source)
     return _result(setup, tracker, frames, summary)
+
+
+def _carry_rcs_model_peak(summary: dict, source: ScenarioResultSet) -> None:
+    """Copy each target's rcs_model_peak_dbsm from the source run (a replay
+    has no actors to resolve the RCS model from). A source stored before the
+    field existed, or a constant target, has none and the replay has none."""
+    src_sensing = source.metadata.get("sensing")
+    src_targets = src_sensing.get("targets") if isinstance(src_sensing, dict) else None
+    if not isinstance(src_targets, dict):
+        return
+    for aid, stats in (summary.get("targets") or {}).items():
+        src = src_targets.get(aid)
+        peak = src.get("rcs_model_peak_dbsm") if isinstance(src, dict) else None
+        if isinstance(peak, (int, float)):
+            stats["rcs_model_peak_dbsm"] = float(peak)
 
 
 def _labels_rule(setup: RetrackSetup) -> str:
