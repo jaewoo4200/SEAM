@@ -58,7 +58,7 @@ Unified RF-Visual Scene Graph          (scene.seam.json - source of truth; legac
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # 1. install + demos
 powershell -ExecutionPolicy Bypass -File scripts\start.ps1     # 2. run backend + frontend
-# 3. open http://localhost:5173 (the Sample Demo loads automatically)
+# 3. open http://localhost:5173 (the Starter opens automatically on a new browser)
 ```
 
 **Linux / macOS:**
@@ -66,8 +66,16 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1     # 2. run backend 
 ```bash
 bash scripts/install.sh   # 1. install + demos
 bash scripts/start.sh     # 2. run backend + frontend
-# 3. open http://localhost:5173 (the Sample Demo loads automatically)
+# 3. open http://localhost:5173 (the Starter opens automatically on a new browser)
 ```
+
+![A new browser on the Starter project in Basic: the Getting started card with 0 / 7 at the top of the left sidebar and the Basic | Advanced switch in the toolbar](docs/images/19_first_run.png)
+
+A new browser opens the **Starter (1 TX · 1 RX)** project in the Basic level,
+with a **Getting started** checklist. Your first 10 minutes:
+**[docs/guides/getting_started.md](docs/guides/getting_started.md)**. A browser
+that used SEAM Studio before keeps the full screen (Advanced); **Basic |
+Advanced** in the toolbar switches.
 
 Manual install, engine options and troubleshooting: **[INSTALL.md](INSTALL.md)**.
 A 15-minute first session: **[TUTORIAL.md](TUTORIAL.md)**.
@@ -280,8 +288,9 @@ button and are meant for curl/scripts (backend defaults to
   ```
 
 - **`POST /api/projects`** — **create a project** from a template
-  (`template: "empty" | "demo"`; `"demo"` materializes the Sample Demo, with the
-  same generator the `seam-studio` CLI uses for its first project). The UI
+  (`template: "empty" | "demo" | "starter"`; `"demo"` materializes the Sample Demo, with the
+  same generator the `seam-studio` CLI uses for its first project, and `"starter"`
+  the Starter (1 TX · 1 RX) that the CLI seeds into the default project folder). The UI
   creates projects through Import instead.
 
   ```bash
@@ -302,14 +311,16 @@ button and are meant for curl/scripts (backend defaults to
 |---|---|
 | [INSTALL.md](INSTALL.md) | prerequisites, install (scripts/manual), engine & LLM options, troubleshooting |
 | [TUTORIAL.md](TUTORIAL.md) | 15-minute first session (scene → materials → sim → dataset) |
-| [docs/guides/getting_started.md](docs/guides/getting_started.md) | illustrated guide: first launch, toolbar, modes, panels |
+| [docs/guides/getting_started.md](docs/guides/getting_started.md) | Your first 10 minutes on the Starter scene in Basic: select an object, assign a material, simulate paths and a radio map, analyze a link, make the receiver move and import your own scene. |
 | [docs/guides/scene_import.md](docs/guides/scene_import.md) | illustrated guide: Mitsuba XML / OSM / device JSON imports |
 | [docs/guides/materials_and_ai.md](docs/guides/materials_and_ai.md) | illustrated guide: RF materials, validation, AI-assisted assignment |
 | [docs/guides/simulation.md](docs/guides/simulation.md) | illustrated guide: paths, radio maps, beamforming, channel analysis |
 | [docs/guides/trajectory_uav.md](docs/guides/trajectory_uav.md) | illustrated guide: trajectories, UAV actors, playback, POV views |
 | [docs/guides/datasets_export.md](docs/guides/datasets_export.md) | illustrated guide: ML datasets and exports |
+| [docs/guides/sensing_quickstart.md](docs/guides/sensing_quickstart.md) | Sensing in 10 minutes: one monostatic sensing run on the Sample Demo in Advanced, and where the sensing reference goes deeper. |
 | [docs/guides/sensing.md](docs/guides/sensing.md) | guide: radar sensing, ISAC over time + EKF tracking, beam trade-off, coverage, detectors, sensing dataset export, signal-level detection (sections 1–12) |
 | [docs/guides/playback_dashboard.md](docs/guides/playback_dashboard.md) | guide: replaying a measured drive/flight (camera, LiDAR, beam power) against the twin |
+| [docs/guides/going_further.md](docs/guides/going_further.md) | Going further: the optional knobs, stored configs, theory notes and the programmatic API that the tutorial leaves out. |
 | [docs/architecture.md](docs/architecture.md) | unified scene graph & dual-projection architecture |
 | [docs/scene_format.md](docs/scene_format.md) | scene/project folder format and schemas |
 | [docs/rf_materials.md](docs/rf_materials.md) | RF material library and models |

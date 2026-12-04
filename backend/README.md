@@ -40,7 +40,10 @@ The first run creates a **Sample Demo** project (toy urban scene with a
 rooftop TX and two street-mast TXs, each with a co-located sensing RX, a
 street RX, car and pedestrian actors, a drone sensing target, and a 3.5 GHz
 `sensing_fr1` config that detects and tracks it) under `~/.seam/projects`,
-so you can press **Simulate paths** immediately.
+and every start adds the **Starter (1 TX · 1 RX)** project (one TX, one RX
+and a car) when it is missing. The Starter opens automatically on a new
+browser, so you can press **Simulate paths** immediately. A folder named
+with `--project-root` never gets the Starter.
 
 ```
 seam-studio --port 9000            # different port

@@ -2,7 +2,7 @@
 
 > [English](scene_import.md) · **한국어**
 
-SEAM Studio에 지오메트리를 넣는 방법은 세 가지입니다. **Mitsuba/Sionna XML
+**수준: Basic.** SEAM Studio에 지오메트리를 넣는 방법은 세 가지입니다. **Mitsuba/Sionna XML
 씬**(단일 `.xml` + 메시 파일, 또는 씬 폴더 전체를 묶은 `.zip`),
 **OpenStreetMap 영역**(실제 건물을 3D로 돌출), 그리고 지오메트리가 아니라
 무선 디바이스·UE 경로를 넣는 **JSON 포인트 임포트**입니다. 이 가이드에서 세
@@ -13,7 +13,7 @@ SEAM Studio에 지오메트리를 넣는 방법은 세 가지입니다. **Mitsub
 |---|---|---|
 | Mitsuba/Sionna 씬 (`.xml` + 메시, 또는 `.zip`) | **`Import`** → **`Mitsuba XML`** | 씬이 새 프로젝트로; zip이면 텍스처 유지 |
 | 실제 주소·지역 | **`Import`** → **`OpenStreetMap`** | 기본 RF 재질이 지정된 돌출 건물들 |
-| JSON으로 된 TX/RX 위치·UE 경로 | **`⤓ JSON`**(Devices) / **`⤓ Import JSON`**(궤적) | 열린 프로젝트에 디바이스/웨이포인트 추가 |
+| JSON으로 된 TX/RX 위치·UE 경로 | **`⤓ JSON`**(Devices) / **`⤓ Import JSON…`**(수신기 경로) | 열린 프로젝트에 디바이스/웨이포인트 추가 |
 
 ---
 
@@ -142,9 +142,10 @@ Overpass API를 조회하므로 인터넷 연결이 필요합니다.
   옆의 **`⤓ JSON`** 을 누르고 JSON 파일을 고르세요. 디바이스는 씬에
   업서트되고(기존 id는 제자리에서 갱신), 몇 개가 추가/갱신됐는지와 경고가
   알림으로 표시됩니다.
-- **궤적 웨이포인트** — **Results** 모드의 궤적 경로 편집기에서
-  **`⤓ Import JSON`** 을 누르면 뷰포트에서 직접 그리는 대신 파일로 UE
-  경로를 불러올 수 있습니다.
+- **수신기 경로** — **Results** 모드 **Motion** 탭의 **Motion** 카드에서
+  **`⤓ Import JSON…`** 을 누르면 뷰포트에서 직접 그리는 대신 파일로 수신기
+  경로를 불러올 수 있습니다. Visual 모드에서 수신기의 **Route** 섹션에도 같은
+  **Import JSON…** 버튼이 있습니다.
 
 둘 다 같은 포인트 스키마를 받습니다: **직교(cartesian)** 포인트
 (`x`/`y`/`z`, 로컬 ENU 미터, Z-up) 또는 **지리(geographic)** 포인트

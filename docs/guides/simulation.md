@@ -2,7 +2,7 @@
 
 > **English** · [한국어](simulation.ko.md)
 
-Everything you compute in SEAM Studio happens in **Results** mode: ray paths,
+**Level: Basic.** Basic for the main path; sections marked Advanced need the Advanced level (press **Advanced** in the toolbar). Everything you compute in SEAM Studio happens in **Results** mode: ray paths,
 coverage radio maps, MIMO beamforming, and per-link channel analysis. This
 guide walks through each solver, the knobs that matter, and how to read the
 results. The whole workflow runs on the **Mock backend** if Sionna RT is not
@@ -23,7 +23,11 @@ panels are dockable cards below them. On a new browser profile only Metrics
 dashboard starts expanded; click **▸** in a card's header to open the
 others. Open the **Panels ▾** menu in the toolbar to float any of them or
 dock them to either sidebar, from any mode; its last row, **Reset panel
-layout**, puts them all back.
+layout**, puts them all back. Task tabs above the column (**Links**,
+**Coverage**, **Motion**, **Data**, **All**) show one task at a time. Basic
+hides **Live & AI** and the classic **UE trajectory** and **Scenario
+playback** cards behind a `▸ … advanced …` line: switch to Advanced to see
+them.
 
 The **Global** section is the shared solver configuration — every solver
 (paths, radio map, beamforming, channel) reads it:
@@ -32,16 +36,16 @@ The **Global** section is the shared solver configuration — every solver
 |---|---|
 | **Preset** | Applies a canonical solver configuration to both Paths and Radio map: `28 GHz Indoor Lab`, `28 GHz Outdoor Campus`, `3.5 GHz Urban Macro`, `60 GHz Indoor`, `28 GHz UAV A2G`. Editing any knob by hand flips it to `Custom`. When the scene stores more than one simulation config (the Sample Demo's `Default 28 GHz` and `Sensing demo (3.5 GHz)`), they come first, under **Stored configs**: picking one loads it unchanged into Paths and Radio map, and every solve then carries its id as the result's `simulation_config_id` (shown below the select as *Results tagged …*, with *(edited)* once a knob changes; the id stays). A project opens on its first stored config with the environment preset's solver and grid fields laid over it, so on a project whose first config differs from that preset the line reads *(edited)* right after opening; picking the config loads it unchanged. **Save as project default** (below the panel) writes the Paths config back into the stored config it came from: while a later stored config is active the button reads **Save to stored config "…"** and keeps that config's id and name; with the first one active it saves the project default as before. |
 | **Backend** | `auto` / `mock` / `sionna`. `auto` uses Sionna RT when it is installed and has a working Dr.Jit backend (a CUDA GPU, or LLVM on the CPU: see [INSTALL](../../INSTALL.md#the-real-sionna-rt-engine-installed-automatically)), and falls back to the mock solver otherwise; the result's warnings then say why. |
-| **Engine** | Only shown when more than one Sionna RT version is registered — pick which version solves paths (e.g. `Sionna RT 1.2.2`). See [../engines.md](../engines.md). |
+| **Engine** | Advanced only. Only shown when more than one Sionna RT version is registered — pick which version solves paths (e.g. `Sionna RT 1.2.2`). See [../engines.md](../engines.md). |
 | **Frequency** (GHz) | Carrier frequency (default 28 GHz). |
 | **Bandwidth** (MHz) | Channel bandwidth used for noise, CFR, and capacity. |
 | **Noise figure** (dB) | Receiver noise figure for SNR/SINR. |
-| **Seed** | Random seed — same seed, same rays. |
+| **Seed** | Advanced only. Random seed — same seed, same rays. |
 
 The **Beamforming array** settings have their own **Beamforming** section
 (section 4). **Live sync** (polls the scene every 2 s and refreshes the
 device and actor positions in the viewer) and **Attach viewport to AI** are
-in the **Live & AI** section.
+in the **Live & AI** section (Advanced).
 
 **Device antennas.** Each TX and RX carries its own antenna (pattern,
 polarization, array size) in the device inspector, but Sionna RT has one
@@ -85,8 +89,8 @@ in the Paths section:
 | **Balanced** | 10^6 | 3 |
 | **High** | 5×10^6 | 5 |
 
-Move the **Max depth** (0–12) or **Samples / it (log 10)** (10^4–10^7)
-sliders yourself and the control shows **Custom**. Below them, mechanism
+The rest of this section needs Advanced. Move the **Max depth** (0–12) or
+**Samples / it (log 10)** (10^4–10^7) sliders yourself and the control shows **Custom**. Below them, mechanism
 checkboxes (**Line of sight**, **Specular reflection**, **Diffuse
 reflection**, **Refraction**, **Diffraction**, **Edge diffraction**,
 **Lit-region diffraction**) pick which interactions the solver traces.
@@ -99,7 +103,8 @@ each transmitter in the result and the ray view; leave it empty to keep all.
 
 The **Show:** row in the Results panel toggles each overlay independently —
 **Rays**, **Radio map**, **Beamforming**, **UE trajectory**, **Scenario**,
-**Playback**, **Beam lobe**, and **Sensing**. A toggle stays greyed out
+**Playback**, **Beam lobe**, and **Sensing**. In Basic the row shows only the toggles whose result exists; Advanced
+shows all eight. A toggle stays greyed out
 until its result exists (Playback needs a project with a `sensor_data/`
 playback pack, Beam lobe a codebook-sweep beamforming run).
 The viewer controls filter what is drawn: **Strongest N** (or **All**),
@@ -135,7 +140,8 @@ as a heatmap:
    metric's name: **Path gain** (dB), **RSS** (dBm), or **SINR** (dB).
 3. Options: **Cell size** (m), **Height** (m), and **Metric** —
    `Path gain (dB)`, `RSS (dBm)`, or `SINR (multi-TX)`. The section has its
-   own **Accuracy** / **Max depth** / **Samples** / mechanism knobs.
+   own **Accuracy** / **Max depth** / **Samples** / mechanism knobs (all
+   but **Accuracy** in Advanced).
 4. **Remove** clears the overlay. **Auto update** (in the section header, so
    it is reachable while the section is closed) recomputes on scene edits,
    and the **every** select (10 s / 30 s / 1 min / 5 min) re-solves on a
@@ -186,9 +192,9 @@ starts collapsed on a new browser profile: click **▸** in its header, then
 open its **Channel analysis** section. Reach it from **Panels ▾** and float
 it if you want it side by side with the 3D view.
 
-1. Pick the **TX** and **RX** devices and set **CFR points** (frequency
-   samples across the band, default 128).
-2. Adjust **Live parameters** if needed: **Frequency (GHz)**,
+1. Pick the **TX** and **RX** devices. In Advanced, also set **CFR points**
+   (frequency samples across the band, default 128).
+2. In Advanced, adjust **Live parameters** if needed: **Frequency (GHz)**,
    **Bandwidth (MHz)**, **TX power (dBm)**, **Noise figure (dB)**, and
    **SCS (kHz)** (15/30/60/120). Next to SCS the derived **N_RB** (resource
    blocks = ⌊BW/(12·SCS)⌋) updates live; **Reset to config** restores the
@@ -219,7 +225,7 @@ same pair automatically (debounced). The **Auto update** checkbox re-runs the
 last analysis whenever the scene changes (it needs one manual **Analyze**
 first); **Clear** discards the result.
 
-Three collapsed sections extend the panel: **Channel sweep** (chart a link
+Three collapsed sections (Advanced) extend the panel: **Channel sweep** (chart a link
 metric against a swept config field via **Run sweep**), **Doppler-time
 spectrogram** (**Compute spectrogram** — an STFT heatmap of the time-varying
 channel), and **Flight-log validation** (**Validate** measured vs predicted

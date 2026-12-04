@@ -56,7 +56,7 @@ Unified RF-Visual Scene Graph          (scene.seam.json - source of truth; legac
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # 1. 설치 + 데모 생성
 powershell -ExecutionPolicy Bypass -File scripts\start.ps1     # 2. 백엔드+프론트 실행
-# 3. 브라우저에서 http://localhost:5173 열기 (Sample Demo 자동 로드)
+# 3. 브라우저에서 http://localhost:5173 열기 (새 브라우저에서는 Starter 자동으로 열림)
 ```
 
 **Linux / macOS:**
@@ -64,8 +64,16 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1     # 2. 백엔드+�
 ```bash
 bash scripts/install.sh   # 1. 설치 + 데모 생성
 bash scripts/start.sh     # 2. 백엔드+프론트 실행
-# 3. 브라우저에서 http://localhost:5173 열기 (Sample Demo 자동 로드)
+# 3. 브라우저에서 http://localhost:5173 열기 (새 브라우저에서는 Starter 자동으로 열림)
 ```
+
+![새 브라우저에서 Basic 수준으로 연 Starter 프로젝트: 왼쪽 사이드바 맨 위에 0 / 7인 Getting started 카드, 툴바의 Basic | Advanced 스위치](docs/images/19_first_run.png)
+
+새 브라우저는 **Starter (1 TX · 1 RX)** 프로젝트를 Basic 수준으로, **Getting started**
+체크리스트와 함께 엽니다. 처음 10분은
+**[docs/guides/getting_started.md](docs/guides/getting_started.ko.md)** 를 보세요.
+SEAM Studio를 써 본 브라우저는 전체 화면(Advanced)을 유지하고, 툴바의 **Basic |
+Advanced** 로 바꿀 수 있습니다.
 
 수동 설치·엔진 옵션·문제 해결은 **[INSTALL.md](INSTALL.ko.md)**, 첫 15분 실습은
 **[TUTORIAL.md](TUTORIAL.ko.md)** 를 보세요.
@@ -254,9 +262,9 @@ curl/스크립트로 프로그래매틱하게** 호출한다(백엔드는 기본
     -d '{"measurements":[{"rx_position":[10.0,5.0,1.5],"measured_path_gain_db":-92.0}],"target_material_id":"concrete","param":"scattering_coefficient","apply":false}'
   ```
 
-- **`POST /api/projects`** — **템플릿으로 프로젝트 생성**(`template: "empty" | "demo"`.
+- **`POST /api/projects`** — **템플릿으로 프로젝트 생성**(`template: "empty" | "demo" | "starter"`.
   `"demo"`는 `seam-studio` CLI가 첫 프로젝트에 쓰는 것과 같은 생성기로 Sample Demo를
-  만든다). UI는 대신 Import로 프로젝트를 만든다.
+  만들고, `"starter"`는 CLI가 기본 프로젝트 폴더에 넣는 Starter (1 TX · 1 RX)를 만든다). UI는 대신 Import로 프로젝트를 만든다.
 
   ```bash
   curl -X POST http://127.0.0.1:8000/api/projects \
@@ -276,14 +284,16 @@ curl/스크립트로 프로그래매틱하게** 호출한다(백엔드는 기본
 |---|---|
 | [INSTALL.md](INSTALL.ko.md) | 사전 요구사항, 설치(스크립트/수동), 엔진·LLM 옵션, 문제 해결 |
 | [TUTORIAL.md](TUTORIAL.ko.md) | 15분 첫 세션 실습 (씬 → 재질 → 시뮬 → 데이터셋) |
-| [docs/guides/getting_started.md](docs/guides/getting_started.ko.md) | 그림 가이드: 첫 실행, 툴바, 모드, 패널 |
+| [docs/guides/getting_started.md](docs/guides/getting_started.ko.md) | Basic 수준에서 Starter 씬으로 처음 10분: 객체 선택, 재질 지정, 경로와 radio map 시뮬레이션, 링크 분석, 수신기 이동, 내 씬 가져오기까지. |
 | [docs/guides/scene_import.md](docs/guides/scene_import.ko.md) | 그림 가이드: Mitsuba XML · OSM · 디바이스 JSON 임포트 |
 | [docs/guides/materials_and_ai.md](docs/guides/materials_and_ai.ko.md) | 그림 가이드: RF 재질, 검증, AI 보조 할당 |
 | [docs/guides/simulation.md](docs/guides/simulation.ko.md) | 그림 가이드: 경로, 라디오맵, 빔포밍, 채널 분석 |
 | [docs/guides/trajectory_uav.md](docs/guides/trajectory_uav.ko.md) | 그림 가이드: 궤적, UAV 액터, 재생, POV 뷰 |
 | [docs/guides/datasets_export.md](docs/guides/datasets_export.ko.md) | 그림 가이드: ML 데이터셋과 내보내기 |
+| [docs/guides/sensing_quickstart.md](docs/guides/sensing_quickstart.ko.md) | 10분 sensing: Advanced 수준에서 Sample Demo로 monostatic sensing을 한 번 실행하고, 더 깊은 내용은 sensing 레퍼런스로 이어집니다. |
 | [docs/guides/sensing.md](docs/guides/sensing.ko.md) | 가이드: 레이더 센싱, 시간에 따른 ISAC + EKF 추적, 빔 트레이드오프, 커버리지, 탐지기, 센싱 데이터셋 내보내기, 신호 수준 검출(1–12절) |
 | [docs/guides/playback_dashboard.md](docs/guides/playback_dashboard.ko.md) | 가이드: 실측 주행·비행(카메라, LiDAR, 빔 파워)을 트윈과 맞대어 재생 |
+| [docs/guides/going_further.md](docs/guides/going_further.ko.md) | 더 나아가기: 튜토리얼에서 뺀 선택 설정, 저장된 config, 이론 설명, programmatic API. |
 | [docs/architecture.md](docs/architecture.ko.md) | 통합 씬 그래프와 이중 프로젝션 아키텍처 |
 | [docs/scene_format.md](docs/scene_format.ko.md) | 씬·프로젝트 폴더 포맷과 스키마 |
 | [docs/rf_materials.md](docs/rf_materials.ko.md) | RF 재질 라이브러리와 모델 |

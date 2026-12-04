@@ -2,7 +2,7 @@
 
 > **English** · [한국어](datasets_export.ko.md)
 
-SEAM Studio is not just a viewer — everything you simulate can leave the app as
+**Level: Basic.** Basic for the main path; sections marked Advanced need the Advanced level (press **Advanced** in the toolbar). SEAM Studio is not just a viewer — everything you simulate can leave the app as
 files: NumPy `.npz` ground-truth datasets for training ML models, an
 AODT-viewer-compatible RFData bundle, WYSIWYG viewport captures, and per-chart
 CSV/PNG/SVG exports. This guide walks through each export path.
@@ -43,7 +43,9 @@ The dataset generator lives in the **ML dataset** panel (its header renders as
 4. **dt** (s) — the finite-difference time step behind the velocity / Doppler
    labels the backend adds to moving samples.
 5. **Num samples** — how many UE positions to solve (1–20000).
-   **CFR points** — frequency-response samples per position (2–4096).
+   **CFR points** — frequency-response samples per position (2–4096). This
+   field belongs to the dataset and shows in Basic too; only the Channel
+   analysis card's CFR points needs Advanced.
    **Height** (m) — the UE sampling height.
 6. Set the region (for `random` / `grid`):
    - **⌖ Pick region in viewport** — the button switches to
@@ -60,6 +62,8 @@ The dataset generator lives in the **ML dataset** panel (its header renders as
    For `trajectory` mode you instead get **⌖ Pick path in viewport** plus
    **Start** / **End** XYZ fields.
 7. **Seed** — makes the random sampling reproducible; record it for papers.
+   This is the dataset's own seed and shows in Basic too; the solver's Seed
+   in Global needs Advanced.
 8. **Include paths** — additionally dumps every sample's full ray paths
    (vertices + interactions) as `paths.jsonl`. Large; off by default.
 9. **Follow terrain** — snaps each sample's height to the surface below it
@@ -124,7 +128,7 @@ through the project folder.
 
 The bundle above is the *viewer* contract. For tooling written against NVIDIA
 AODT's own [results schemas](https://docs.nvidia.com/aerial/aodt/), there is a
-second export that writes those tables as Parquet. In the UI: **Actions ▾ →
+second export that writes those tables as Parquet. In the UI (Advanced): **Actions ▾ →
 AODT export (parquet)** (pick the source and, optionally, a result id; blank
 = the latest). Over the API:
 
@@ -185,7 +189,7 @@ This export needs `pyarrow` (`pip install "seam-studio[parquet]"`, the
 it); without it the endpoint answers **409** with that command, and it answers
 **404** when the project has no stored result of the requested source kind.
 The written `raypaths.parquet` reads back through SEAM's own AODT importer
-(`POST /results/import-aodt`, or **Actions ▾ → AODT import (parquet)** with a
+(`POST /results/import-aodt`, or **Actions ▾ → AODT import (parquet)** (Advanced) with a
 folder path on the machine running SEAM), which rebuilds one interaction per
 interior point (`diffuse` becomes `scattering`).
 
@@ -269,7 +273,7 @@ whose only receiver is an ephemeral probe, and no result set is persisted — on
 `export/channel_npz/` is written, plus one `export_channel_npz` provenance
 event.
 
-> Pair this with the **Candidate paths / source** field in the Paths solver panel
+> Pair this with the **Candidate paths / source** field in the Paths solver panel (Advanced)
 > (`max_num_paths_per_src`) when you want the solver itself to stop at the same
 > path count the export keeps.
 

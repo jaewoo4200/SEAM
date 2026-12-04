@@ -2,7 +2,7 @@
 
 > **English** · [한국어](playback_dashboard.ko.md)
 
-If you have a real drive/flight recording — camera frames, LiDAR sweeps, a
+**Level: Advanced.** If you have a real drive/flight recording — camera frames, LiDAR sweeps, a
 measured beam-power profile, a tracked UE pose — SEAM Studio can replay it
 frame by frame **against the digital twin**: for every recorded frame the RX
 is moved to the measured pose, a ray-tracing solve plus a codebook beam sweep
@@ -99,10 +99,10 @@ recorded poses — editing the scene does not mark it stale.
 
 ## 3. Read the dashboard
 
-- **Beam chart** — GT (teal) and SEAM (amber) on one world-azimuth axis with
+- **Beam power vs world azimuth** (the beam chart) — GT (teal) and SEAM (amber) on one world-azimuth axis with
   best-beam markers: beam-tracking agreement is visible as the two peaks
   moving together while you scrub.
-- **LiDAR panel** — top-down with user toggles: framing (full scene / zoom on
+- **Lidar (top-down)** (the LiDAR panel) — top-down with user toggles: framing (full scene / zoom on
   the UE), color (height shading with a widened low band so half-meter
   objects survive, or semantic colors when the PCD carries them).
 - **KPIs** — GT vs SEAM: RSS, coherent RSS, τ_rms, path count, best beam,

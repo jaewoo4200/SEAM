@@ -2,7 +2,7 @@
 
 > **English** · [한국어](scene_import.ko.md)
 
-SEAM Studio gets geometry into a project three ways: a **Mitsuba/Sionna XML
+**Level: Basic.** SEAM Studio gets geometry into a project three ways: a **Mitsuba/Sionna XML
 scene** (a single `.xml` plus mesh files, or a `.zip` of the whole scene
 folder), an **OpenStreetMap area** (real-world buildings extruded to 3D), and —
 for radio devices and UE routes rather than geometry — **JSON point import**.
@@ -13,7 +13,7 @@ backend, so you don't need Sionna RT installed to follow along.
 |---|---|---|
 | A Mitsuba/Sionna scene (`.xml` + meshes, or a `.zip`) | **`Import`** → **`Mitsuba XML`** | the scene as a new project; textures kept if zipped |
 | A real-world address or area | **`Import`** → **`OpenStreetMap`** | extruded buildings with default RF materials |
-| TX/RX positions or a UE route in JSON | **`⤓ JSON`** (Devices) / **`⤓ Import JSON`** (trajectory) | devices/waypoints added to the open project |
+| TX/RX positions or a UE route in JSON | **`⤓ JSON`** (Devices) / **`⤓ Import JSON…`** (receiver route) | devices/waypoints added to the open project |
 
 ---
 
@@ -147,9 +147,10 @@ import that works on any open project:
   **`+TX`** / **`+RX`**, press **`⤓ JSON`** and pick a JSON file. Devices are
   upserted into the scene (existing ids are updated in place), and a
   notification reports how many were added/updated plus any warnings.
-- **Trajectory waypoints** — in the trajectory routes editor of the
-  **Results** mode, **`⤓ Import JSON`** loads a UE route from a file, as an
-  alternative to drawing it in the viewport.
+- **Receiver routes** — in the **Motion** card on the **Motion** tab of
+  **Results** mode, **`⤓ Import JSON…`** loads a receiver route from a file,
+  as an alternative to drawing it in the viewport. The receiver's
+  **Route** section in Visual mode has the same **Import JSON…** button.
 
 Both accept the same point schema: **cartesian** points (`x`/`y`/`z`, local
 ENU meters, Z-up) or **geographic** points (`lat`/`lon` with `alt_m` or

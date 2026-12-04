@@ -1,14 +1,6 @@
 {
   "about": "Bold terms in the guides that are not UI labels, for scripts/check_guide_labels.mjs. One entry per guide file and label (the label exactly as the check prints it). Reasons: data = a value that comes from a project, config, material, provider or device id, not from frontend/src; concept = emphasis or a description that reads like a label; glyph = a symbol only; temporary-real-mismatch = a real UI label the guide misspells or shortens at 4baceb7: the docs unit fixes the guide and removes the entry, this class must end empty.",
   "entries": [
-    {"file":"docs/guides/materials_and_ai.ko.md","label":"Apply decisions","reason":"temporary-real-mismatch","note":"AI suggestion button reads \"Apply decisions (N)\" (AISuggestionPanel.tsx)."},
-    {"file":"docs/guides/materials_and_ai.md","label":"Apply decisions","reason":"temporary-real-mismatch","note":"AI suggestion button reads \"Apply decisions (N)\" (AISuggestionPanel.tsx)."},
-    {"file":"docs/guides/playback_dashboard.md","label":"Beam chart","reason":"temporary-real-mismatch","note":"Playback cell header is \"Beam power vs world azimuth\" (PlaybackPanel.tsx)."},
-    {"file":"docs/guides/playback_dashboard.md","label":"LiDAR panel","reason":"temporary-real-mismatch","note":"Playback cell header is \"Lidar (top-down)\" (PlaybackPanel.tsx)."},
-    {"file":"docs/guides/scene_import.ko.md","label":"⤓ Import JSON","reason":"temporary-real-mismatch","note":"UI button reads \"⤓ Import JSON…\" (ResultExplorer.tsx; DeviceRouteSection.tsx has \"Import JSON…\")."},
-    {"file":"docs/guides/scene_import.md","label":"⤓ Import JSON","reason":"temporary-real-mismatch","note":"UI button reads \"⤓ Import JSON…\" (ResultExplorer.tsx; DeviceRouteSection.tsx has \"Import JSON…\")."},
-    {"file":"docs/guides/trajectory_uav.ko.md","label":"Scene routes","reason":"temporary-real-mismatch","note":"UE trajectory radio label is \"Scene routes (N receivers)\" (ResultExplorer.tsx)."},
-    {"file":"docs/guides/trajectory_uav.md","label":"Scene routes","reason":"temporary-real-mismatch","note":"UE trajectory radio label is \"Scene routes (N receivers)\" (ResultExplorer.tsx)."},
     {"file":"docs/guides/datasets_export.md","label":"Mock backend","reason":"data"},
     {"file":"docs/guides/getting_started.ko.md","label":"Starter (1 TX · 1 RX)","reason":"data"},
     {"file":"docs/guides/getting_started.md","label":"Starter (1 TX · 1 RX)","reason":"data"},
@@ -118,7 +110,7 @@
     {"file":"docs/guides/scene_import.md","label":"Mitsuba/Sionna XML scene","reason":"concept"},
     {"file":"docs/guides/scene_import.md","label":"OpenStreetMap area","reason":"concept"},
     {"file":"docs/guides/scene_import.md","label":"OpenStreetMap import fails or hangs","reason":"concept"},
-    {"file":"docs/guides/scene_import.md","label":"Trajectory waypoints","reason":"concept"},
+    {"file":"docs/guides/scene_import.md","label":"Receiver routes","reason":"concept"},
     {"file":"docs/guides/sensing.ko.md","label":"AODT parquet","reason":"concept"},
     {"file":"docs/guides/sensing.ko.md","label":"Inspector","reason":"concept"},
     {"file":"docs/guides/sensing.ko.md","label":"RFData","reason":"concept"},

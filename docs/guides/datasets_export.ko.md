@@ -2,7 +2,7 @@
 
 > [English](datasets_export.md) · **한국어**
 
-SEAM Studio는 뷰어로 끝나지 않습니다 — 시뮬레이션한 모든 것을 파일로 꺼낼 수
+**수준: Basic.** 기본 흐름은 Basic으로 충분하고, Advanced로 표시한 절은 Advanced 수준이 필요합니다(툴바에서 **Advanced** 를 누르세요). SEAM Studio는 뷰어로 끝나지 않습니다 — 시뮬레이션한 모든 것을 파일로 꺼낼 수
 있습니다: ML 모델 학습용 NumPy `.npz` 그라운드트루스 데이터셋, AODT 뷰어 호환
 RFData 번들, 보이는 그대로(WYSIWYG)의 뷰포트 캡처, 차트별 CSV/PNG/SVG
 내보내기까지. 이 가이드에서 각 내보내기 경로를 하나씩 살펴봅니다.
@@ -43,7 +43,8 @@ mock 솔버가 만들지만, 파이프라인 테스트에는 충분합니다).
 4. **dt** (s) — 백엔드가 이동 샘플에 붙이는 속도/도플러 라벨의
    유한차분(finite-difference) 시간 간격입니다.
 5. **Num samples** — 풀 UE 위치 수(1–20000).
-   **CFR points** — 위치당 주파수 응답 표본 수(2–4096).
+   **CFR points** — 위치당 주파수 응답 표본 수(2–4096). 데이터셋의 필드라 Basic에서도
+   보입니다. Advanced가 필요한 것은 Channel analysis 카드의 CFR points뿐입니다.
    **Height** (m) — UE 샘플링 높이.
 6. 영역을 설정합니다(`random` / `grid` 모드):
    - **⌖ Pick region in viewport** — 버튼이 `Click 2 corners… (Esc)` 로
@@ -60,6 +61,8 @@ mock 솔버가 만들지만, 파이프라인 테스트에는 충분합니다).
    `trajectory` 모드에서는 대신 **⌖ Pick path in viewport** 버튼과
    **Start** / **End** XYZ 필드가 나타납니다.
 7. **Seed** — 랜덤 샘플링을 재현 가능하게 만듭니다. 논문에는 함께 기록하세요.
+   데이터셋 자체의 시드라 Basic에서도 보입니다. Global의 솔버 Seed는 Advanced가
+   필요합니다.
 8. **Include paths** — 각 샘플의 전체 레이 경로(정점 + 상호작용)를
    `paths.jsonl` 로 추가 덤프합니다. 용량이 크므로 기본은 꺼져 있습니다.
 9. **Follow terrain** — 각 샘플의 높이를 그 아래 표면에 스냅한 뒤 높이
@@ -121,7 +124,7 @@ mock 솔버가 만들지만, 파이프라인 테스트에는 충분합니다).
 위 번들은 *뷰어* 계약입니다. NVIDIA AODT 자체
 [결과 스키마](https://docs.nvidia.com/aerial/aodt/)에 맞춰 만들어진 도구에
 넘기려면, 해당 테이블들을 Parquet 으로 쓰는 두 번째 내보내기를 사용하세요.
-UI 에서는 **Actions ▾ → AODT export (parquet)** 입니다(소스와, 필요하면 결과 id 를
+UI 에서는(Advanced) **Actions ▾ → AODT export (parquet)** 입니다(소스와, 필요하면 결과 id 를
 고릅니다. 비우면 가장 최근 결과). API 로는 다음과 같습니다:
 
 ```
@@ -181,7 +184,7 @@ RAN 시뮬레이션 산출물(스케줄러/PHY KPI, gNB 설정)이라 레이 트
 없으면 엔드포인트가 그 명령을 담아 **409** 를, 요청한 source 종류의 결과가
 프로젝트에 없으면 **404** 를 돌려줍니다. 기록된 `raypaths.parquet` 는 SEAM 자체
 AODT 임포터(`POST /results/import-aodt`, 또는 SEAM 이 돌아가는 기기의 폴더 경로를
-주는 **Actions ▾ → AODT import (parquet)**)로 다시 읽어들일 수 있고, 임포터는 내부
+주는 **Actions ▾ → AODT import (parquet)**, Advanced)로 다시 읽어들일 수 있고, 임포터는 내부
 지점마다 상호작용을 하나씩 되살립니다(`diffuse` 는 `scattering` 으로).
 
 ---
@@ -262,7 +265,7 @@ POST /api/projects/{project_id}/export/channel-npz
 와 `export_channel_npz` 프로버넌스 이벤트 한 건만 남습니다.
 
 > 솔버 자체도 내보내기가 유지하는 경로 수에서 멈추게 하려면 Paths 솔버 패널의
-> **Candidate paths / source** 필드(`max_num_paths_per_src`)와 함께 쓰세요.
+> **Candidate paths / source** 필드(`max_num_paths_per_src`, Advanced)와 함께 쓰세요.
 
 ---
 
