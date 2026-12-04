@@ -12,7 +12,7 @@ import { markup } from "./renderMarkup";
 
 import { Collapsible } from "../components/common";
 import { Section } from "../components/SolverControls";
-import { rememberOpen, rememberedOpen } from "../utils/sectionOpenMemory";
+import { onOpenRequest, rememberOpen, rememberedOpen, requestOpen } from "../utils/sectionOpenMemory";
 
 test("a remembered open state wins over the section default; unknown keys use the default", () => {
   assert.equal(rememberedOpen("test:unknown", false), false);
@@ -56,4 +56,52 @@ test("a Collapsible without a memory key keeps its local default", () => {
   rememberOpen("Exports", true);
   const html = markup(Collapsible, { title: "Exports", children: "rows" });
   assert.doesNotMatch(html, /rows/);
+});
+
+// ------------------------------------------- stage 4: open a mounted section
+
+test("requestOpen notifies a subscribed listener", () => {
+  let calls = 0;
+  const off = onOpenRequest("test:listened", () => {
+    calls += 1;
+  });
+  requestOpen("test:other");
+  assert.equal(calls, 0, "another key does not notify");
+  requestOpen("test:listened");
+  assert.equal(calls, 1);
+  assert.equal(rememberedOpen("test:listened", false), true, "the next mount opens too");
+  off();
+});
+
+test("the unsubscribe stops notifications", () => {
+  let calls = 0;
+  const off = onOpenRequest("test:unsub", () => {
+    calls += 1;
+  });
+  off();
+  requestOpen("test:unsub");
+  assert.equal(calls, 0);
+});
+
+test("a requested solver section renders open on its next mount", () => {
+  rememberOpen("solver:Radio map", false);
+  requestOpen("solver:Radio map");
+  const html = markup(Section, { title: "Radio map", defaultOpen: false, children: "body" });
+  assert.match(html, /aria-expanded="true"/);
+  rememberOpen("solver:Radio map", false);
+});
+
+test("section headers carry their Show me target", () => {
+  assert.match(
+    markup(Section, { title: "Paths", children: "body" }),
+    /<button class="solver-caret" aria-expanded="(true|false)" data-seam-target="solver:Paths">/,
+  );
+  assert.match(
+    markup(Collapsible, { title: "Exports", rememberAs: "results:Exports", children: "rows" }),
+    /<button[^>]*data-seam-target="results:Exports"[^>]*>/,
+  );
+  assert.match(
+    markup(Collapsible, { title: "Run history", children: "rows" }),
+    /<button[^>]*data-seam-target="results:Run history"[^>]*>/,
+  );
 });

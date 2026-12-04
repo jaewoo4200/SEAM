@@ -44,7 +44,7 @@ export function Section({
   return (
     <div className="solver-section">
       <div className="solver-section-head">
-        <button className="solver-caret" aria-expanded={open} onClick={toggle}>
+        <button className="solver-caret" aria-expanded={open} data-seam-target={`solver:${title}`} onClick={toggle}>
           <span className="caret">{open ? "▾" : "▸"}</span>
           {title}
         </button>

@@ -71,6 +71,8 @@ export function Collapsible({
       <button
         type="button"
         aria-expanded={open}
+        // Show me target (first-run checklist): the memory key, else the title.
+        data-seam-target={rememberAs ?? `results:${title}`}
         onClick={toggle}
         style={{
           cursor: "pointer",
