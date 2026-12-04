@@ -18,6 +18,7 @@ import MotionCard, { MotionGate, RouteRow } from "../components/MotionCard";
 import type { Actor, Device, DeviceRoute, Scene, ScenarioResultSet } from "../types/api";
 import type { ResultsTab, UiLevel } from "../uiPrefs";
 import { markup } from "./renderMarkup";
+import { forgetMotionChoices, rememberMotionChoices } from "../utils/motionChoices";
 
 const SRC = process.env.npm_package_json
   ? resolve(dirname(process.env.npm_package_json), "src")
@@ -175,6 +176,24 @@ test("the route row's controls carry the same focus keys before and after the ro
   assert.deepEqual(keys(below), expected);
   assert.ok(lead.indexOf("motion-route:import") < lead.indexOf("What moves?"), "lead row before the list");
   assert.ok(below.indexOf("motion-route:import") > below.indexOf("What moves?"), "row below the list");
+});
+
+test("a remounted Motion card restores the project's unticked rows, frames and dt", () => {
+  // Leaving Results unmounts the card; on return it reads the session memory.
+  forgetMotionChoices();
+  on("basic", "motion");
+  rememberMotionChoices("starter", { unchecked: new Set(["car_001"]), numFrames: 20, dtEdited: null });
+  const receiversOnly = markup(MotionCard, {});
+  assert.equal(receiversOnly.match(/<input type="checkbox" checked=""/g)?.length, 1, "the car stays unticked");
+  assert.match(receiversOnly, />Simulate trajectory<\/button>/);
+  rememberMotionChoices("starter", { unchecked: new Set(), numFrames: 7, dtEdited: 0.25 });
+  const edited = markup(MotionCard, {});
+  assert.match(edited, /<input min="1" max="500" step="1" type="number" value="7"\/>/);
+  assert.match(edited, /<input min="0.001" step="0.05" type="number" value="0.25"\/>/);
+  // Another project starts from the defaults.
+  on("basic", "motion", { projectId: "other" });
+  assert.equal(markup(MotionCard, {}).match(/<input type="checkbox" checked=""/g)?.length, 2);
+  forgetMotionChoices();
 });
 
 test("an empty scene says nothing moves and offers no run button", () => {

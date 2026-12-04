@@ -9,7 +9,7 @@
  * Mounted first in the Results tab panel behind `MotionGate`: the Motion tab
  * in both levels, and All only in Basic (Advanced + All stays v0.1.19).
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAppStore } from "../store/appStore";
 import { NumericInput } from "./common";
@@ -32,6 +32,7 @@ import {
 } from "../utils/motionCard";
 import { motionTimingLine } from "../utils/levelCopy";
 import { ownerFromState } from "../utils/viewportOwner";
+import { rememberMotionChoices, rememberedMotionChoices } from "../utils/motionChoices";
 import { samplesForUe, trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
 
 /** Shown on the Motion tab, and on All in Basic only (blueprint section 8, Q1). */
@@ -56,11 +57,17 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
   const simulateTrajectory = useAppStore((s) => s.simulateTrajectory);
   const disabled = busy !== null;
 
-  // Rows the user unticked (component-local; a new row starts ticked).
-  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(() => new Set(initialUnchecked));
-  const [numFrames, setNumFrames] = useState(DEFAULT_NUM_FRAMES);
+  // Rows the user unticked (a new row starts ticked), Num frames and an
+  // edited dt. Kept per project for the session (utils/motionChoices): App
+  // unmounts the card on every switch to another mode tab.
+  const [saved] = useState(() => rememberedMotionChoices(projectId));
+  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(() => saved?.unchecked ?? new Set(initialUnchecked));
+  const [numFrames, setNumFrames] = useState(saved?.numFrames ?? DEFAULT_NUM_FRAMES);
   // null until the user edits dt: then dt follows the longest pass.
-  const [dtEdited, setDtEdited] = useState<number | null>(null);
+  const [dtEdited, setDtEdited] = useState<number | null>(saved?.dtEdited ?? null);
+  useEffect(() => {
+    rememberMotionChoices(projectId, { unchecked, numFrames, dtEdited });
+  }, [projectId, unchecked, numFrames, dtEdited]);
   const frames = Math.round(clampNum(numFrames, 1, 500, DEFAULT_NUM_FRAMES));
   const dt = motionDt(dtEdited, scene, frames);
 
