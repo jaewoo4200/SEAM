@@ -433,7 +433,9 @@ export default function RFMaterialPanel() {
 
   return (
     <div className="panel">
-      <h3 className="panel-title" data-seam-target="rf:library">RF material library</h3>
+      {/* tabIndex -1 (no tab stop): the material step's Show me switches to
+          RF, which unmounts its own button, so focus lands here instead. */}
+      <h3 className="panel-title" data-seam-target="rf:library" tabIndex={-1}>RF material library</h3>
       <div className="panel-actions">
         <button
           onClick={() => void exportLibrary()}

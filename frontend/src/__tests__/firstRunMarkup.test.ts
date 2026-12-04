@@ -125,7 +125,11 @@ test("the toolbar mounts the ? button first in its actions group and marks Impor
 
 test("Show me targets exist in the files the plan names", () => {
   assert.match(source("components", "Viewer3D.tsx"), /data-seam-target="viewer"/);
-  assert.match(source("components", "RFMaterialPanel.tsx"), /<h3 className="panel-title" data-seam-target="rf:library">RF material library<\/h3>/);
+  assert.match(
+    source("components", "RFMaterialPanel.tsx"),
+    /<h3 className="panel-title" data-seam-target="rf:library" tabIndex=\{-1\}>RF material library<\/h3>/,
+    "the material step's Show me unmounts its own button (compact RF view), so its target must take focus",
+  );
   const host = source("components", "PanelHost.tsx");
   assert.equal(host.match(/data-seam-target=\{`dock:\$\{def\.id\}`\}/g)?.length, 2, "docked header and float title");
 });
