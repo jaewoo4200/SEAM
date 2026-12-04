@@ -428,6 +428,16 @@ test("Basic Exports names only the shown rows and lines up the sensing dataset",
   rememberOpen("results:Exports", false);
 });
 
+test("Basic Exports hint names Sensing dataset once the Actions line is revealed", () => {
+  rememberOpen("results:Exports", true);
+  resultsState("basic");
+  serveState({ revealed: { "toolbar:actions": true } });
+  const html = markup(ExportsSection, {});
+  assert.match(html, />Run Export RFData, Channel dataset \(\.npz\) or Sensing dataset \(\.npz\) from Actions ▾;/);
+  serveState({ revealed: {} });
+  rememberOpen("results:Exports", false);
+});
+
 test("Basic Scenario card keeps the Sensing (ISAC) checkbox in the markup inside a display:none ui-gate and renders the scenario:sensing line", () => {
   resultsState("basic");
   const html = markup(ScenarioSection, {});

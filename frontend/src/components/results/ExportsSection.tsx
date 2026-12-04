@@ -123,7 +123,11 @@ export function ExportsSection() {
   // Basic hides the sensing row (results:exports) until it is revealed, and
   // then counts and names only the rows it shows.
   const sensingShown = useAppStore((s) => s.uiLevel === "advanced" || s.revealed["results:exports"] === true);
-  const basic = useAppStore((s) => s.uiLevel === "basic");
+  // The hint names the actions Actions ▾ shows: Basic hides Sensing dataset
+  // there until its toolbar:actions line is revealed.
+  const sensingActionShown = useAppStore(
+    (s) => s.uiLevel === "advanced" || s.revealed["toolbar:actions"] === true,
+  );
   const ready = useAppStore(
     (s) => Number(s.lastRfdataExport !== null) + Number(s.lastChannelNpzExport !== null),
   ) + Number(sensingReady && sensingShown);
@@ -136,7 +140,7 @@ export function ExportsSection() {
     >
       {ready === 0 && (
         <p className="hint" style={{ margin: "0 0 4px" }}>
-          {basic ? (
+          {!sensingActionShown ? (
             // Basic hides the Sensing dataset action (rename 11).
             <>
               Run Export RFData or Channel dataset (.npz) from Actions ▾; the
