@@ -3893,7 +3893,9 @@ button.picking {
   border-radius: 6px; background: var(--panel-2); font-size: 12px; }
 .getting-started ol { margin: 6px 0 0; padding-left: 18px; }
 .getting-started li.done .gs-title { color: var(--muted); text-decoration: line-through; }
-.sensing-sites-row { /* same look as a .tree-row */ }
+.sensing-sites-row { /* same look as a .tree-row */ width: 100%; background: transparent; border: none;
+  color: var(--muted); font-size: 12px; text-align: left; }
+.sensing-sites-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .motion-card .motion-moves { list-style: none; margin: 4px 0; padding: 0; }
 .results-tabs button:focus-visible, .level-switch button:focus-visible, .adv-line:focus-visible,
 .getting-started button:focus-visible, .next-steps button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

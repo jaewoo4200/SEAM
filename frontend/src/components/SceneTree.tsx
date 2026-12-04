@@ -6,6 +6,7 @@ import { StatusDot } from "./common";
 import type { Actor, Device, Prim } from "../types/api";
 import { focusDeleteScope } from "../utils/sceneShortcuts";
 import { deviceBadges } from "../utils/deviceRoute";
+import { deviceGroups, nextSensingOpen } from "../utils/sensingSites";
 
 const BADGE_STYLE = {
   marginLeft: 6,
@@ -245,6 +246,45 @@ export default function SceneTree() {
 
   const tree = useMemo(() => buildTree(scene?.prims ?? []), [scene]);
 
+  // Basic groups co-located sensing receivers under "Sensing sites" (rule T).
+  // The group opens on a user toggle or when one of its devices becomes
+  // selected, and closes only on a user toggle (utils/sensingSites.ts).
+  const uiLevel = useAppStore((s) => s.uiLevel);
+  const groups = useMemo(
+    () => deviceGroups(scene?.devices ?? [], uiLevel, selectedDeviceId),
+    [scene?.devices, uiLevel, selectedDeviceId],
+  );
+  const [sensingOpen, setSensingOpen] = useState(groups.sensingSelected);
+  const [seenSelection, setSeenSelection] = useState(selectedDeviceId);
+  if (seenSelection !== selectedDeviceId) {
+    // Adjust state during render (React's "store the previous prop" pattern).
+    setSeenSelection(selectedDeviceId);
+    const groupedIds = new Set(groups.sensing.map((d) => d.id));
+    if (nextSensingOpen(sensingOpen, seenSelection, selectedDeviceId, groupedIds)) setSensingOpen(true);
+  }
+
+  const deviceRow = (d: Device, paddingLeft = 22) => (
+    <div
+      key={d.id}
+      className={"tree-row" + (selectedDeviceId === d.id ? " selected" : "")}
+      style={{ paddingLeft }}
+      onClick={() => selectDevice(d.id)}
+      title={`${d.kind} · ${d.id}`}
+    >
+      <span className="device-icon" style={{ color: d.color }}>
+        {d.kind === "tx" ? "▲" : "●"}
+      </span>
+      <span className="tree-name">{d.id}</span>
+      {d.name && <span className="tree-mat">{d.name}</span>}
+      <DeviceBadges device={d} actors={scene?.actors ?? []} />
+      <RowDeleteButton
+        label={d.id}
+        disabled={busy !== null}
+        onConfirm={() => void deleteDevice(d.id)}
+      />
+    </div>
+  );
+
   const toggleCollapsed = (path: string) => {
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -282,7 +322,12 @@ export default function SceneTree() {
       <div className="tree-section tree-section-head" style={{ marginTop: 14 }}>
         <span>Devices</span>
         <span className="tree-head-actions">
-          <button disabled={busy !== null} onClick={() => void addDevice("tx")} title="Add transmitter">
+          <button
+            disabled={busy !== null}
+            onClick={() => void addDevice("tx")}
+            title="Add transmitter"
+            data-seam-target="tree:add-tx"
+          >
             +TX
           </button>
           <button disabled={busy !== null} onClick={() => void addDevice("rx")} title="Add receiver">
@@ -325,27 +370,24 @@ export default function SceneTree() {
         </span>
       </div>
       {scene.devices.length === 0 && <div className="empty-state">No devices</div>}
-      {scene.devices.map((d) => (
-        <div
-          key={d.id}
-          className={"tree-row" + (selectedDeviceId === d.id ? " selected" : "")}
-          style={{ paddingLeft: 22 }}
-          onClick={() => selectDevice(d.id)}
-          title={`${d.kind} · ${d.id}`}
+      {groups.rows.map((d) => deviceRow(d))}
+      {groups.sensing.length > 0 && (
+        // Basic only (rule T): co-located sensing receivers, collapsed.
+        <button
+          type="button"
+          className="tree-row sensing-sites-row"
+          style={{ paddingLeft: 8 }}
+          aria-expanded={sensingOpen}
+          title="Receivers placed at a transmitter, used for sensing. Not needed for a first link."
+          onClick={() => setSensingOpen((o) => !o)}
         >
-          <span className="device-icon" style={{ color: d.color }}>
-            {d.kind === "tx" ? "▲" : "●"}
+          <span className="caret" aria-hidden="true">
+            {sensingOpen ? "▾" : "▸"}
           </span>
-          <span className="tree-name">{d.id}</span>
-          {d.name && <span className="tree-mat">{d.name}</span>}
-          <DeviceBadges device={d} actors={scene.actors} />
-          <RowDeleteButton
-            label={d.id}
-            disabled={busy !== null}
-            onConfirm={() => void deleteDevice(d.id)}
-          />
-        </div>
-      ))}
+          <span>{`Sensing sites (${groups.sensing.length})`}</span>
+        </button>
+      )}
+      {sensingOpen && groups.sensing.map((d) => deviceRow(d, 34))}
 
       <div className="tree-section tree-section-head" style={{ marginTop: 14 }}>
         <span>Actors</span>
