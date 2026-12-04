@@ -53,7 +53,7 @@ Sionna의 경로·센싱·시나리오 솔브는 처음 선택한 TX(RX)의 안�
 ## 2. 경로 (Paths)
 
 ![3D 씬 위에 송신기에서 수신기로 그려진 레이 경로와 오른쪽에 열린 Simulation 패널](../images/06_paths.png)
-*경로 솔브 결과: 상호작용 종류별로 색이 다른 TX→RX 폴리라인과 Simulation 패널의 Global·Paths 섹션.*
+*Starter에서의 경로 솔브 결과: TX→RX 링크 하나(가시선 경로는 시안)와 Simulation 패널의 Global·Paths 섹션.*
 
 같은 솔브를 실행하는 **Simulate paths** 버튼이 세 개 있습니다:
 
@@ -134,7 +134,7 @@ shown in Results* 라고 알려 줍니다([trajectory_uav.ko.md](trajectory_uav.
    **Max depth** / **Samples** / 메커니즘 노브도 있습니다(**Accuracy** 외에는
    Advanced).
 4. **Remove**로 오버레이를 지웁니다. **Auto update**(섹션 헤더에 있어서
-   섹션이 접혀 있어도 쓸 수 있습니다)는 씬 편집 시 재계산하고, **every** 셀렉트(10 s / 30 s / 1 min / 5 min)는 라이브
+   섹션이 접혀 있어도 쓸 수 있습니다)는 씬 편집 시 재계산하고, **every** 셀렉트(Advanced; 10 s / 30 s / 1 min / 5 min)는 라이브
    센싱 씬을 위해 고정 주기로 다시 풉니다.
 
 ### 셀 맵 vs 메시 맵

@@ -79,8 +79,8 @@ Sample Demo를 씁니다(`rx_001` "Street RX" 는 도로 위에 서 있고, 자�
    *rx_001 moves with the Scenario. Back to scene to move or delete it here.* 가
    표시됩니다. **Back to scene** 을 누르면 모든 디바이스가 저장된 위치로 돌아옵니다.
 
-   ![Motion 탭에서 시나리오를 돌린 뒤의 Motion 카드: 경로가 있는 rx_001과 액터들이 체크된 What moves?, 트랜스포트, Link metrics](../images/20_motion_card.png)
-   *시나리오를 실행한 뒤의 **Motion** 카드: **What moves?** 의 행들, 트랜스포트, **Link metrics**.*
+   ![Motion 탭에서 시나리오를 돌린 뒤의 Motion 카드(Starter에서 찍은 화면으로, 궤적이 있는 액터는 차뿐): 경로가 있는 rx_001과 car_001이 체크된 What moves?, 트랜스포트, Link metrics](../images/20_motion_card.png)
+   *시나리오를 실행한 뒤의 **Motion** 카드: **What moves?** 의 행들, 트랜스포트, **Link metrics**. 이 화면은 궤적이 있는 액터가 차뿐인 Starter이며, Sample Demo에서는 `human_001` 과 `uav_001` 도 나옵니다.*
 
 7. **경로를 지웁니다.** **Visual** 모드에서 `rx_001` 을 선택한 채 Route 섹션의
    **Remove route** 를 누릅니다. 알림에 *Removed the route of rx_001; it is fixed

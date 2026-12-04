@@ -26,7 +26,7 @@ A Sample Demo created before v0.1.15 has one site and no sensing config. The
 ## 2. Look at the target
 
 1. Press **Visual**. Click the drone `uav_001` in the scene tree.
-2. In the inspector, open the **Sensing target** section.
+2. Scroll the inspector down to **Sensing target**.
 
 The drone is already bound as a radar target. Its radar cross-section (RCS)
 says how much power it sends back. The reference explains

@@ -99,7 +99,8 @@ replaces the old one.
 
 ### 3. Simulate paths
 
-1. Press the blue **Simulate paths** button at the right end of the toolbar.
+1. Press the blue **Simulate paths** button in the toolbar, next to
+   **Actions ▾** (on a narrow window it wraps to a second toolbar row).
 2. The app switches to **Results** and opens the **Links** tab.
 3. Rays now run from `tx_001` to `rx_001`. Cyan is line of sight, magenta a
    reflection, orange a diffraction.
@@ -107,7 +108,9 @@ replaces the old one.
    Click a row to see where that path bounces.
 
 The mock backend draws synthetic rays, which is enough to learn the app. With
-Sionna RT installed, the same button traces real rays.
+Sionna RT installed, the same button traces real rays. A yellow warning box after the first Sionna solve (for example `rf
+projection was missing; compiled on demand` or a material with no thickness)
+is information only; the solve ran.
 
 ![Results mode on the Links tab after Simulate paths: rays from tx_001 to rx_001 and the path table](../images/06_paths.png)
 *The Links tab after **Simulate paths**: one link, `tx_001` to `rx_001`.*
@@ -141,7 +144,7 @@ The card shows the **Link budget** of the link and its channel charts. The
 1. Press the **Motion** tab.
 2. The **Motion** card asks you to give the receiver a route first. Press
    **Draw from here**.
-3. Click two or three points on the road, east of `rx_001`.
+3. Click two or three points on the road, further along it from `rx_001`.
 4. Press Enter. The route is saved, and a dashed line shows it.
 5. Under **What moves?**, `rx_001` and the car `car_001` are both ticked.
 6. Press **Simulate scenario**.
@@ -151,7 +154,8 @@ The card shows the **Link budget** of the link and its channel charts. The
 8. Press **Back to scene** in the banner at the top left of the 3D view. Every
    device returns to its saved position.
 
-The **dt** field already fits the route, so one run covers the whole route.
+The **dt** field already fits the longest route or actor path, so one run
+covers the whole route.
 
 ![The Motion card after a scenario: What moves? with rx_001 and car_001 ticked, the transport and Link metrics](../images/20_motion_card.png)
 *The **Motion** card after **Simulate scenario**.*
@@ -217,7 +221,7 @@ Tabs sort the column by task: **Links** (paths, beamforming, channel analysis,
 metrics), **Coverage** (radio maps), **Motion** (moving receivers and actors),
 **Data** (ML datasets, exports, run history) and **All** (everything in one
 column). The Advanced level adds a **Sensing** tab. A solve opens the tab of
-its result, unless you are on **All**.
+its result, unless you are on **All** or **Data**.
 
 In Basic, a group of hidden options shows one line such as
 `▸ 2 advanced options: Engine, Seed`. Click it to show them for this session.

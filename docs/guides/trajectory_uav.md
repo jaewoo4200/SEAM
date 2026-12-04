@@ -87,8 +87,8 @@ car `car_001` drives along that road). Each step names the exact button.
    *rx_001 moves with the Scenario. Back to scene to move or delete it here.*
    Press **Back to scene** to see every device at its saved position again.
 
-   ![The Motion card after a scenario on the Motion tab: What moves? with the routed rx_001 and the actors ticked, the transport and Link metrics](../images/20_motion_card.png)
-   *The **Motion** card after **Simulate scenario**: the rows of **What moves?**, the transport and **Link metrics**.*
+   ![The Motion card after a scenario on the Motion tab, shown on the Starter (only the car has a trajectory there): What moves? with the routed rx_001 and car_001 ticked, the transport and Link metrics](../images/20_motion_card.png)
+   *The **Motion** card after **Simulate scenario**: the rows of **What moves?**, the transport and **Link metrics**. The shot is the Starter, where only the car has a trajectory; the Sample Demo lists `human_001` and `uav_001` as well.*
 
 7. **Remove the route.** Back in **Visual** mode with `rx_001` selected, press
    **Remove route** in the Route section. The notice reads

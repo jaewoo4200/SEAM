@@ -95,7 +95,8 @@ explains the buttons that move a card.
 
 ## 3. Path simulation (Simulate paths) (2 min)
 
-1. Press the blue **Simulate paths** button on the right of the toolbar.
+1. Press the blue **Simulate paths** button in the toolbar, next to
+   **Actions ▾** (on a narrow window it wraps to a second toolbar row).
 2. The app switches to **Results** and its **Links** tab.
 3. TX→RX ray polylines are overlaid on the 3D scene. AODT-style legend:
    **LOS cyan / reflection magenta / diffraction orange**, TX red / RX blue markers.
@@ -105,6 +106,10 @@ explains the buttons that move a card.
 
 ![Results mode with simulated paths and the Simulation panel](docs/images/06_paths.png)
 *Ray paths on the Starter, on the Links tab: one link, `tx_001` to `rx_001`.*
+
+A yellow warning box after the first Sionna solve (for example `rf
+projection was missing; compiled on demand` or a material with no thickness)
+is information only; the solve ran.
 
 The **Global** section of the **Simulation** card holds **Backend**
 (auto/mock/sionna) and **Frequency** (default 28 GHz). The **Paths** section
@@ -136,6 +141,9 @@ overlay on and off: **Rays**, **Radio map** and the others. In Basic the row
 lists only the overlays you have a result for. Lighting and display settings
 live in the viewport panel: the sliders button at the top left of the viewport
 opens it, and its **Reset defaults** button restores them.
+
+SINR maps, region refinement and the mesh radio map are in
+[Going further](docs/guides/going_further.md#4-radio-map-sinr-region-refinement-and-the-mesh-radio-map).
 
 ---
 
@@ -201,14 +209,16 @@ frame. In this step the receiver walks a route while the car drives.
 1. In **Results** mode, press the **Motion** tab. The **Motion** card is at the top.
 2. If `rx_001` has no route yet, the card shows **Draw from here** first.
    Press it.
-3. Click two or three points on the road, east of `rx_001`. Press Enter. The
-   route is saved and drawn as a dashed line.
+3. Click two or three points on the road, further along it from `rx_001`.
+   Press Enter. The route is saved and drawn as a dashed line.
 4. Under **What moves?**, `rx_001` and `car_001` are both ticked.
-5. The **dt** field already fits the route. Press **Simulate scenario**.
+5. The **dt** field already fits the longest route or actor path. Press
+   **Simulate scenario**.
 6. Press the play button of the card. Every frame traces its own rays, and
-   **Link metrics** shows RSS, SINR and the path count of the current frame.
+   **Link metrics** shows RSS, SNR (SINR with several TX) and the path count
+   of the current frame.
 7. The banner at the top left of the viewport reads
-   `Scenario · frame 5 / 20 · t = 2.11 s`. While it shows, the devices stand
+   `Scenario · frame N / 20 · t = … s` (the time depends on your route). While it shows, the devices stand
    at their frame poses and have no move gizmo. **Back to scene** puts them
    back at their saved positions.
 

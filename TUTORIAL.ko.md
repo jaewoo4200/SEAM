@@ -89,7 +89,8 @@ bash scripts/start.sh
 
 ## 3. 경로 시뮬레이션 (Simulate paths) (2분)
 
-1. 툴바 오른쪽의 파란 **Simulate paths** 버튼을 누릅니다.
+1. 툴바에서 **Actions ▾** 옆의 파란 **Simulate paths** 버튼을 누릅니다(창이 좁으면
+   툴바 두 번째 줄로 넘어감).
 2. 앱이 **Results** 와 그 **Links** 탭으로 바뀝니다.
 3. 3D 씬에 TX→RX 레이 폴리라인이 오버레이됩니다. AODT 스타일 범례:
    **LOS 시안 / 반사 마젠타 / 회절 주황**, TX 빨강 / RX 파랑 마커.
@@ -99,6 +100,9 @@ bash scripts/start.sh
 
 ![경로 시뮬레이션 결과와 Simulation 패널이 보이는 Results 모드](docs/images/06_paths.png)
 *Links 탭에서 푼 Starter의 레이 경로: `tx_001` 에서 `rx_001` 까지 링크 하나.*
+
+첫 Sionna 솔브 뒤의 노란 경고 상자(예: `rf projection was missing; compiled on
+demand` 나 두께가 없는 재질)는 안내일 뿐이며, 솔브는 실행되었습니다.
 
 **Simulation** 카드의 **Global** 섹션에는 **Backend**(auto/mock/sionna)와
 **Frequency**(기본 28 GHz)가 있습니다. **Paths** 섹션은 **Preview**, **Balanced**,
@@ -128,6 +132,9 @@ bash scripts/start.sh
 **Rays**, **Radio map** 등. Basic에서는 결과가 있는 오버레이만 이 줄에 나옵니다.
 조명·표시 설정은 뷰포트 패널에 있습니다. 뷰포트 왼쪽 위의 슬라이더 버튼으로 열고,
 **Reset defaults** 버튼으로 초기화합니다.
+
+SINR 맵, 영역 정밀화, 메시 라디오맵은
+[더 나아가기](docs/guides/going_further.ko.md#4-라디오맵-sinr-영역-정밀화-메시-라디오맵)에 있습니다.
 
 ---
 
@@ -190,13 +197,13 @@ Starter에는 움직이는 **액터**가 하나 있습니다: 도로를 달리�
 
 1. **Results** 모드에서 **Motion** 탭을 누릅니다. 맨 위에 **Motion** 카드가 있습니다.
 2. `rx_001` 에 아직 경로가 없으면 카드가 **Draw from here** 를 먼저 보여 줍니다. 누르세요.
-3. `rx_001` 동쪽 도로 위에 점을 두세 개 클릭하고 Enter를 누릅니다. 경로가 저장되고
+3. `rx_001` 에서 도로를 따라 더 나아간 곳에 점을 두세 개 클릭하고 Enter를 누릅니다. 경로가 저장되고
    점선으로 그려집니다.
 4. **What moves?** 아래에 `rx_001` 과 `car_001` 이 둘 다 체크되어 있습니다.
-5. **dt** 필드는 이미 경로에 맞춰져 있습니다. **Simulate scenario** 를 누릅니다.
+5. **dt** 필드는 이미 가장 긴 경로나 액터 궤적에 맞춰져 있습니다. **Simulate scenario** 를 누릅니다.
 6. 카드의 재생 버튼을 누릅니다. 프레임마다 레이를 따로 추적하고, **Link metrics** 에
-   현재 프레임의 RSS, SINR, 경로 수가 나옵니다.
-7. 뷰포트 왼쪽 위 배너에 `Scenario · frame 5 / 20 · t = 2.11 s` 가 표시됩니다. 그동안
+   현재 프레임의 RSS, SNR(TX가 여러 개면 SINR), 경로 수가 나옵니다.
+7. 뷰포트 왼쪽 위 배너에 `Scenario · frame N / 20 · t = … s` 가 표시됩니다(시간은 그린 경로에 따라 다름). 그동안
    디바이스는 프레임 위치에 서 있으며 이동 기즈모가 없습니다. **Back to scene** 을 누르면
    저장된 위치로 돌아옵니다.
 

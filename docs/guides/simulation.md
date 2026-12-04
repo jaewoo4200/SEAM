@@ -57,8 +57,8 @@ since v0.1.14 it warns, naming the devices whose antennas differ.
 
 ## 2. Paths
 
-![Ray paths drawn from the transmitters to the receivers over the 3D scene, with the Simulation panel open on the right](../images/06_paths.png)
-*A paths solve: TX→RX polylines colored by interaction type, with the Simulation panel's Global and Paths sections.*
+![Ray paths drawn from the transmitter to the receiver over the 3D scene, with the Simulation panel open on the right](../images/06_paths.png)
+*A paths solve on the Starter: one TX→RX link, the line-of-sight path in cyan, with the Simulation panel's Global and Paths sections.*
 
 Three buttons named **Simulate paths** run the same solve:
 
@@ -144,8 +144,8 @@ as a heatmap:
    but **Accuracy** in Advanced).
 4. **Remove** clears the overlay. **Auto update** (in the section header, so
    it is reachable while the section is closed) recomputes on scene edits,
-   and the **every** select (10 s / 30 s / 1 min / 5 min) re-solves on a
-   fixed period for live-sensing scenes.
+   and the **every** select (Advanced; 10 s / 30 s / 1 min / 5 min) re-solves
+   on a fixed period for live-sensing scenes.
 
 ### Cell map vs mesh map
 
