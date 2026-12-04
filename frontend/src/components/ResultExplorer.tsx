@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useAppStore } from "../store/appStore";
 import { useCommunicationRayResult } from "../communicationRays";
-import { api } from "../api/client";
 import AngularPlot from "./AngularPlot";
 import PlaybackPanel from "./PlaybackPanel";
 import { Collapsible, PATH_COLORS } from "./common";
@@ -93,43 +92,11 @@ export default function ResultExplorer() {
     setMaterialFilter([]);
   };
 
-  // After a prune, re-pull the latest of each result kind. A kind whose file
-  // was removed now 404s, so we null it out (clearing its overlay) rather than
-  // leaving a stale result — and its "selected path" if the paths set vanished.
+  // After a prune, re-pull the latest of each result kind (store action; the
+  // re-read results are marked as loaded from disk).
   const refreshAfterPrune = async (removed: number) => {
     if (!projectId) return;
-    const [paths, rmap, mesh, traj, scen, sens, isac, cov] = await Promise.all([
-      api.getPathResults(projectId).catch(() => null),
-      api.getRadioMap(projectId).catch(() => null),
-      // Fetch mesh directly (not the store's best-effort fetch, which never
-      // nulls) so a pruned-away mesh map clears its overlay too.
-      api.getMeshRadioMapResult(projectId).catch(() => null),
-      api.getTrajectory(projectId).catch(() => null),
-      api.getScenario(projectId).catch(() => null),
-      api.getSensingResult(projectId).catch(() => null),
-      api.getIsacResult(projectId).catch(() => null),
-      api.getSensingCoverageResult(projectId).catch(() => null),
-    ]);
-    // Guard against a project switch racing the prune refresh.
-    if (useAppStore.getState().projectId !== projectId) return;
-    useAppStore.setState((st) => ({
-      pathResults: paths,
-      selectedPathId: paths ? st.selectedPathId : null,
-      radioMap: rmap,
-      meshRadioMap: mesh,
-      trajectory: traj,
-      trajFrame: 0,
-      scenario: scen,
-      scenarioFrame: 0,
-      showScenario: scen ? st.showScenario : false,
-      sensing: sens,
-      showSensing: sens ? st.showSensing : false,
-      isac,
-      showIsac: isac ? st.showIsac : false,
-      sensingCoverage: cov,
-      showSensingCoverage: cov ? st.showSensingCoverage : false,
-      notice: removed > 0 ? `Pruned ${removed} result file(s)` : "No results to prune",
-    }));
+    await useAppStore.getState().refreshAfterPrune(projectId, removed);
   };
 
   const [sortKey, setSortKey] = useState<SortKey>("power_dbm");

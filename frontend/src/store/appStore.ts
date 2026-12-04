@@ -695,6 +695,10 @@ export interface AppState {
    *  overlay and jump to Results — the result-history browser uses this to
    *  re-activate an older run. Marked stale if the scene changed since. */
   activateResult: (ref: ResultSetRef) => Promise<void>;
+  /** After Prune results: re-pull the latest of each result kind. A kind
+   *  whose file was removed now 404s and is nulled (its overlay clears). The
+   *  re-read results come from disk and tick no checklist step (D3). */
+  refreshAfterPrune: (projectId: string, removed: number) => Promise<void>;
   removePaths: () => void;
   removeRadioMap: () => void;
   removeMeshRadioMap: () => void;
@@ -2779,6 +2783,41 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
         stampResult("mesh_radio_map");
         await refetchSceneInner(); // a ResultSetRef (kind 'mesh_radio_map') was appended
       });
+    },
+
+    refreshAfterPrune: async (projectId, removed) => {
+      const [paths, rmap, mesh, traj, scen, sens, isac, cov] = await Promise.all([
+        api.getPathResults(projectId).catch(() => null),
+        api.getRadioMap(projectId).catch(() => null),
+        // Fetch mesh directly (not the store's best-effort fetch, which never
+        // nulls) so a pruned-away mesh map clears its overlay too.
+        api.getMeshRadioMapResult(projectId).catch(() => null),
+        api.getTrajectory(projectId).catch(() => null),
+        api.getScenario(projectId).catch(() => null),
+        api.getSensingResult(projectId).catch(() => null),
+        api.getIsacResult(projectId).catch(() => null),
+        api.getSensingCoverageResult(projectId).catch(() => null),
+      ]);
+      // Guard against a project switch racing the prune refresh.
+      if (get().projectId !== projectId) return;
+      set((st) => ({
+        pathResults: paths && restoredResult(paths),
+        selectedPathId: paths ? st.selectedPathId : null,
+        radioMap: rmap && restoredResult(rmap),
+        meshRadioMap: mesh,
+        trajectory: traj,
+        trajFrame: 0,
+        scenario: scen,
+        scenarioFrame: 0,
+        showScenario: scen ? st.showScenario : false,
+        sensing: sens,
+        showSensing: sens ? st.showSensing : false,
+        isac,
+        showIsac: isac ? st.showIsac : false,
+        sensingCoverage: cov,
+        showSensingCoverage: cov ? st.showSensingCoverage : false,
+        notice: removed > 0 ? `Pruned ${removed} result file(s)` : "No results to prune",
+      }));
     },
 
     activateResult: async (ref) => {

@@ -369,6 +369,17 @@ test("opening a project never unticks a latched step (D3)", async () => {
   assert.deepEqual(state().firstRun.done, ["paths", "radio"]);
 });
 
+test("the refresh after Prune results re-reads stored results and ticks nothing (D3)", async () => {
+  arrangeStoredProject();
+  resetFirstRun();
+  useAppStore.setState({ projectId: "q", busy: null, error: null, pathResults: null, radioMap: null });
+  await state().refreshAfterPrune("q", 2);
+  assert.equal(state().pathResults?.result_id, "paths_stored", "the stored paths were re-read");
+  assert.equal(state().radioMap?.result_id, "rm_stored", "the stored radio map was re-read");
+  assert.equal(state().notice, "Pruned 2 result file(s)");
+  assert.deepEqual(state().firstRun.done, [], "a prune refresh is not a solve");
+});
+
 test("a user-confirmed material assignment ticks material", async () => {
   useAppStore.setState({
     projectId: "p",
