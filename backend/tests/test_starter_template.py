@@ -385,6 +385,32 @@ def test_cli_bootstrap_starter_seeds_a_default_root(tmp_path: Path, capsys):
     assert "Starter" in capsys.readouterr().out
 
 
+def test_cli_bootstrap_starter_warns_when_seeding_fails(tmp_path: Path, capsys, monkeypatch):
+    from seam_studio import cli
+
+    def fail(_store):
+        raise OSError("disk full")
+
+    # seed_starter_project logs the error and returns False; the CLI says so.
+    monkeypatch.setattr(demo_project, "create_starter_project", fail)
+    root = tmp_path / "default"
+    cli._bootstrap_starter(ProjectStore(roots=[root]), explicit_roots=False)
+    assert list(root.iterdir()) == []
+    out = capsys.readouterr().out
+    assert "warning: could not create the Starter project" in out
+    assert out.isascii()
+
+
+def test_cli_bootstrap_starter_is_quiet_when_the_starter_exists(tmp_path: Path, capsys):
+    from seam_studio import cli
+
+    root = tmp_path / "default"
+    cli._bootstrap_starter(ProjectStore(roots=[root]), explicit_roots=False)
+    capsys.readouterr()
+    cli._bootstrap_starter(ProjectStore(roots=[root]), explicit_roots=False)
+    assert capsys.readouterr().out == ""
+
+
 def test_cli_explicit_roots_detection(monkeypatch):
     from seam_studio import cli
 

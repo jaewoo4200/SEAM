@@ -54,17 +54,26 @@ def _bootstrap_starter(store, explicit_roots: bool) -> None:
     """Create the Starter (1 TX, 1 RX) project in the store's first root when
     it is missing, only on a default project root (never under an explicit
     --project-root / SEAM_PROJECT_ROOTS: curated research roots stay as they
-    are). Never fatal, like _bootstrap_demo."""
-    from seam_studio.services.demo_project import seed_starter_project, starter_seeding_allowed
+    are). Never fatal: seed_starter_project logs its own error and returns
+    False, so a False with no Starter afterwards is reported here."""
+    from seam_studio.services.demo_project import (
+        STARTER_ID,
+        seed_starter_project,
+        starter_seeding_allowed,
+    )
+    from seam_studio.services.project_store import ProjectNotFoundError
 
     if not starter_seeding_allowed(explicit_roots):
         return
+    # ASCII only (legacy-codepage consoles): no middle dot in these lines.
+    if seed_starter_project(store):
+        print(f"created the Starter project in {store.roots[0]}")
+        return
     try:
-        if seed_starter_project(store):
-            # ASCII only (legacy-codepage consoles): no middle dot here.
-            print(f"created the Starter project in {store.roots[0]}")
-    except Exception as exc:  # noqa: BLE001 - never block startup on the Starter
-        print(f"warning: Starter project bootstrap failed: {exc}")
+        store.resolve(STARTER_ID)
+    except ProjectNotFoundError:
+        root = store.roots[0] if store.roots else "the project root"
+        print(f"warning: could not create the Starter project in {root} (details in the log)")
 
 
 def main() -> None:
