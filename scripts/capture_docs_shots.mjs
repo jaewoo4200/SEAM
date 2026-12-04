@@ -3,6 +3,8 @@
 // Drives the real UI headlessly through the dev-only window.__stwStore /
 // __stwScene / __stwCamera / __stwControls handles, so every shot shows the
 // actual product (no mockups) and the set can be regenerated after UI changes.
+// One long file on purpose: the 20 shot recipes share the helpers below, and
+// whoever re-captures one shot needs its recipe and those helpers side by side.
 //
 // Prerequisites: backend on :8000 and the Vite dev server running (any port).
 //   node scripts/capture_docs_shots.mjs [--base http://localhost:4610]
