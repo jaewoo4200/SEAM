@@ -30,6 +30,38 @@ function scrollSidebarToTop(from: HTMLElement): void {
   if (sidebar instanceof HTMLElement) sidebar.scrollTop = 0;
 }
 
+/** The element-like parts the focus rescue reads (fakes in the tests). */
+export interface RescueEl {
+  closest(selector: string): unknown;
+  getClientRects(): { length: number };
+  matches(selector: string): boolean;
+}
+
+/** When the tab changes: the focused control if it sits in the right
+ *  sidebar; else, with focus on <body>, the control the busy-focus keeper
+ *  holds if it sits in the right sidebar or the toolbar; else null. */
+export function focusBeforeTabChange<E extends RescueEl>(active: E | null, body: unknown, held: E | null): E | null {
+  if (active && active !== body) return active.closest(".sidebar.right") ? active : null;
+  return held && held.closest(".sidebar.right, header.toolbar") ? held : null;
+}
+
+/** After the tab changed: when focus was lost (on <body>, or still on the
+ *  control) and that control is now hidden or disabled, focus the selected
+ *  tab button. Returns whether it moved focus. */
+export function rescueTabFocus(
+  was: RescueEl | null,
+  active: unknown,
+  body: unknown,
+  tabButtonEl: { focus(opts?: FocusOptions): void } | null,
+): boolean {
+  if (!was || !tabButtonEl) return false;
+  const lost = active === null || active === body || active === was;
+  const gone = was.getClientRects().length === 0 || was.matches(":disabled");
+  if (!lost || !gone) return false;
+  tabButtonEl.focus({ preventScroll: true });
+  return true;
+}
+
 export default function ResultsTabs() {
   const level = useAppStore((s) => s.uiLevel);
   const tab = useAppStore((s) => s.resultsTab);
@@ -47,23 +79,18 @@ export default function ResultsTabs() {
       useAppStore.subscribe((s, prev) => {
         if (s.resultsTab === prev.resultsTab) return;
         const active = document.activeElement;
-        if (active instanceof HTMLElement && active !== document.body) {
-          focusBefore.current = active.closest(".sidebar.right") ? active : null;
-          return;
-        }
-        const held = heldFocus();
-        focusBefore.current = held && held.closest(".sidebar.right, header.toolbar") ? held : null;
+        focusBefore.current = focusBeforeTabChange(
+          active instanceof HTMLElement ? active : null,
+          document.body,
+          heldFocus(),
+        );
       }),
     [],
   );
   useEffect(() => {
     const was = focusBefore.current;
     focusBefore.current = null;
-    if (!was) return;
-    const active = document.activeElement;
-    const lost = active === null || active === document.body || active === was;
-    const gone = was.getClientRects().length === 0 || was.matches(":disabled");
-    if (lost && gone) tabButton(tab)?.focus({ preventScroll: true });
+    rescueTabFocus(was, document.activeElement, document.body, tabButton(tab));
   }, [tab]);
 
   // Show me scrolls a target under the sticky strip; its scroll-margin-top
