@@ -1,0 +1,388 @@
+#!/usr/bin/env node
+// Guide label check: every **bold** UI label in the user guides must exist as
+// rendered text in frontend/src, so a renamed button cannot leave a guide
+// pointing at a control that is gone.
+//
+//   node scripts/check_guide_labels.mjs              (from the repo root, CI)
+//   node scripts/check_guide_labels.mjs --docs-root DIR
+//        reads TUTORIAL*.md and docs/guides/*.md under DIR instead of the
+//        repo (the frontend corpus and the allowlist stay the repo's); used to
+//        try the check on a scratch copy of the guides.
+//
+// Guides: TUTORIAL.md, TUTORIAL.ko.md, docs/guides/*.md (EN and KO).
+// Candidates: **...** spans outside fenced code; backticks removed, HTML
+// entities decoded, whitespace collapsed. A span is split on " / ", " → ",
+// " ▸ ", " | " and ", " and every part is checked on its own.
+// Skipped by rule (never a UI label): contains Hangul; "English" / "한국어";
+// ends with "." or ":" (paragraph lead-ins, "Level: Basic."); starts with
+// "(Optional)" / "(선택)"; a URL; a number with or without unit; contains "=";
+// a file name or path.
+// Placeholders in a guide label match any text: "(N)", "(<digits>)", the word
+// "N", "…" and "\"…\"".
+// Corpus: the TypeScript AST of frontend/src/**/*.{ts,tsx} without __tests__
+// and *.d.ts: string literals, template literals (each ${} matches any text),
+// JSX text, and for every JSX element its children flattened into one string
+// (text and string literals kept, any other expression matches any text).
+// Comments and identifiers are never read.
+// Match: case-insensitive (CSS upper-cases some headers), whole string.
+// Allowlist: scripts/guide_label_allowlist.json, entries
+//   { "file": "docs/guides/x.md", "label": "<part as printed>", "reason": "<class>", "note"?: "..." }
+// scoped to one guide file. Classes: data, concept, glyph (not UI labels) and
+// temporary-real-mismatch (a real label the guide gets wrong; needs a note;
+// must end empty once the guides are fixed).
+//
+// Exit codes: 0 all labels found; 1 a label is missing or an allowlist entry
+// is stale (matches nothing); 2 the check could not run (typescript not
+// installed, unreadable or invalid allowlist).
+
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const FRONTEND_SRC = path.join(REPO, "frontend", "src");
+const ALLOWLIST_PATH = path.join(REPO, "scripts", "guide_label_allowlist.json");
+
+// Reason classes an allowlist entry may use. "temporary-real-mismatch" holds
+// labels that ARE meant as UI labels but do not match the UI today; it is a
+// to-do list for the docs, and must be empty once the guides are fixed.
+const REASONS = new Set(["data", "concept", "glyph", "temporary-real-mismatch"]);
+
+const WILD = "\u0001"; // "any text" inside a corpus or label pattern
+const SPLIT_RE = / \/ | → | ▸ | \| |, /;
+// A corpus pattern with wildcards must keep a real word, so that e.g. "{a} ▾"
+// cannot vouch for any label that ends in "▾".
+const MIN_LITERAL_WORD_RE = /\p{L}{3}/u;
+const CARET_RE = /^[▸▾]\s*|\s*[▸▾]$/g;
+
+const ENTITIES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…",
+  rarr: "→", larr: "←", times: "×", middot: "·", deg: "°", ndash: "–", mdash: "—",
+};
+
+function fail(message) {
+  console.error(`check_guide_labels: ${message}`);
+  process.exit(2);
+}
+
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, name) => {
+    if (name[0] === "#") {
+      const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return ENTITIES[name.toLowerCase()] ?? m;
+  });
+}
+
+const collapse = (s) => s.replace(/[\s ]+/g, " ").trim();
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// ---------------------------------------------------------------- corpus
+
+function loadTypeScript() {
+  const require = createRequire(new URL("../frontend/package.json", import.meta.url));
+  try {
+    return require("typescript");
+  } catch {
+    return fail("typescript is not installed; run `npm ci` in frontend/ first.");
+  }
+}
+
+function listSourceFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== "__tests__") listSourceFiles(p, out);
+    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) {
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+// Text of one JSX child as it would render: text and string literals verbatim,
+// nested elements flattened, any other expression a wildcard.
+function flattenJsxChildren(ts, children) {
+  let out = "";
+  for (const child of children) {
+    if (child.kind === ts.SyntaxKind.JsxText) {
+      out += child.getText();
+    } else if (ts.isJsxExpression(child)) {
+      const e = child.expression;
+      if (!e) continue; // {/* comment */}
+      if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) out += e.text;
+      else out += WILD;
+    } else if (ts.isJsxElement(child) || ts.isJsxFragment(child)) {
+      out += flattenJsxChildren(ts, child.children);
+    } else {
+      out += WILD; // self-closing element: renders something we cannot read
+    }
+  }
+  return out;
+}
+
+function buildCorpus() {
+  const ts = loadTypeScript();
+  const exact = new Set();
+  const patterns = new Map(); // normalised pattern text -> RegExp
+  const add = (raw) => {
+    const s = collapse(decodeEntities(raw)).toLowerCase();
+    if (!s || !/[^\s\u0001]/.test(s)) return;
+    // A disclosure caret is state, not label: "▸ RF disambiguate" is also
+    // "RF disambiguate" (most section titles get their caret from an expression).
+    const uncareted = s.replace(CARET_RE, "");
+    if (uncareted !== s) add(uncareted);
+    if (!s.includes(WILD)) {
+      exact.add(s);
+      return;
+    }
+    const literal = s.split(WILD).join(" ");
+    if (!MIN_LITERAL_WORD_RE.test(literal) || patterns.has(s)) return;
+    const body = s
+      .split(/\u0001+/)
+      .map((piece) => escapeRe(piece).replace(/ /g, " ?"))
+      .join(".*");
+    patterns.set(s, new RegExp(`^${body}$`, "su"));
+  };
+
+  for (const file of listSourceFiles(FRONTEND_SRC)) {
+    const text = fs.readFileSync(file, "utf8");
+    const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+    const visit = (node) => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+        add(node.text);
+      } else if (ts.isTemplateExpression(node)) {
+        add(node.head.text + node.templateSpans.map((span) => WILD + span.literal.text).join(""));
+      } else if (node.kind === ts.SyntaxKind.JsxText) {
+        add(node.getText());
+      } else if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+        add(flattenJsxChildren(ts, node.children));
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  return { exact, patterns };
+}
+
+// ---------------------------------------------------------------- guides
+
+function listGuides(docsRoot) {
+  const files = ["TUTORIAL.md", "TUTORIAL.ko.md"].filter((f) => fs.existsSync(path.join(docsRoot, f)));
+  const guidesDir = path.join(docsRoot, "docs", "guides");
+  if (fs.existsSync(guidesDir)) {
+    for (const name of fs.readdirSync(guidesDir).sort()) {
+      if (name.endsWith(".md")) files.push(`docs/guides/${name}`);
+    }
+  }
+  return files;
+}
+
+// Yields { line, text } for every bold span outside fenced code. A span may
+// wrap onto the next line of its paragraph (never across a blank line); its
+// line is the line it starts on.
+function* boldSpans(markdown) {
+  let fence = null;
+  const lines = markdown.split(/\r?\n/).map((line) => {
+    const opener = line.match(/^\s*(```+|~~~+)/);
+    if (fence) {
+      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length) fence = null;
+      return "";
+    }
+    if (opener) {
+      fence = opener[1];
+      return "";
+    }
+    return line;
+  });
+  const text = lines.join("\n");
+  const lineStarts = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") lineStarts.push(i + 1);
+  const lineOf = (index) => {
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (lineStarts[mid] <= index) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
+  for (const m of text.matchAll(/\*\*(?=\S)((?:(?!\n[ \t]*\n)[\s\S])+?)(?<=\S)\*\*/g)) {
+    yield { line: lineOf(m.index), text: m[1] };
+  }
+}
+
+function normaliseLabel(raw) {
+  return collapse(decodeEntities(raw.replace(/`/g, "").replace(/\\([\\`*_{}[\]()#+\-.!|<>])/g, "$1")));
+}
+
+const HANGUL_RE = /[ᄀ-ᇿ㄰-㆏가-힯]/;
+const NUMBER_RE = /^[−\-+±~≈]?\d[\d.,]*(?:\s*[−\-–]\s*\d[\d.,]*)?\s*[\p{L}°%/²³·µ]*$/u;
+const FILE_RE = /^\/|\.\w{2,4}$/;
+
+function skipReason(label) {
+  if (HANGUL_RE.test(label)) return "hangul";
+  if (label === "English" || label === "한국어") return "language line";
+  if (/[.:]$/.test(label)) return "lead-in";
+  if (/^\((Optional|선택)\)/.test(label)) return "optional lead-in";
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(label)) return "url";
+  if (NUMBER_RE.test(label)) return "number";
+  if (label.includes("=")) return "formula";
+  if (FILE_RE.test(label)) return "file";
+  return null;
+}
+
+// A guide-side part with its placeholders turned into wildcards, or null.
+function labelPattern(part) {
+  const marked = part
+    .replace(/"…"/g, WILD)
+    .replace(/…/g, WILD)
+    .replace(/\((?:N|\d+)\)/g, `(${WILD})`)
+    .replace(/(?<![\p{L}\p{N}])N(?![\p{L}\p{N}])/gu, WILD);
+  if (!marked.includes(WILD)) return null;
+  const body = marked
+    .toLowerCase()
+    .split(/\u0001+/)
+    .map(escapeRe)
+    .join(".*");
+  return new RegExp(`^${body}$`, "su");
+}
+
+function makeMatcher(corpus) {
+  const cache = new Map();
+  const allStrings = [...corpus.exact, ...corpus.patterns.keys()];
+  return (part) => {
+    const key = part.toLowerCase();
+    if (cache.has(key)) return cache.get(key);
+    let found = corpus.exact.has(key);
+    if (!found) {
+      for (const re of corpus.patterns.values()) {
+        if (re.test(key)) {
+          found = true;
+          break;
+        }
+      }
+    }
+    if (!found) {
+      const re = labelPattern(part);
+      if (re) {
+        const stripped = key.replace(/\u0001/g, "");
+        found = stripped === "" || allStrings.some((s) => re.test(s));
+      }
+    }
+    cache.set(key, found);
+    return found;
+  };
+}
+
+// ---------------------------------------------------------------- allowlist
+
+function loadAllowlist() {
+  let entries;
+  try {
+    entries = JSON.parse(fs.readFileSync(ALLOWLIST_PATH, "utf8")).entries;
+  } catch (err) {
+    return fail(`cannot read ${path.relative(REPO, ALLOWLIST_PATH)}: ${err.message}`);
+  }
+  if (!Array.isArray(entries)) fail('the allowlist must be an object with an "entries" array.');
+  const byKey = new Map();
+  for (const [i, e] of entries.entries()) {
+    const where = `allowlist entry ${i + 1}`;
+    if (!e || typeof e.file !== "string" || typeof e.label !== "string" || typeof e.reason !== "string") {
+      fail(`${where}: needs string fields "file", "label" and "reason".`);
+    }
+    if (!REASONS.has(e.reason)) fail(`${where} (${e.label}): reason must be one of ${[...REASONS].join(", ")}.`);
+    const extra = Object.keys(e).filter((k) => !["file", "label", "reason", "note"].includes(k));
+    if (extra.length) fail(`${where} (${e.label}): unknown field ${extra.join(", ")}.`);
+    if (e.reason === "temporary-real-mismatch" && typeof e.note !== "string") {
+      fail(`${where} (${e.label}): a temporary-real-mismatch entry needs a "note" with the label the UI shows.`);
+    }
+    const key = `${e.file}\u0000${e.label}`;
+    if (byKey.has(key)) fail(`${where}: duplicate of "${e.label}" in ${e.file}.`);
+    byKey.set(key, { ...e, used: 0 });
+  }
+  return byKey;
+}
+
+// ---------------------------------------------------------------- main
+
+function parseArgs(argv) {
+  let docsRoot = REPO;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--docs-root" && argv[i + 1]) docsRoot = path.resolve(argv[++i]);
+    else fail(`unknown argument ${argv[i]} (usage: check_guide_labels.mjs [--docs-root DIR])`);
+  }
+  return { docsRoot };
+}
+
+function main() {
+  const { docsRoot } = parseArgs(process.argv.slice(2));
+  const corpus = buildCorpus();
+  const isFound = makeMatcher(corpus);
+  const allowlist = loadAllowlist();
+  const guides = listGuides(docsRoot);
+  if (guides.length === 0) fail(`no guides found under ${docsRoot}.`);
+
+  const stats = { spans: 0, skipped: 0, parts: 0, found: 0, allowlisted: 0 };
+  const misses = [];
+  for (const file of guides) {
+    const markdown = fs.readFileSync(path.join(docsRoot, file), "utf8");
+    for (const span of boldSpans(markdown)) {
+      stats.spans++;
+      const label = normaliseLabel(span.text);
+      if (!label || skipReason(label)) {
+        stats.skipped++;
+        continue;
+      }
+      // A label that the UI renders whole (e.g. "Width (m, E–W)") is not split.
+      const parts = isFound(label) ? [label] : label.split(SPLIT_RE).map((p) => p.trim()).filter(Boolean);
+      for (const part of parts) {
+        stats.parts++;
+        if (isFound(part)) {
+          stats.found++;
+          continue;
+        }
+        const entry = allowlist.get(`${file}\u0000${part}`);
+        if (entry) {
+          entry.used++;
+          stats.allowlisted++;
+          continue;
+        }
+        misses.push({ file, line: span.line, part, label });
+      }
+    }
+  }
+
+  const stale = [...allowlist.values()].filter((e) => e.used === 0);
+  for (const m of misses) {
+    const whole = m.part === m.label ? "" : ` (in **${m.label}**)`;
+    console.log(`${m.file}:${m.line}: **${m.part}**${whole} not found in frontend/src`);
+  }
+  for (const e of stale) {
+    console.log(`scripts/guide_label_allowlist.json: stale entry "${e.label}" for ${e.file} (${e.reason}): no unmatched bold label uses it; remove it.`);
+  }
+  console.log(
+    `check_guide_labels: ${guides.length} guides, ${stats.spans} bold spans (${stats.skipped} skipped by rule), ` +
+      `${stats.parts} labels: ${stats.found} found in frontend/src, ${stats.allowlisted} allowlisted, ` +
+      `${misses.length} missing; ${stale.length} stale allowlist entries.`,
+  );
+  if (misses.length === 0 && stale.length === 0) return;
+  console.log(
+    [
+      "",
+      "A bold term in a guide is read as a UI label and must match text the UI renders",
+      "(case-insensitive, whole string; parts split on ' / ', ' → ', ' ▸ ', ' | ', ', ').",
+      "  - If the UI label changed or the guide has a typo: write the label exactly as the UI shows it.",
+      "  - If the bold term is not a UI label: un-bold it, or add it to scripts/guide_label_allowlist.json",
+      '    as { "file": "<guide>", "label": "<label as printed above>", "reason": "data" | "concept" | "glyph" }.',
+      "  - Remove stale allowlist entries.",
+    ].join("\n"),
+  );
+  process.exitCode = 1;
+}
+
+main();

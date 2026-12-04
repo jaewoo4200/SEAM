@@ -59,6 +59,10 @@ jobs:
       - name: Install
         run: npm ci
         working-directory: frontend
+      - name: Guide labels exist in the UI
+        # Needs typescript from frontend/node_modules (the step above); runs
+        # from the repo root. Allowlist: scripts/guide_label_allowlist.json.
+        run: node scripts/check_guide_labels.mjs
       - name: Typecheck + build
         run: npm run build
         working-directory: frontend
