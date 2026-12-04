@@ -225,68 +225,68 @@ export default function ResultExplorer() {
       {/* Tab gates: each part shows on its tab and on
           All; the action row is hidden where none of its buttons shows. */}
       <TabGate tabs={["links", "coverage", "data"]}>
-      <div className="panel-actions">
-        <TabGate tabs={["links"]}>
-        <button
-          className="primary"
-          disabled={!projectId || busy !== null}
-          onClick={() => void simulatePaths()}
-        >
-          {SIMULATE_PATHS_LABEL}
-        </button>
-        </TabGate>
-        <TabGate tabs={["coverage"]}>
-        <button
-          disabled={!projectId || busy !== null}
-          onClick={() => void simulateRadioMap()}
-          title="Compute a planar radio map (shown as a heatmap in the viewer)"
-        >
-          {SIMULATE_RADIO_MAP_LABEL}
-        </button>
-        </TabGate>
-        <TabGate tabs={["links"]}>
-        <button
-          disabled={!projectId || busy !== null}
-          onClick={() => void runBeamforming()}
-          title="MIMO beamforming gain (TX-MRT and both-ends SVD)"
-        >
-          Beamforming
-        </button>
-        </TabGate>
-        <TabGate tabs={["data"]}>
-        <PruneResultsButton
-          projectId={projectId}
-          disabled={!projectId || busy !== null}
-          onPruned={refreshAfterPrune}
-        />
-        </TabGate>
-      </div>
+        <div className="panel-actions">
+          <TabGate tabs={["links"]}>
+            <button
+              className="primary"
+              disabled={!projectId || busy !== null}
+              onClick={() => void simulatePaths()}
+            >
+              {SIMULATE_PATHS_LABEL}
+            </button>
+          </TabGate>
+          <TabGate tabs={["coverage"]}>
+            <button
+              disabled={!projectId || busy !== null}
+              onClick={() => void simulateRadioMap()}
+              title="Compute a planar radio map (shown as a heatmap in the viewer)"
+            >
+              {SIMULATE_RADIO_MAP_LABEL}
+            </button>
+          </TabGate>
+          <TabGate tabs={["links"]}>
+            <button
+              disabled={!projectId || busy !== null}
+              onClick={() => void runBeamforming()}
+              title="MIMO beamforming gain (TX-MRT and both-ends SVD)"
+            >
+              Beamforming
+            </button>
+          </TabGate>
+          <TabGate tabs={["data"]}>
+            <PruneResultsButton
+              projectId={projectId}
+              disabled={!projectId || busy !== null}
+              onPruned={refreshAfterPrune}
+            />
+          </TabGate>
+        </div>
       </TabGate>
 
       <TabGate tabs={["links"]}>
-      {(linkDevices.txs.length > 1 || linkDevices.rxs.length > 1) && (
-        // AODT-style per-link filter chips: toggle a TX/RX to hide its links.
-        <div className="link-chips">
-          <span className="overlay-toggles-label">Links:</span>
-          {[...linkDevices.txs, ...linkDevices.rxs].map((id) => {
-            const isTx = linkDevices.txs.includes(id);
-            const off = hiddenLinkDevices.includes(id);
-            return (
-              <button
-                key={id}
-                className={"link-chip" + (off ? " off" : "") + (isTx ? " tx" : " rx")}
-                title={(off ? "Show" : "Hide") + " links of " + id}
-                onClick={() => toggleLinkDevice(id)}
-              >
-                {id}
-              </button>
-            );
-          })}
-          <button className="link-chip" onClick={() => setHiddenLinkDevices([])}>
-            All
-          </button>
-        </div>
-      )}
+        {(linkDevices.txs.length > 1 || linkDevices.rxs.length > 1) && (
+          // AODT-style per-link filter chips: toggle a TX/RX to hide its links.
+          <div className="link-chips">
+            <span className="overlay-toggles-label">Links:</span>
+            {[...linkDevices.txs, ...linkDevices.rxs].map((id) => {
+              const isTx = linkDevices.txs.includes(id);
+              const off = hiddenLinkDevices.includes(id);
+              return (
+                <button
+                  key={id}
+                  className={"link-chip" + (off ? " off" : "") + (isTx ? " tx" : " rx")}
+                  title={(off ? "Show" : "Hide") + " links of " + id}
+                  onClick={() => toggleLinkDevice(id)}
+                >
+                  {id}
+                </button>
+              );
+            })}
+            <button className="link-chip" onClick={() => setHiddenLinkDevices([])}>
+              All
+            </button>
+          </div>
+        )}
       </TabGate>
       {showRow && (
         <div className="overlay-toggles">
@@ -372,157 +372,157 @@ export default function ResultExplorer() {
       )}
 
       <TabGate tabs={["links"]}>
-      {beamforming && showBeamforming && <BeamformingCard beamforming={beamforming} />}
+        {beamforming && showBeamforming && <BeamformingCard beamforming={beamforming} />}
       </TabGate>
       <TabGate tabs={["sensing"]}>
-      {sensing && showSensing && <SensingCard sensing={sensing} />}
+        {sensing && showSensing && <SensingCard sensing={sensing} />}
       </TabGate>
 
       <TabGate tabs={["links"]}>
-      {!pathResults ? (
-        <div className="empty-state">
-          No path results yet. Run a simulation — the mock backend works without Sionna or a GPU.
-        </div>
-      ) : (
-        <>
-          <div className="results-meta">
-            <span className="mono">{pathResults.result_id}</span>
-            {pathResults.frameLabel && ` · ${pathResults.frameLabel}`}{" "}
-            {pathResults.kind !== "playback" && <StaleChip kind={pathResults.kind} />} · backend{" "}
-            <span className="mono">{pathResults.backend}</span> · config{" "}
-            <span className="mono">{pathResults.simulation_config_id}</span>
-            {pathResults.created_at && <> · {new Date(pathResults.created_at).toLocaleString()}</>}
-            {" · "}
-            {pathResults.paths.length} path(s)
-            {visible.length !== pathResults.paths.length && (
-              <> · showing {visible.length}</>
-            )}
-            {radioMap && (
-              <>
-                {" "}
-                · radio map <span className="mono">{radioMap.result_id}</span>
-                {" · "}
-                {radioMapMetricLabel(radioMap.metric).title}
-              </>
-            )}
+        {!pathResults ? (
+          <div className="empty-state">
+            No path results yet. Run a simulation — the mock backend works without Sionna or a GPU.
           </div>
-          {radioMap && radioMap.serving_tx && (
+        ) : (
+          <>
             <div className="results-meta">
-              serving-TX association available ({radioMap.tx_ids.length} TX)
+              <span className="mono">{pathResults.result_id}</span>
+              {pathResults.frameLabel && ` · ${pathResults.frameLabel}`}{" "}
+              {pathResults.kind !== "playback" && <StaleChip kind={pathResults.kind} />} · backend{" "}
+              <span className="mono">{pathResults.backend}</span> · config{" "}
+              <span className="mono">{pathResults.simulation_config_id}</span>
+              {pathResults.created_at && <> · {new Date(pathResults.created_at).toLocaleString()}</>}
+              {" · "}
+              {pathResults.paths.length} path(s)
+              {visible.length !== pathResults.paths.length && (
+                <> · showing {visible.length}</>
+              )}
+              {radioMap && (
+                <>
+                  {" "}
+                  · radio map <span className="mono">{radioMap.result_id}</span>
+                  {" · "}
+                  {radioMapMetricLabel(radioMap.metric).title}
+                </>
+              )}
             </div>
-          )}
-          {pathResults.warnings.length > 0 && (
-            <div className="ai-note">
-              {pathResults.warnings.map((w, i) => (
-                <div key={i}>{w}</div>
+            {radioMap && radioMap.serving_tx && (
+              <div className="results-meta">
+                serving-TX association available ({radioMap.tx_ids.length} TX)
+              </div>
+            )}
+            {pathResults.warnings.length > 0 && (
+              <div className="ai-note">
+                {pathResults.warnings.map((w, i) => (
+                  <div key={i}>{w}</div>
+                ))}
+              </div>
+            )}
+
+            <ViewerControls range={range} />
+
+            <div className="chips">
+              <span
+                className={"chip clickable" + (filter === "all" ? " active" : "")}
+                onClick={() => setFilter("all")}
+              >
+                all ({pathResults.paths.length})
+              </span>
+              {presentTypes.map((t) => (
+                <span
+                  key={t}
+                  className={"chip clickable" + (filter === t ? " active" : "")}
+                  style={filter === t ? { borderColor: PATH_COLORS[t], color: PATH_COLORS[t] } : {}}
+                  onClick={() => setFilter(t)}
+                >
+                  {t} ({pathResults.paths.filter((p) => p.path_type === t).length})
+                </span>
               ))}
             </div>
-          )}
 
-          <ViewerControls range={range} />
+            <MaterialFilterChips
+              present={presentMaterials}
+              materialFilter={materialFilter}
+              toggle={toggleMaterialFilter}
+              clearAll={() => setMaterialFilter([])}
+              library={materials}
+            />
 
-          <div className="chips">
-            <span
-              className={"chip clickable" + (filter === "all" ? " active" : "")}
-              onClick={() => setFilter("all")}
-            >
-              all ({pathResults.paths.length})
-            </span>
-            {presentTypes.map((t) => (
-              <span
-                key={t}
-                className={"chip clickable" + (filter === t ? " active" : "")}
-                style={filter === t ? { borderColor: PATH_COLORS[t], color: PATH_COLORS[t] } : {}}
-                onClick={() => setFilter(t)}
-              >
-                {t} ({pathResults.paths.filter((p) => p.path_type === t).length})
-              </span>
-            ))}
-          </div>
-
-          <MaterialFilterChips
-            present={presentMaterials}
-            materialFilter={materialFilter}
-            toggle={toggleMaterialFilter}
-            clearAll={() => setMaterialFilter([])}
-            library={materials}
-          />
-
-          {visible.length === 0 && pathResults.paths.length > 0 ? (
-            // All paths hidden by the active filters: the table/scatter would
-            // silently vanish, so surface a recoverable empty state (F10).
-            <div className="empty-state filters-empty">
-              <div>All {pathResults.paths.length} paths hidden by current filters</div>
-              <button className="primary" style={{ marginTop: 8 }} onClick={resetFilters}>
-                Reset filters
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="panel-actions">
-                <button
-                  disabled={visible.length === 0}
-                  title="Download the currently filtered paths as CSV"
-                  onClick={() => exportFilteredPathsCsv(visible)}
-                >
-                  Export filtered CSV ({visible.length})
+            {visible.length === 0 && pathResults.paths.length > 0 ? (
+              // All paths hidden by the active filters: the table/scatter would
+              // silently vanish, so surface a recoverable empty state (F10).
+              <div className="empty-state filters-empty">
+                <div>All {pathResults.paths.length} paths hidden by current filters</div>
+                <button className="primary" style={{ marginTop: 8 }} onClick={resetFilters}>
+                  Reset filters
                 </button>
               </div>
-              <div className="table-scroll">
-                <table className="results-table">
-                  <thead>
-                    <tr>
-                      <th onClick={() => toggleSort("path_id")}>path{sortMark("path_id")}</th>
-                      <th onClick={() => toggleSort("path_type")}>type{sortMark("path_type")}</th>
-                      <th onClick={() => toggleSort("power_dbm")}>dBm{sortMark("power_dbm")}</th>
-                      <th onClick={() => toggleSort("delay_ns")}>ns{sortMark("delay_ns")}</th>
-                      <th onClick={() => toggleSort("interactions")}>#int{sortMark("interactions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sorted.map((p) => (
-                      <tr
-                        key={p.path_id}
-                        className={p.path_id === selectedPathId ? "selected" : ""}
-                        onClick={() => selectPath(p.path_id === selectedPathId ? null : p.path_id)}
-                      >
-                        <td className="mono">{p.path_id}</td>
-                        <td>
-                          <span className="path-type">
-                            <span
-                              className="dot"
-                              style={{ background: pathColor(p, colorBy, range) }}
-                              title={colorBy === "depth" ? `depth ${pathDepth(p)}` : undefined}
-                            />
-                            {p.path_type}
-                          </span>
-                        </td>
-                        <td className="mono">{p.power_dbm.toFixed(1)}</td>
-                        <td className="mono">{p.delay_ns.toFixed(1)}</td>
-                        <td className="mono">{p.interactions.length}</td>
+            ) : (
+              <>
+                <div className="panel-actions">
+                  <button
+                    disabled={visible.length === 0}
+                    title="Download the currently filtered paths as CSV"
+                    onClick={() => exportFilteredPathsCsv(visible)}
+                  >
+                    Export filtered CSV ({visible.length})
+                  </button>
+                </div>
+                <div className="table-scroll">
+                  <table className="results-table">
+                    <thead>
+                      <tr>
+                        <th onClick={() => toggleSort("path_id")}>path{sortMark("path_id")}</th>
+                        <th onClick={() => toggleSort("path_type")}>type{sortMark("path_type")}</th>
+                        <th onClick={() => toggleSort("power_dbm")}>dBm{sortMark("power_dbm")}</th>
+                        <th onClick={() => toggleSort("delay_ns")}>ns{sortMark("delay_ns")}</th>
+                        <th onClick={() => toggleSort("interactions")}>#int{sortMark("interactions")}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {sorted.map((p) => (
+                        <tr
+                          key={p.path_id}
+                          className={p.path_id === selectedPathId ? "selected" : ""}
+                          onClick={() => selectPath(p.path_id === selectedPathId ? null : p.path_id)}
+                        >
+                          <td className="mono">{p.path_id}</td>
+                          <td>
+                            <span className="path-type">
+                              <span
+                                className="dot"
+                                style={{ background: pathColor(p, colorBy, range) }}
+                                title={colorBy === "depth" ? `depth ${pathDepth(p)}` : undefined}
+                              />
+                              {p.path_type}
+                            </span>
+                          </td>
+                          <td className="mono">{p.power_dbm.toFixed(1)}</td>
+                          <td className="mono">{p.delay_ns.toFixed(1)}</td>
+                          <td className="mono">{p.interactions.length}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-              {selectedPath && <PathDetail path={selectedPath} />}
+                {selectedPath && <PathDetail path={selectedPath} />}
 
-              {visible.length > 0 && (
-                <DelayPowerScatter
-                  paths={visible}
-                  selectedPathId={selectedPathId}
-                  onSelect={(id) => selectPath(id)}
-                />
-              )}
+                {visible.length > 0 && (
+                  <DelayPowerScatter
+                    paths={visible}
+                    selectedPathId={selectedPathId}
+                    onSelect={(id) => selectPath(id)}
+                  />
+                )}
 
-              <Collapsible title="AoA / AoD">
-                <AngularPlot paths={visible} />
-              </Collapsible>
-            </>
-          )}
-        </>
-      )}
+                <Collapsible title="AoA / AoD">
+                  <AngularPlot paths={visible} />
+                </Collapsible>
+              </>
+            )}
+          </>
+        )}
       </TabGate>
 
       <TabGate tabs={["coverage"]}>
