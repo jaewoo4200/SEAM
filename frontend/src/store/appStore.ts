@@ -102,9 +102,16 @@ import { CONFIG_PRESETS } from "../configPresets";
 import type { ConfigPresetId } from "../configPresets";
 import { clampRect, clearPanelLayout, loadPanelLayout, savePanelLayout } from "../panelLayout";
 import type { DockTarget, FloatRect, PanelLayout } from "../panelLayout";
+import { loadUiPrefs, saveResultsTab, saveUiLevel, tabsForLevel } from "../uiPrefs";
+import type { ResultsTab, UiLevel } from "../uiPrefs";
 
 // Loaded once at store creation; normalization guards stale localStorage.
 const initialPanelLayout = loadPanelLayout();
+// Decided once per browser, before App renders and before any stw.* key is
+// written this load (usePanelSize writes stw.panelWidths in its mount effect):
+// a browser that has opened SEAM Studio before starts Advanced, a fresh
+// profile Basic (UI overhaul, blueprint 1.1).
+const initialUiPrefs = loadUiPrefs();
 
 // localStorage key: id of the last successfully-opened project, reopened on
 // next launch (falls back to Sample Demo when it no longer exists).
@@ -493,6 +500,21 @@ export interface AppState {
   // --- dockable panel layout (attach/detach, photo-editor style) ---
   panelLayout: PanelLayout;
   panelZ: string[];
+
+  // --- interface level and Results tab (per viewer, localStorage only) ---
+  /** The browser held no SEAM key at this load (read-only; project order). */
+  uiFresh: boolean;
+  uiLevel: UiLevel;
+  /** View state only: never touches a config, the scene or a request. On
+   *  Basic, a selected Sensing tab moves to Links. */
+  setUiLevel: (level: UiLevel) => void;
+  resultsTab: ResultsTab;
+  /** Ignores a tab the current level does not offer. */
+  setResultsTab: (tab: ResultsTab) => void;
+  /** Advanced groups the user revealed in Basic: session only, never
+   *  persisted, not reset per project. */
+  revealed: Record<string, true>;
+  toggleReveal: (groupId: string) => void;
 
   // --- live sync + AI screenshot groundwork ---
   liveMode: boolean;
@@ -1799,6 +1821,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     panelLayout: initialPanelLayout.layout,
     panelZ: initialPanelLayout.z,
 
+    uiFresh: initialUiPrefs.fresh,
+    uiLevel: initialUiPrefs.uiLevel,
+    resultsTab: initialUiPrefs.resultsTab,
+    revealed: {},
+
     liveMode: false,
     lastViewportShot: null,
     sendScreenshot: false,
@@ -2361,6 +2388,33 @@ export const useAppStore = create<AppState>()((set, get) => {
     resetPanelLayout: () => {
       const fresh = clearPanelLayout();
       set({ panelLayout: fresh.layout, panelZ: fresh.z });
+    },
+
+    // ------------------------------------------- interface level and tab
+
+    setUiLevel: (level) => {
+      const tab = get().resultsTab;
+      const nextTab: ResultsTab = level === "basic" && tab === "sensing" ? "links" : tab;
+      set(nextTab === tab ? { uiLevel: level } : { uiLevel: level, resultsTab: nextTab });
+      saveUiLevel(level);
+      if (nextTab !== tab) saveResultsTab(nextTab);
+    },
+
+    setResultsTab: (tab) => {
+      if (!tabsForLevel(get().uiLevel).includes(tab)) return;
+      set({ resultsTab: tab });
+      saveResultsTab(tab);
+    },
+
+    toggleReveal: (groupId) => {
+      const current = get().revealed;
+      if (current[groupId]) {
+        const rest: Record<string, true> = {};
+        for (const id of Object.keys(current)) if (id !== groupId) rest[id] = true;
+        set({ revealed: rest });
+      } else {
+        set({ revealed: { ...current, [groupId]: true } });
+      }
     },
 
     selectPrim: (primId, additive = false) => {
