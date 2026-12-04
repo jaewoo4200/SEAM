@@ -57,9 +57,21 @@ def create_project(body: ProjectCreateRequest) -> ProjectInfo:
     — this is how a pip install gets its first project without shipping
     binary assets. Pass ``project_id`` (e.g. ``sample_demo_v2``) to create a
     fresh demo next to an existing one.
+
+    ``template="starter"`` generates the Starter (1 TX · 1 RX): the same
+    geometry with only ``tx_001``, ``rx_001``, the car and the ``default``
+    config, and every mesh prim given an RF material, so a first solve shows
+    one link. Its default ``project_id`` is ``starter``.
     """
     store = deps.get_store()
     try:
+        if body.template == "starter":
+            from seam_studio.services.demo_project import STARTER_ID, create_starter_project
+
+            project_dir = create_starter_project(
+                store, project_id=body.project_id or STARTER_ID, name=body.name
+            )
+            return store.info(project_dir)
         if body.template == "demo":
             # Lazy import: the generator pulls in trimesh mesh building, which
             # plain project CRUD never needs.

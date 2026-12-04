@@ -30,6 +30,7 @@ import logging
 import os
 import shutil
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -436,12 +437,16 @@ def create_demo_project(
     store: ProjectStore,
     project_id: str = PROJECT_ID,
     name: str = SCENE_NAME,
+    *,
+    scene_builder: Callable[..., Scene] = build_scene,
 ) -> Path:
     """Materialize the demo project through the store's own conventions.
 
     ``store.create_project`` scaffolds the canonical folder (suffix, default
     library, provenance); this fills it with the generated GLB, scene, and
     mapping. Raises ValueError if ``project_id`` already exists.
+    ``scene_builder`` (called as ``scene_builder(scene_id=..., name=...)``)
+    lets the Starter template reuse these steps; the default is the Sample Demo.
     """
     info = store.create_project(name=name, project_id=project_id)
     project_dir = Path(info.path)
@@ -450,7 +455,7 @@ def create_demo_project(
 
     export_glb(build_meshes(), project_dir / GLB_URI)
 
-    scene = build_scene(scene_id=project_id, name=name)
+    scene = scene_builder(scene_id=project_id, name=name)
     # First content of a new project: no undo step back to the empty scaffold.
     store.save_scene(project_id, scene, record_history=False)
     ProjectStore.save_materials_to_dir(project_dir, load_default_library())
@@ -616,3 +621,78 @@ def seed_default_checkout_projects() -> list[str]:
     except Exception:  # noqa: BLE001 - never block startup
         logger.warning("example project seeding failed", exc_info=True)
         return []
+
+
+# ---------------------------------------------------------- Starter template
+
+# A first-run scene for beginners: the Sample Demo's geometry and material
+# library with one TX, one RX, the car and the default config. Built from the
+# Sample Demo at call time, so the Sample Demo itself never changes.
+STARTER_ID = "starter"
+STARTER_NAME = "Starter (1 TX · 1 RX)"
+STARTER_DEVICE_IDS = ("tx_001", "rx_001")
+STARTER_ACTOR_IDS = ("car_001",)
+STARTER_CONFIG_IDS = ("default",)
+
+# prim id -> library material id, for the six mesh prims the Sample Demo leaves
+# unassigned. Without them a Sionna solve skips both buildings and the tree
+# ("has no RF material assigned") and rays pass through them. Starter only.
+STARTER_MATERIALS: dict[str, str] = {
+    "/buildings/b01/walls": "itu_concrete",
+    "/buildings/b01/window_01": "itu_glass",
+    "/buildings/b01/window_02": "itu_glass",
+    "/buildings/b02/walls": "itu_concrete",
+    "/vegetation/tree_01/trunk": "itu_wood",
+    "/vegetation/tree_01/canopy": "vegetation_custom",
+}
+
+
+def _starter_binding(material_id: str) -> RFBinding:
+    # Same trust level as the demo's /terrain/ground binding.
+    return RFBinding(
+        material_id=material_id,
+        assignment_status="user_confirmed",
+        assignment_sources=["user"],
+        confidence=1.0,
+    )
+
+
+def build_starter_scene(scene_id: str = STARTER_ID, name: str = STARTER_NAME) -> Scene:
+    """The Sample Demo filtered to one TX, one RX, the car and the default
+    config, with STARTER_MATERIALS assigned (status user_confirmed, sources
+    ["user"], confidence 1.0). Ground and road bindings are kept as in the
+    demo. Raises RuntimeError if a STARTER_MATERIALS prim is not in the demo."""
+    demo = build_scene(scene_id=scene_id, name=name)
+    missing = sorted(set(STARTER_MATERIALS) - {p.id for p in demo.prims})
+    if missing:
+        raise RuntimeError(f"starter material prims missing from the demo scene: {missing}")
+    prims = [
+        prim.model_copy(update={"rf": _starter_binding(STARTER_MATERIALS[prim.id])})
+        if prim.id in STARTER_MATERIALS
+        else prim
+        for prim in demo.prims
+    ]
+    return demo.model_copy(
+        update={
+            "prims": prims,
+            "devices": [d for d in demo.devices if d.id in STARTER_DEVICE_IDS],
+            "actors": [a for a in demo.actors if a.id in STARTER_ACTOR_IDS],
+            "simulation_configs": [
+                c for c in demo.simulation_configs if c.id in STARTER_CONFIG_IDS
+            ],
+        }
+    )
+
+
+def create_starter_project(
+    store: ProjectStore,
+    project_id: str = STARTER_ID,
+    name: str = STARTER_NAME,
+) -> Path:
+    """create_demo_project's steps with build_starter_scene: same GLB and
+    material library; the object map's rf_material_id follows the Starter
+    bindings; provenance created_by ends with '(demo template)'. Raises
+    ValueError if ``project_id`` already exists."""
+    return create_demo_project(
+        store, project_id=project_id, name=name, scene_builder=build_starter_scene
+    )
