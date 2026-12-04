@@ -8,6 +8,10 @@
 //        reads TUTORIAL*.md and docs/guides/*.md under DIR instead of the
 //        repo (the frontend corpus and the allowlist stay the repo's); used to
 //        try the check on a scratch copy of the guides.
+//   node scripts/check_guide_labels.mjs docs/guides/x.md [...]
+//        checks only these guides (paths under the docs root).
+// Stale allowlist entries are judged only for the guides a run reads; the
+// full run on the repo also flags entries whose guide no longer exists.
 //
 // Guides: TUTORIAL.md, TUTORIAL.ko.md, docs/guides/*.md (EN and KO).
 // Candidates: **...** spans outside fenced code; backticks removed, HTML
@@ -376,21 +380,35 @@ function loadAllowlist() {
 
 // ---------------------------------------------------------------- main
 
+const USAGE = "usage: check_guide_labels.mjs [--docs-root DIR] [GUIDE.md ...]";
+
 function parseArgs(argv) {
   let docsRoot = REPO;
+  const paths = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--docs-root" && argv[i + 1]) docsRoot = path.resolve(argv[++i]);
-    else fail(`unknown argument ${argv[i]} (usage: check_guide_labels.mjs [--docs-root DIR])`);
+    else if (argv[i].endsWith(".md") && !argv[i].startsWith("-")) paths.push(argv[i]);
+    else fail(`unknown argument ${argv[i]} (${USAGE})`);
   }
-  return { docsRoot };
+  // Guide paths are resolved against the current directory and keyed by their
+  // path under the docs root, as the allowlist names them.
+  const guides = paths.map((p) => {
+    const abs = path.resolve(p);
+    const rel = path.relative(docsRoot, abs);
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) fail(`${p} is not under the docs root ${docsRoot}.`);
+    if (!fs.existsSync(abs)) fail(`${p} does not exist.`);
+    return rel.split(path.sep).join("/");
+  });
+  return { docsRoot, guides };
 }
 
 function main() {
-  const { docsRoot } = parseArgs(process.argv.slice(2));
+  const args = parseArgs(process.argv.slice(2));
+  const { docsRoot } = args;
   const corpus = buildCorpus();
   const isFound = makeMatcher(corpus);
   const allowlist = loadAllowlist();
-  const guides = listGuides(docsRoot);
+  const guides = args.guides.length ? args.guides : listGuides(docsRoot);
   if (guides.length === 0) fail(`no guides found under ${docsRoot}.`);
 
   const stats = { spans: 0, skipped: 0, parts: 0, found: 0, allowlisted: 0 };
@@ -425,13 +443,19 @@ function main() {
     }
   }
 
-  const stale = [...allowlist.values()].filter((e) => e.used === 0);
+  // Only entries of guides this run read are judged stale; a run on a subset
+  // (guide paths, or a --docs-root copy) says nothing about other guides. The
+  // full run on the repo also flags entries whose guide no longer exists.
+  const scanned = new Set(guides);
+  const fullRepoRun = docsRoot === REPO && args.guides.length === 0;
+  const stale = [...allowlist.values()].filter((e) => e.used === 0 && (fullRepoRun || scanned.has(e.file)));
   for (const m of misses) {
     const whole = m.part === m.label ? "" : ` (in **${m.label}**)`;
     console.log(`${m.file}:${m.line}: **${m.part}**${whole} not found in frontend/src`);
   }
   for (const e of stale) {
-    console.log(`scripts/guide_label_allowlist.json: stale entry "${e.label}" for ${e.file} (${e.reason}): no unmatched bold label uses it; remove it.`);
+    const why = scanned.has(e.file) ? "no unmatched bold label uses it" : "that guide does not exist";
+    console.log(`scripts/guide_label_allowlist.json: stale entry "${e.label}" for ${e.file} (${e.reason}): ${why}; remove it.`);
   }
   console.log(
     `check_guide_labels: ${guides.length} guides, ${stats.spans} bold spans (${stats.skipped} skipped by rule), ` +
