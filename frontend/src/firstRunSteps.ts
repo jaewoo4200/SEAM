@@ -57,13 +57,20 @@ export type LiveTickState = Pick<
 >;
 
 /** Steps that the current store state shows as done (the event-only steps
- *  material, motion and import never appear here). */
-export function liveTicks(s: LiveTickState): FirstRunStepId[] {
+ *  material, motion and import never appear here). A result for which
+ *  `isRestored` is true (loaded from disk when a project opened, or by Run
+ *  history Load) ticks nothing: only a solve that finishes in this browser
+ *  ticks paths, radio and channel (blueprint 8.2 D3). */
+export function liveTicks(
+  s: LiveTickState,
+  isRestored: (result: object) => boolean = () => false,
+): FirstRunStepId[] {
   const out: FirstRunStepId[] = [];
+  const solved = (r: object | null) => r !== null && !isRestored(r);
   if (s.selection.length > 0 || s.selectedDeviceId || s.selectedActorId) out.push("select");
-  if (s.pathResults !== null) out.push("paths");
-  if (s.radioMap !== null) out.push("radio");
-  if (s.channelResult !== null) out.push("channel");
+  if (solved(s.pathResults)) out.push("paths");
+  if (solved(s.radioMap)) out.push("radio");
+  if (solved(s.channelResult)) out.push("channel");
   return out;
 }
 

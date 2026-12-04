@@ -1019,7 +1019,19 @@ export interface AppState {
  * later listener in the middle of the outer notification, so an (s, prev)
  * subscriber would see the latch before the change that caused it, and the
  * latch twice. Here every listener gets the change, then the latch, once each.
+ *
+ * Results loaded from disk (openProject, also at first load, and Run history
+ * Load) are marked with `restoredResult` and tick nothing: only a solve that
+ * finishes in this browser ticks paths, radio and channel (blueprint 8.2 D3).
  */
+const restoredResults = new WeakSet<object>();
+
+/** Marks a result loaded from disk, so the checklist latch ignores it. */
+function restoredResult<T extends object>(result: T): T {
+  restoredResults.add(result);
+  return result;
+}
+
 function firstRunLatch(config: StateCreator<AppState>): StateCreator<AppState> {
   return (set, get, api) => {
     const latch = () => {
@@ -1027,7 +1039,7 @@ function firstRunLatch(config: StateCreator<AppState>): StateCreator<AppState> {
       // `set` may run while the creator builds the state (no actions yet).
       if (!s?.firstRun || s.firstRun.done.length >= FIRST_RUN_STEP_IDS.length) return;
       // noteFirstRun ignores a step already done, so this stops after one round.
-      for (const id of liveTicks(s)) get().noteFirstRun(id);
+      for (const id of liveTicks(s, (r) => restoredResults.has(r))) get().noteFirstRun(id);
     };
     const setThenLatch: typeof set = (...args: Parameters<typeof set>) => {
       set(...args);
@@ -2189,14 +2201,14 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
         const has = (kind: ResultSetRef["kind"]) => scene.result_sets.some((r) => r.kind === kind);
         if (has("paths")) {
           try {
-            set({ pathResults: await api.getPathResults(projectId) });
+            set({ pathResults: restoredResult(await api.getPathResults(projectId)) });
           } catch (err) {
             if (!(err instanceof ApiError && (err.status === 404 || err.status === 501))) throw err;
           }
         }
         if (has("radio_map")) {
           try {
-            set({ radioMap: await api.getRadioMap(projectId) });
+            set({ radioMap: restoredResult(await api.getRadioMap(projectId)) });
           } catch {
             // radio maps are a nice-to-have; ignore silently
           }
@@ -2221,7 +2233,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
         // with what the user last analyzed instead of empty.
         if (has("channel")) {
           try {
-            set({ channelResult: await api.getChannelResult(projectId) });
+            set({ channelResult: restoredResult(await api.getChannelResult(projectId)) });
           } catch {
             // result file missing; ignore silently
           }
@@ -2774,11 +2786,11 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
       if (!pid) return;
       await run(`Loading ${ref.label ?? ref.result_id}…`, async () => {
         if (ref.kind === "radio_map") {
-          const result = await api.getRadioMap(pid, ref.result_id);
+          const result = restoredResult(await api.getRadioMap(pid, ref.result_id));
           set({ radioMap: result, showRadioMap: true, ...resultsMode() });
           stampResult("radio_map");
         } else if (ref.kind === "paths") {
-          const result = await api.getPathResults(pid, ref.result_id);
+          const result = restoredResult(await api.getPathResults(pid, ref.result_id));
           if (get().projectId !== pid) return;
           set({
             pathResults: result,
@@ -2798,7 +2810,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
           set({ meshRadioMap: result, showMeshRadioMap: true, ...resultsMode() });
           stampResult("mesh_radio_map");
         } else if (ref.kind === "channel") {
-          const result = await api.getChannelResult(pid, ref.result_id);
+          const result = restoredResult(await api.getChannelResult(pid, ref.result_id));
           set({ channelResult: result, ...resultsMode() });
           stampResult("channel");
         } else if (ref.kind === "playback") {

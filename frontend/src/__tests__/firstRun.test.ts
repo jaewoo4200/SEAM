@@ -241,6 +241,134 @@ test("a failed scenario run does not tick motion", async () => {
   assert.equal(state().firstRun.done.includes("motion"), false);
 });
 
+// --------------------- solve steps tick from solves, not restored results (D3)
+
+test("liveTicks skips results the predicate calls restored", () => {
+  const paths = {};
+  const radio = {};
+  const channel = {};
+  const s = {
+    selection: [],
+    selectedDeviceId: null,
+    selectedActorId: null,
+    pathResults: paths,
+    radioMap: radio,
+    channelResult: channel,
+  } as unknown as LiveTickState;
+  assert.deepEqual(liveTicks(s, (r) => r === paths || r === channel), ["radio"]);
+  assert.deepEqual(liveTicks(s, () => false), ["paths", "radio", "channel"]);
+});
+
+const STORED_PATHS = {
+  result_id: "paths_stored",
+  kind: "paths",
+  backend: "mock",
+  simulation_config_id: "default",
+  created_at: null,
+  warnings: [],
+  metadata: {},
+  paths: [],
+};
+const STORED_RADIO = { result_id: "rm_stored", backend: "mock", warnings: [] };
+const STORED_CHANNEL = { result_id: "ch_stored", links: [] };
+
+/** openProject starts a 45 s AI-status refresh interval; unref it so the
+ *  test process can exit (each test file runs in its own process). */
+function unrefIntervals(): void {
+  const g = globalThis as unknown as { setInterval: typeof setInterval; __unrefPatched?: true };
+  if (g.__unrefPatched) return;
+  const original = g.setInterval;
+  g.setInterval = ((fn: () => void, ms?: number) => {
+    const t = original(fn, ms);
+    (t as unknown as { unref?: () => void }).unref?.();
+    return t;
+  }) as typeof setInterval;
+  g.__unrefPatched = true;
+}
+
+/** A project "q" whose scene lists stored paths, radio-map and channel
+ *  results; every GET the open makes is answered. With `solves`, a paths
+ *  solve is answered too (without it, an auto rerun the open may start fails
+ *  quietly, so the open alone is what the test sees). */
+function arrangeStoredProject(solves = false) {
+  unrefIntervals();
+  // Results of an earlier test would latch on the next set(); start clean.
+  if (!solves) useAppStore.setState({ pathResults: null, radioMap: null, channelResult: null });
+  const sceneQ = {
+    ...scene([dev("tx_001"), dev("rx_001")]),
+    result_sets: [
+      { kind: "paths", result_id: "paths_stored" },
+      { kind: "radio_map", result_id: "rm_stored" },
+      { kind: "channel", result_id: "ch_stored" },
+    ],
+  };
+  return stubResponses([
+    { method: "GET", match: /\/projects\/q\/scene$/, body: sceneQ },
+    { method: "GET", match: "/projects/q/rf/materials", body: { materials: [] } },
+    { method: "GET", match: "/projects/q/results/paths", body: STORED_PATHS },
+    { method: "GET", match: "/projects/q/results/radio-map", body: STORED_RADIO },
+    { method: "GET", match: "/projects/q/results/channel", body: STORED_CHANNEL },
+    ...(solves
+      ? [{ method: "POST", match: "/projects/q/simulate/paths", body: { ...STORED_PATHS, result_id: "paths_new" } }]
+      : []),
+    { method: "GET", match: "/projects/q/sensors", status: 404, body: { detail: "no sensor data" } },
+    { method: "GET", match: /\/projects\/q\/scene\/history$/, body: { depth: 0, redo_depth: 0 } },
+  ]);
+}
+
+test("results restored by openProject tick no step; a later paths solve does (D3)", async () => {
+  arrangeStoredProject();
+  resetFirstRun();
+  useAppStore.setState({ busy: null, error: null });
+  await state().openProject("q");
+  assert.equal(state().projectId, "q");
+  assert.equal(state().pathResults?.result_id, "paths_stored", "the stored paths were restored");
+  assert.equal(state().radioMap?.result_id, "rm_stored");
+  assert.equal(state().channelResult?.result_id, "ch_stored");
+  assert.deepEqual(state().firstRun.done, [], "restored results tick nothing");
+
+  // A later unrelated change does not latch the restored results either.
+  useAppStore.setState({ notice: "x" });
+  assert.deepEqual(state().firstRun.done, []);
+
+  arrangeStoredProject(true);
+  useAppStore.setState({ autoPaths: false });
+  await state().simulatePaths();
+  assert.equal(state().error, null);
+  assert.equal(state().pathResults?.result_id, "paths_new");
+  assert.deepEqual(state().firstRun.done, ["paths"], "a solve in this browser ticks paths");
+});
+
+test("an automatic paths rerun ticks paths (D3)", async () => {
+  arrangeStoredProject();
+  resetFirstRun();
+  useAppStore.setState({ busy: null, error: null });
+  await state().openProject("q");
+  assert.deepEqual(state().firstRun.done, []);
+  arrangeStoredProject(true);
+  useAppStore.setState({ autoPaths: true });
+  await state().simulatePaths(true);
+  assert.equal(state().pathResults?.result_id, "paths_new", "the auto rerun's result arrived");
+  assert.ok(state().firstRun.done.includes("paths"));
+});
+
+test("Run history Load of a stored result does not tick (not a solve) (D3)", async () => {
+  arrangeStoredProject();
+  resetFirstRun();
+  useAppStore.setState({ projectId: "q", busy: null, error: null, pathResults: null });
+  await state().activateResult({ kind: "paths", result_id: "paths_stored" } as never);
+  assert.equal(state().pathResults?.result_id, "paths_stored");
+  assert.deepEqual(state().firstRun.done, []);
+});
+
+test("opening a project never unticks a latched step (D3)", async () => {
+  arrangeStoredProject();
+  resetFirstRun({ done: ["paths", "radio"] });
+  useAppStore.setState({ busy: null, error: null });
+  await state().openProject("q");
+  assert.deepEqual(state().firstRun.done, ["paths", "radio"]);
+});
+
 test("a user-confirmed material assignment ticks material", async () => {
   useAppStore.setState({
     projectId: "p",
