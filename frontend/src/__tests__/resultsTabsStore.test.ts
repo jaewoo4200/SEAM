@@ -174,6 +174,26 @@ test("an auto rerun does not change mode or tab", async () => {
   assert.equal(state().resultsTab, "coverage");
 });
 
+test("an auto radio-map rerun does not change mode or tab, nor write the tab", async () => {
+  arrange("basic", "links", "visual");
+  useAppStore.setState({ radioMap: null, autoPaths: false, autoBeamforming: false, autoChannel: false, autoRadioMap: false });
+  try {
+    // Arming Auto update recomputes through the debounced auto path (autoRun).
+    state().setAuto("radioMap", true);
+    const deadline = Date.now() + 5000;
+    while ((state().radioMap?.result_id !== "rm_1" || state().busy !== null) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(state().radioMap?.result_id, "rm_1", "the auto rerun ran and its result arrived");
+    assert.equal(state().error, null);
+    assert.equal(state().mode, "visual");
+    assert.equal(state().resultsTab, "links");
+    assert.equal(localStorage.getItem(RESULTS_TAB_KEY), null, "an auto rerun never writes the tab");
+  } finally {
+    state().setAuto("radioMap", false);
+  }
+});
+
 test("activateResult does not change the tab", async () => {
   arrange("advanced", "coverage", "visual");
   await state().activateResult({ kind: "paths", result_id: "paths_1" } as never);
