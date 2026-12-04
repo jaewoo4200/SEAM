@@ -9,7 +9,7 @@
  * Mounted first in the Results tab panel behind `MotionGate`: the Motion tab
  * in both levels, and All only in Basic (Advanced + All stays v0.1.19).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAppStore } from "../store/appStore";
 import { NumericInput } from "./common";
@@ -33,6 +33,7 @@ import {
 import { motionTimingLine } from "../utils/levelCopy";
 import { ownerFromState } from "../utils/viewportOwner";
 import { rememberMotionChoices, rememberedMotionChoices } from "../utils/motionChoices";
+import type { MotionChoices } from "../utils/motionChoices";
 import { samplesForUe, trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
 
 /** Shown on the Motion tab, and on All in Basic only. */
@@ -58,16 +59,29 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
   const disabled = busy !== null;
 
   // Rows the user unticked (a new row starts ticked), Num frames and an
-  // edited dt. Kept per project for the session (utils/motionChoices): App
-  // unmounts the card on every switch to another mode tab.
-  const [saved] = useState(() => rememberedMotionChoices(projectId));
-  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(() => saved?.unchecked ?? new Set(initialUnchecked));
-  const [numFrames, setNumFrames] = useState(saved?.numFrames ?? DEFAULT_NUM_FRAMES);
-  // null until the user edits dt: then dt follows the longest pass.
-  const [dtEdited, setDtEdited] = useState<number | null>(saved?.dtEdited ?? null);
-  useEffect(() => {
-    rememberMotionChoices(projectId, { unchecked, numFrames, dtEdited });
-  }, [projectId, unchecked, numFrames, dtEdited]);
+  // edited dt (null until the user edits dt: then dt follows the longest
+  // pass). Kept per project for the session (utils/motionChoices): App
+  // unmounts the card on every switch to another mode tab. Every change is
+  // recorded as it is made; `latest` lets changes in one tick build on each
+  // other.
+  const [choices, setChoices] = useState<MotionChoices>(
+    () =>
+      rememberedMotionChoices(projectId) ?? {
+        unchecked: new Set(initialUnchecked),
+        numFrames: DEFAULT_NUM_FRAMES,
+        dtEdited: null,
+      },
+  );
+  const latest = useRef(choices);
+  const choose = (patch: Partial<MotionChoices>) => {
+    const next = { ...latest.current, ...patch };
+    latest.current = next;
+    rememberMotionChoices(projectId, next);
+    setChoices(next);
+  };
+  const { unchecked, numFrames, dtEdited } = choices;
+  const setNumFrames = (v: number) => choose({ numFrames: v });
+  const setDtEdited = (v: number) => choose({ dtEdited: v });
   const frames = Math.round(clampNum(numFrames, 1, 500, DEFAULT_NUM_FRAMES));
   const dt = motionDt(dtEdited, scene, frames);
 
@@ -89,13 +103,12 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
   const headingRef = useRef<HTMLHeadingElement>(null);
   const beforeClear = () => focusAfterClear(runRef.current, headingRef.current);
 
-  const toggle = (id: string, on: boolean) =>
-    setUnchecked((prev) => {
-      const next = new Set(prev);
-      if (on) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(latest.current.unchecked);
+    if (on) next.delete(id);
+    else next.add(id);
+    choose({ unchecked: next });
+  };
 
   const run = () => {
     if (plan.kind === "scenario") void simulateScenario(plan.args);
