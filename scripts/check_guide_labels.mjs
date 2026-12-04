@@ -14,11 +14,13 @@
 // full run on the repo also flags entries whose guide no longer exists.
 //
 // Guides: TUTORIAL.md, TUTORIAL.ko.md, docs/guides/*.md (EN and KO).
-// Candidates: **...** spans outside fenced code; backticks removed, HTML
+// Candidates: **...** spans outside fenced code and outside inline code spans
+// that hold "**" (`**x**` written literally); backticks removed, HTML
 // entities decoded, whitespace collapsed. A span is split on " / ", " → ",
 // " ▸ ", " | " and ", " and every part is checked on its own.
 // Skipped by rule (never a UI label): contains Hangul; "English" / "한국어";
-// ends with "." or ":" (paragraph lead-ins, "Level: Basic."); starts with
+// ends with "." or ":" (paragraph lead-ins, "Level: Basic.") unless it ends
+// in a word + "..." (read as the UI's "…"); starts with
 // "(Optional)" / "(선택)"; a URL; a number with or without unit; contains "=";
 // a file name or path.
 // Placeholders in a guide label match any text: "(N)", "(<digits>)", the word
@@ -195,20 +197,21 @@ function isMachineString(ts, node) {
 
 function buildCorpus() {
   const ts = loadTypeScript();
-  const exact = new Set();
+  const exact = new Map(); // lower-cased string -> as the UI writes it
   const patterns = new Map(); // normalised pattern text -> RegExp
   const add = (raw) => {
     // A wildcard at either end (a `${x}` that opens or closes a template, an
     // expression or element before or after JSX text) is dropped: it would
     // otherwise let "Actions ▾{menu}" vouch for "Actions ▾ → anything".
-    const s = collapse(decodeEntities(raw)).toLowerCase().replace(EDGE_WILD_RE, "");
+    const shown = collapse(decodeEntities(raw)).replace(EDGE_WILD_RE, "");
+    const s = shown.toLowerCase();
     if (!s) return;
     // A disclosure caret is state, not label: "▸ RF disambiguate" is also
     // "RF disambiguate" (most section titles get their caret from an expression).
-    const uncareted = s.replace(CARET_RE, "");
-    if (uncareted !== s) add(uncareted);
+    const uncareted = shown.replace(CARET_RE, "");
+    if (uncareted !== shown) add(uncareted);
     if (!s.includes(WILD)) {
-      exact.add(s);
+      if (!exact.has(s)) exact.set(s, shown);
       return;
     }
     const literal = s.split(WILD).join(" ");
@@ -268,7 +271,11 @@ function* boldSpans(markdown) {
     }
     return line;
   });
-  const text = lines.join("\n");
+  // An inline code span that holds "**" (`**bold**` written literally, `2**3`)
+  // is blanked, keeping newlines; "**`⤓ Import JSON`**" (code inside bold) stays.
+  const text = lines
+    .join("\n")
+    .replace(/(`+)(?:(?!\n[ \t]*\n)[\s\S])*?[^`]\1(?!`)/g, (m) => (m.includes("**") ? m.replace(/[^\n]/g, " ") : m));
   const lineStarts = [0];
   for (let i = 0; i < text.length; i++) if (text[i] === "\n") lineStarts.push(i + 1);
   const lineOf = (index) => {
@@ -293,11 +300,15 @@ function normaliseLabel(raw) {
 const HANGUL_RE = /[ᄀ-ᇿ㄰-㆏가-힯]/;
 const NUMBER_RE = /^[−\-+±~≈]?\d[\d.,]*(?:\s*[−\-–]\s*\d[\d.,]*)?\s*[\p{L}°%/²³·µ]*$/u;
 const FILE_RE = /^\/|\.\w{2,4}$/;
+const ASCII_ELLIPSIS_RE = /[\p{L}\p{N})]\.\.\.$/u;
+// The guide's "..." is the UI's "…".
+const asUiEllipsis = (s) => (ASCII_ELLIPSIS_RE.test(s) ? `${s.slice(0, -3)}…` : s);
 
 function skipReason(label) {
   if (HANGUL_RE.test(label)) return "hangul";
   if (label === "English" || label === "한국어") return "language line";
-  if (/[.:]$/.test(label)) return "lead-in";
+  // "Import JSON..." (a word, then an ASCII ellipsis) is a label, not a lead-in.
+  if (/[.:]$/.test(label) && !ASCII_ELLIPSIS_RE.test(label)) return "lead-in";
   if (/^\((Optional|선택)\)/.test(label)) return "optional lead-in";
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(label)) return "url";
   if (NUMBER_RE.test(label)) return "number";
@@ -324,8 +335,9 @@ function labelPattern(part) {
 
 function makeMatcher(corpus) {
   const cache = new Map();
-  const allStrings = [...corpus.exact, ...corpus.patterns.keys()];
-  return (part) => {
+  const allStrings = [...corpus.exact.keys(), ...corpus.patterns.keys()];
+  return (rawPart) => {
+    const part = asUiEllipsis(rawPart);
     const key = part.toLowerCase();
     if (cache.has(key)) return cache.get(key);
     let found = corpus.exact.has(key);
@@ -347,6 +359,39 @@ function makeMatcher(corpus) {
     cache.set(key, found);
     return found;
   };
+}
+
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]);
+    }
+    if (rowMin > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// The UI string nearest to a missing label (edit distance at most a third of
+// its length, at least 2), as the UI writes it; null when nothing is close.
+function closestUiString(corpus, part) {
+  const key = part.toLowerCase();
+  const max = Math.max(2, Math.floor(key.length / 3));
+  let best = null;
+  let bestD = max + 1;
+  for (const [s, shown] of corpus.exact) {
+    const d = editDistance(key, s, Math.min(max, bestD - 1));
+    if (d < bestD) {
+      bestD = d;
+      best = shown;
+    }
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------- allowlist
@@ -451,7 +496,9 @@ function main() {
   const stale = [...allowlist.values()].filter((e) => e.used === 0 && (fullRepoRun || scanned.has(e.file)));
   for (const m of misses) {
     const whole = m.part === m.label ? "" : ` (in **${m.label}**)`;
-    console.log(`${m.file}:${m.line}: **${m.part}**${whole} not found in frontend/src`);
+    const near = closestUiString(corpus, asUiEllipsis(m.part));
+    const hint = near ? `; closest: ${JSON.stringify(near)}` : "";
+    console.log(`${m.file}:${m.line}: **${m.part}**${whole} not found in frontend/src${hint}`);
   }
   for (const e of stale) {
     const why = scanned.has(e.file) ? "no unmatched bold label uses it" : "that guide does not exist";
@@ -462,6 +509,14 @@ function main() {
       `${stats.parts} labels: ${stats.found} found in frontend/src, ${stats.allowlisted} allowlisted, ` +
       `${misses.length} missing; ${stale.length} stale allowlist entries.`,
   );
+  // Non-fatal reminder: this class is a to-do list for the guides.
+  const pending = [...allowlist.values()].filter((e) => e.reason === "temporary-real-mismatch" && (fullRepoRun || scanned.has(e.file)));
+  if (pending.length) {
+    console.log(
+      `check_guide_labels: note: ${pending.length} temporary-real-mismatch allowlist entries are guide labels that ` +
+        "do not match the UI yet; fix those guides and delete the entries (the class must end empty).",
+    );
+  }
   if (misses.length === 0 && stale.length === 0) return;
   console.log(
     [
@@ -471,6 +526,8 @@ function main() {
       "  - If the UI label changed or the guide has a typo: write the label exactly as the UI shows it.",
       "  - If the bold term is not a UI label: un-bold it, or add it to scripts/guide_label_allowlist.json",
       '    as { "file": "<guide>", "label": "<label as printed above>", "reason": "data" | "concept" | "glyph" }.',
+      "  - A real UI label that a guide gets wrong and cannot be fixed in this change: reason",
+      '    "temporary-real-mismatch" with a "note" naming what the UI shows; fix the guide later.',
       "  - Remove stale allowlist entries.",
     ].join("\n"),
   );
