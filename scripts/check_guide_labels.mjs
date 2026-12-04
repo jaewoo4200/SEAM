@@ -20,7 +20,9 @@
 // Placeholders in a guide label match any text: "(N)", "(<digits>)", the word
 // "N", "…" and "\"…\"".
 // Corpus: the TypeScript AST of frontend/src/**/*.{ts,tsx} without __tests__
-// and *.d.ts: string literals, template literals (each ${} matches any text),
+// and *.d.ts: string literals (except module specifiers, className / key /
+// id / type / data-* and similar attribute values, and identifier-like keys
+// such as "viewport-gear" or "delay_ns"), template literals (each ${} matches any text),
 // JSX text (whitespace as React renders it), and for every JSX element its
 // children flattened into one string per variant (text and string literals
 // kept, both branches of `c ? a : b` / `c && a` expanded, any other
@@ -170,6 +172,23 @@ function flattenJsxChildren(ts, children) {
   return outs;
 }
 
+// JSX attributes whose value is never shown to the user as text.
+const MACHINE_ATTR_RE = /^(?:className|key|id|htmlFor|type|role|name|form|list|data-.*|aria-(?:controls|labelledby|describedby))$/;
+// "viewport-gear", "delay_ns": a CSS class, store key or id, not a label.
+const IDENTIFIER_LIKE_RE = /^[a-z0-9]+(?:[_-][a-z0-9]+)+$/;
+
+// A string literal that is a module specifier, a machine attribute value or
+// an identifier-like key: it can never vouch for a bold label.
+function isMachineString(ts, node) {
+  if (IDENTIFIER_LIKE_RE.test(node.text)) return true;
+  let parent = node.parent;
+  if (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent) || ts.isExternalModuleReference(parent)) return true;
+  if (ts.isLiteralTypeNode(parent) && ts.isImportTypeNode(parent.parent)) return true;
+  if (ts.isCallExpression(parent) && parent.expression.kind === ts.SyntaxKind.ImportKeyword) return true;
+  if (ts.isJsxExpression(parent)) parent = parent.parent;
+  return ts.isJsxAttribute(parent) && MACHINE_ATTR_RE.test(parent.name.getText());
+}
+
 function buildCorpus() {
   const ts = loadTypeScript();
   const exact = new Set();
@@ -200,7 +219,7 @@ function buildCorpus() {
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
     const visit = (node) => {
       if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-        add(node.text);
+        if (!isMachineString(ts, node)) add(node.text);
       } else if (ts.isTemplateExpression(node)) {
         add(node.head.text + node.templateSpans.map((span) => WILD + span.literal.text).join(""));
       } else if (node.kind === ts.SyntaxKind.JsxText) {
