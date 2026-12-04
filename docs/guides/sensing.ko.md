@@ -2,13 +2,13 @@
 
 > [English](sensing.md) · **한국어**
 
-SEAM Studio에서는 어떤 액터(차량, 보행자, UAV, 커스텀 객체)든 **레이더 센싱
+**수준: Advanced.** SEAM Studio에서는 어떤 액터(차량, 보행자, UAV, 커스텀 객체)든 **레이더 센싱
 타깃**으로 지정할 수 있습니다. 지정한 타깃에 대해 Sionna RT의 레이더 단면적
 솔버(`sionna.rt.rcs.RCSSolver`, sionna-rt 2.2에서 추가)로 TX → 타깃 → RX 에코
 경로를 계산합니다. 에코마다 도플러 편이가 따로 붙으므로, 움직이는 타깃은
 뷰포트에서 색으로 구분되는 속도 신호로 나타납니다. sionna-rt 2.2가 없으면 전체
 흐름이 **Mock 백엔드**(바이스태틱 레이더 방정식)로 돌아가므로 GPU 없이도 써 볼 수
-있습니다.
+있습니다. sensing이 처음이라면 [10분 sensing](sensing_quickstart.ko.md)부터 보세요.
 
 **Sample Demo**(v0.1.14 이상)는 바로 센싱을 해 볼 수 있게 되어 있습니다. 드론 타깃
 (`uav_001`, TR 38.901 `uav-small-size`, 40 m 높이에서 10 m/s로 90 m짜리 L자 경로를

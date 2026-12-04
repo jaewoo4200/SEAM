@@ -2,13 +2,14 @@
 
 > **English** · [한국어](sensing.ko.md)
 
-SEAM Studio can treat any actor (car, pedestrian, UAV, custom object) as a
+**Level: Advanced.** SEAM Studio can treat any actor (car, pedestrian, UAV, custom object) as a
 **radar sensing target** and solve the echo paths TX → target → RX with
 Sionna RT's radar cross-section solver (`sionna.rt.rcs.RCSSolver`, new in
 sionna-rt 2.2). Every echo carries its own Doppler shift, so a moving target
 shows up as a colored velocity signature in the viewport. Without sionna-rt
 2.2 the whole workflow still runs on the **Mock backend** (bistatic radar
-equation), so you can try it without a GPU.
+equation), so you can try it without a GPU. New to sensing? Start with
+[Sensing in 10 minutes](sensing_quickstart.md).
 
 The **Sample Demo** (v0.1.14 and later) is ready for sensing: it ships a
 drone target (`uav_001`, TR 38.901 `uav-small-size`, flying a 90 m L at 40 m
