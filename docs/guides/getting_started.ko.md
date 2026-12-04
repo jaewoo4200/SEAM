@@ -116,6 +116,8 @@ demand` 나 두께가 없는 재질)는 안내일 뿐이며, 솔브는 실행되
 1. Results 열 맨 위의 **Coverage** 탭을 누릅니다.
 2. **Results** 카드 맨 위의 **Simulate radio map** 을 누릅니다.
 3. 색 지도가 지면을 덮습니다. 범례에 지표 이름과 단위가 나옵니다.
+   빨간색이 가장 강한 신호로, 지붕 위 송신기가 직접 보이는 트인 곳입니다.
+   격자는 지면 가장자리 밖까지 이어지고, 경로가 닿지 않는 칸은 비어 있습니다.
 
 격자를 바꾸려면 **Simulation** 카드의 **Radio map** 섹션을 여세요.
 **Cell size**, **Height**, **Metric** 을 바꾼 뒤 **Simulate radio map** 을 다시

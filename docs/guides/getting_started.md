@@ -120,6 +120,9 @@ is information only; the solve ran.
 1. Press the **Coverage** tab at the top of the Results column.
 2. Press **Simulate radio map** at the top of the **Results** card.
 3. A colored map covers the ground. The legend names the metric and its unit.
+   Red is the strongest signal: the open area in line of sight of the rooftop
+   transmitter. The grid reaches past the edge of the ground, and cells that no
+   path reaches stay blank.
 
 To change the grid, open the **Radio map** section of the **Simulation** card.
 Set **Cell size**, **Height** or **Metric**, then press **Simulate radio map**
