@@ -12,6 +12,7 @@ import { api, ApiError } from "../api/client";
 import { LineChart } from "../charts";
 import { StaleChip } from "./ResultExplorer";
 import { PATH_COLORS } from "./common";
+import { Advanced, AdvancedChip, AdvancedLine } from "./Advanced";
 import type { Series } from "../charts";
 import type {
   CirTap,
@@ -1039,6 +1040,18 @@ export default function ChannelPanel() {
 
   const [live, setLive] = useState<LiveParams>(seedFromConfig);
 
+  // Basic hides CFR points and the Live parameters (channel:live). The two
+  // that are this panel's own knobs are still sent, so the chip names them
+  // when they leave their defaults; Frequency, Bandwidth and Noise figure
+  // mirror Global and TX power the selected TX (blueprint 1.3).
+  const channelLiveRevealed = useAppStore((s) => s.revealed["channel:live"] === true);
+  const channelChip = channelLiveRevealed
+    ? []
+    : [
+        ...(numCfrPoints !== 128 ? ["CFR points"] : []),
+        ...(live.scsKhz !== 30 ? ["SCS (kHz)"] : []),
+      ];
+
   // Re-seed the staged values whenever the selected TX changes (so the power
   // field tracks the device you're analyzing). The SCS is preserved across a
   // TX switch by keeping the previous value.
@@ -1183,132 +1196,137 @@ export default function ChannelPanel() {
             ))}
           </select>
         </label>
-        <label className="solver-field">
-          <span className="solver-field-label">CFR points</span>
-          <span className="solver-field-input">
-            <input
-              type="number"
-              min={2}
-              max={4096}
-              step={1}
-              value={numCfrPoints}
-              disabled={disabled}
-              onChange={(e) =>
-                setNumCfrPoints(Math.max(2, Math.min(4096, Math.round(Number(e.target.value)))))
-              }
-            />
-          </span>
-        </label>
-        <div
-          className="channel-live"
-          style={{
-            marginTop: 8,
-            paddingTop: 8,
-            borderTop: "1px solid var(--border, #333)",
-          }}
-        >
+        <Advanced group="channel:live" part={1}>
+          <label className="solver-field">
+            <span className="solver-field-label">CFR points</span>
+            <span className="solver-field-input">
+              <input
+                type="number"
+                min={2}
+                max={4096}
+                step={1}
+                value={numCfrPoints}
+                disabled={disabled}
+                onChange={(e) =>
+                  setNumCfrPoints(Math.max(2, Math.min(4096, Math.round(Number(e.target.value)))))
+                }
+              />
+            </span>
+          </label>
+        </Advanced>
+        <Advanced group="channel:live" part={2}>
           <div
-            className="channel-live-head"
+            className="channel-live"
             style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: 6,
+              marginTop: 8,
+              paddingTop: 8,
+              borderTop: "1px solid var(--border, #333)",
             }}
           >
-            <span className="channel-live-title" style={{ fontWeight: 600, fontSize: 12 }}>
-              Live parameters
-            </span>
-            <button
-              className="channel-live-reset"
-              disabled={disabled}
-              onClick={resetLive}
-              title="Restore these values from the current solver config and TX device"
+            <div
+              className="channel-live-head"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 6,
+              }}
             >
-              Reset to config
-            </button>
-          </div>
-          <label className="solver-field">
-            <span className="solver-field-label">Frequency (GHz)</span>
-            <span className="solver-field-input">
-              <input
-                type="number"
-                min={0.1}
-                max={100}
-                step={0.1}
-                value={live.freqGhz}
-                disabled={disabled}
-                onChange={(e) => patchLive({ freqGhz: Number(e.target.value) })}
-              />
-            </span>
-          </label>
-          <label className="solver-field">
-            <span className="solver-field-label">Bandwidth (MHz)</span>
-            <span className="solver-field-input">
-              <input
-                type="number"
-                min={0.1}
-                max={2000}
-                step={1}
-                value={live.bandwidthMhz}
-                disabled={disabled}
-                onChange={(e) => patchLive({ bandwidthMhz: Number(e.target.value) })}
-              />
-            </span>
-          </label>
-          <label className="solver-field">
-            <span className="solver-field-label">TX power (dBm)</span>
-            <span className="solver-field-input">
-              <input
-                type="number"
-                min={-30}
-                max={60}
-                step={1}
-                value={live.txPowerDbm}
-                disabled={disabled || !selectedTx}
-                onChange={(e) => patchLive({ txPowerDbm: Number(e.target.value) })}
-              />
-            </span>
-          </label>
-          <label className="solver-field">
-            <span className="solver-field-label">Noise figure (dB)</span>
-            <span className="solver-field-input">
-              <input
-                type="number"
-                min={0}
-                max={30}
-                step={0.5}
-                value={live.noiseFigureDb}
-                disabled={disabled}
-                onChange={(e) => patchLive({ noiseFigureDb: Number(e.target.value) })}
-              />
-            </span>
-          </label>
-          <label className="solver-field">
-            <span className="solver-field-label">SCS (kHz)</span>
-            <span className="solver-field-input">
-              <select
-                value={live.scsKhz}
-                disabled={disabled}
-                onChange={(e) => patchLive({ scsKhz: Number(e.target.value) })}
-              >
-                {SCS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <span
-                className="channel-nrb mono"
-                style={{ marginLeft: 8, opacity: 0.8, whiteSpace: "nowrap" }}
-                title="Resource blocks = floor(BW / (12 × SCS))"
-              >
-                N_RB {numResourceBlocks}
+              <span className="channel-live-title" style={{ fontWeight: 600, fontSize: 12 }}>
+                Live parameters
               </span>
-            </span>
-          </label>
-        </div>
+              <button
+                className="channel-live-reset"
+                disabled={disabled}
+                onClick={resetLive}
+                title="Restore these values from the current solver config and TX device"
+              >
+                Reset to config
+              </button>
+            </div>
+            <label className="solver-field">
+              <span className="solver-field-label">Frequency (GHz)</span>
+              <span className="solver-field-input">
+                <input
+                  type="number"
+                  min={0.1}
+                  max={100}
+                  step={0.1}
+                  value={live.freqGhz}
+                  disabled={disabled}
+                  onChange={(e) => patchLive({ freqGhz: Number(e.target.value) })}
+                />
+              </span>
+            </label>
+            <label className="solver-field">
+              <span className="solver-field-label">Bandwidth (MHz)</span>
+              <span className="solver-field-input">
+                <input
+                  type="number"
+                  min={0.1}
+                  max={2000}
+                  step={1}
+                  value={live.bandwidthMhz}
+                  disabled={disabled}
+                  onChange={(e) => patchLive({ bandwidthMhz: Number(e.target.value) })}
+                />
+              </span>
+            </label>
+            <label className="solver-field">
+              <span className="solver-field-label">TX power (dBm)</span>
+              <span className="solver-field-input">
+                <input
+                  type="number"
+                  min={-30}
+                  max={60}
+                  step={1}
+                  value={live.txPowerDbm}
+                  disabled={disabled || !selectedTx}
+                  onChange={(e) => patchLive({ txPowerDbm: Number(e.target.value) })}
+                />
+              </span>
+            </label>
+            <label className="solver-field">
+              <span className="solver-field-label">Noise figure (dB)</span>
+              <span className="solver-field-input">
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={live.noiseFigureDb}
+                  disabled={disabled}
+                  onChange={(e) => patchLive({ noiseFigureDb: Number(e.target.value) })}
+                />
+              </span>
+            </label>
+            <label className="solver-field">
+              <span className="solver-field-label">SCS (kHz)</span>
+              <span className="solver-field-input">
+                <select
+                  value={live.scsKhz}
+                  disabled={disabled}
+                  onChange={(e) => patchLive({ scsKhz: Number(e.target.value) })}
+                >
+                  {SCS_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <span
+                  className="channel-nrb mono"
+                  style={{ marginLeft: 8, opacity: 0.8, whiteSpace: "nowrap" }}
+                  title="Resource blocks = floor(BW / (12 × SCS))"
+                >
+                  N_RB {numResourceBlocks}
+                </span>
+              </span>
+            </label>
+          </div>
+        </Advanced>
 
+        <AdvancedChip names={channelChip} />
         <div className="panel-actions">
           <button
             className="primary"
@@ -1339,6 +1357,7 @@ export default function ChannelPanel() {
             Auto update
           </label>
         </div>
+        <AdvancedLine group="channel:live" />
 
         {r && (
           <>
@@ -1431,9 +1450,12 @@ export default function ChannelPanel() {
         )}
       </Section>
 
-      <ChannelSweepSection txId={txId} rxId={rxId} disabled={disabled} />
-      <SpectrogramSection txId={txId} rxId={rxId} disabled={disabled} />
-      <FlightLogValidationSection txId={txId} disabled={disabled} />
+      <AdvancedLine group="channel:advanced" />
+      <Advanced group="channel:advanced" part={1}>
+        <ChannelSweepSection txId={txId} rxId={rxId} disabled={disabled} />
+        <SpectrogramSection txId={txId} rxId={rxId} disabled={disabled} />
+        <FlightLogValidationSection txId={txId} disabled={disabled} />
+      </Advanced>
     </div>
   );
 }

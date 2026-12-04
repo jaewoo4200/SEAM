@@ -16,17 +16,11 @@ const SRC = process.env.npm_package_json
   ? resolve(dirname(process.env.npm_package_json), "src")
   : resolve(dirname(fileURLToPath(import.meta.url)), "../../../src");
 
-/** Groups whose gates are not wired into the components yet. Part B of
- *  stage 2 (U-2B) wires them and removes each one from this set; the test
- *  below fails while a listed group already has a call site, so the set
- *  cannot go stale. */
-const NOT_YET_WIRED = new Set<AdvancedGroupId>([
-  "results:research",
-  "results:exports",
-  "channel:live",
-  "channel:advanced",
-  "scenario:sensing",
-]);
+/** Groups whose gates are not wired into the components yet. Stage 2 part B
+ *  (U-2B) wired all nine gated groups; a later group starts here until its
+ *  gates exist. The test below fails while a listed group already has a call
+ *  site, so the set cannot go stale. */
+const NOT_YET_WIRED = new Set<AdvancedGroupId>([]);
 
 function tsxFiles(dir: string): string[] {
   const out: string[] = [];
@@ -108,7 +102,9 @@ test("the groups, nouns and names are the blueprint's table", () => {
     "Doppler-time spectrogram",
     "Flight-log validation",
   ]);
-  assert.deepEqual(ADVANCED_GROUPS["scenario:sensing"], { noun: "option", names: ["Sensing (ISAC)"], parts: [1] });
+  // Part 1: the checkbox and its form; part 2: the Retrack button, which sits
+  // in the Simulate scenario row (one gate cannot hold both).
+  assert.deepEqual(ADVANCED_GROUPS["scenario:sensing"], { noun: "option", names: ["Sensing (ISAC)"], parts: [1, 2] });
   assert.deepEqual(ADVANCED_GROUPS["toolbar:actions"], {
     noun: "action",
     names: ["Sensing solve", "Sensing dataset (.npz)", "AODT export (parquet)", "AODT import (parquet)"],

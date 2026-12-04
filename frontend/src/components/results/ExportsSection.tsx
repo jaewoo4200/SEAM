@@ -2,6 +2,7 @@ import { useAppStore } from "../../store/appStore";
 import { api } from "../../api/client";
 import { Collapsible } from "../common";
 import { formatBytes } from "./shared";
+import { Advanced, AdvancedLine } from "../Advanced";
 
 /** True when a path is absolute (outside the project dir), so we can't link it
  *  through the project asset endpoint: leading POSIX slash, Windows drive
@@ -118,12 +119,14 @@ function ChannelNpzExportRow() {
  *  counts the rows that are ready, so a finished export is visible while the
  *  section is closed. The rows hold no local state (all store-backed). */
 export function ExportsSection() {
+  const sensingReady = useAppStore((s) => s.lastSensingDatasetExport !== null && s.projectId !== null);
+  // Basic hides the sensing row (results:exports) until it is revealed, and
+  // then counts and names only the rows it shows.
+  const sensingShown = useAppStore((s) => s.uiLevel === "advanced" || s.revealed["results:exports"] === true);
+  const basic = useAppStore((s) => s.uiLevel === "basic");
   const ready = useAppStore(
-    (s) =>
-      Number(s.lastRfdataExport !== null) +
-      Number(s.lastChannelNpzExport !== null) +
-      Number(s.lastSensingDatasetExport !== null && s.projectId !== null),
-  );
+    (s) => Number(s.lastRfdataExport !== null) + Number(s.lastChannelNpzExport !== null),
+  ) + Number(sensingReady && sensingShown);
   return (
     <Collapsible
       title="Exports"
@@ -133,13 +136,26 @@ export function ExportsSection() {
     >
       {ready === 0 && (
         <p className="hint" style={{ margin: "0 0 4px" }}>
-          Run Export RFData, Channel dataset (.npz) or Sensing dataset (.npz) from Actions ▾; the
-          exported files are listed here.
+          {basic ? (
+            // Basic hides the Sensing dataset action (rename 11).
+            <>
+              Run Export RFData or Channel dataset (.npz) from Actions ▾; the
+              exported files are listed here.
+            </>
+          ) : (
+            <>
+              Run Export RFData, Channel dataset (.npz) or Sensing dataset (.npz) from Actions ▾; the
+              exported files are listed here.
+            </>
+          )}
         </p>
       )}
       <RfdataExportRow />
       <ChannelNpzExportRow />
-      <SensingDatasetExportRow />
+      <Advanced group="results:exports" part={1}>
+        <SensingDatasetExportRow />
+      </Advanced>
+      {sensingReady && <AdvancedLine group="results:exports" />}
     </Collapsible>
   );
 }

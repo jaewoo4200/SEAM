@@ -1,11 +1,22 @@
 import { motionLayers, useAppStore } from "../../store/appStore";
+import type { AppState } from "../../store/appStore";
+
+/** The UE trajectory toggle has data to show (it is disabled otherwise). */
+export function trajectoryRaysAvailable(state: Pick<AppState, "trajectory">): boolean {
+  return !!state.trajectory?.samples.length;
+}
+
+/** The Scenario toggle has data to show (it is disabled otherwise). */
+export function scenarioOverlayAvailable(state: Pick<AppState, "scenario">): boolean {
+  return state.scenario !== null && state.scenario.frames.length > 0;
+}
 
 /** Select the receiver trajectory as the source of positions and rays. */
 export function TrajectoryRaysToggle() {
   const trajectory = useAppStore((s) => s.trajectory);
   const showTrajectoryRays = useAppStore((s) => s.showTrajectoryRays);
   const toggleOverlay = useAppStore((s) => s.toggleOverlay);
-  const has = !!trajectory?.samples.length;
+  const has = trajectoryRaysAvailable({ trajectory });
   return (
     <label
       className={has ? "" : "disabled"}
@@ -27,7 +38,7 @@ export function TrajectoryRaysToggle() {
 export function ScenarioOverlayToggle() {
   const scenario = useAppStore((s) => s.scenario);
   const showScenario = useAppStore((s) => s.showScenario);
-  const has = scenario !== null && scenario.frames.length > 0;
+  const has = scenarioOverlayAvailable({ scenario });
   return (
     <label className={has ? "" : "disabled"} title="Scenario playback replaces the static devices/actors while ON">
       <input

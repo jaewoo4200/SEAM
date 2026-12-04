@@ -20,6 +20,11 @@ import LevelSwitch from "../components/LevelSwitch";
 import { PanelVisibleContext, usePanelVisible } from "../components/panelVisibility";
 import { defaultSimConfig } from "../simConfig";
 import SolverControls from "../components/SolverControls";
+import ResultExplorer, { ScenarioSection } from "../components/ResultExplorer";
+import ChannelPanel from "../components/ChannelPanel";
+import { ExportsSection } from "../components/results/ExportsSection";
+import { rememberOpen } from "../utils/sectionOpenMemory";
+import type { PathResultSet, SensingDatasetExportResult } from "../types/api";
 import { markup } from "./renderMarkup";
 
 const SRC = process.env.npm_package_json
@@ -273,4 +278,162 @@ test("the hidden-settings chip sits directly under the Simulation title in Basic
   serveState({ revealed: { "solver:global": true } });
   assert.doesNotMatch(markup(SolverControls, {}), /adv-chip/);
   serveState({ revealed: {} });
+});
+
+const PATHS: PathResultSet = {
+  result_id: "paths_1",
+  kind: "paths",
+  backend: "mock",
+  simulation_config_id: "default",
+  created_at: null,
+  paths: [],
+  warnings: [],
+  metadata: {},
+};
+
+function resultsState(level: "basic" | "advanced"): void {
+  solverState(level);
+  serveState({
+    pathResults: null,
+    radioMap: null,
+    beamforming: null,
+    trajectory: null,
+    scenario: null,
+    playback: null,
+    sensing: null,
+    sensors: null,
+    lastRfdataExport: null,
+    lastChannelNpzExport: null,
+    lastSensingDatasetExport: null,
+  });
+}
+
+/** Labels of the Show row's toggles, or null when the row is not rendered. */
+function showRow(html: string): string[] | null {
+  const at = html.indexOf('<div class="overlay-toggles">');
+  if (at < 0) return null;
+  return [...elementAt(html, at).matchAll(/<label[^>]*>.*?<\/label>/g)].map((m) =>
+    m[0].replace(/<[^>]+>/g, "").trim(),
+  );
+}
+
+test("Basic Show row renders only toggles with data", () => {
+  resultsState("basic");
+  assert.equal(showRow(markup(ResultExplorer, {})), null, "no data: the row is omitted");
+  serveState({ pathResults: PATHS });
+  assert.deepEqual(showRow(markup(ResultExplorer, {})), ["Rays"]);
+  resultsState("advanced");
+  assert.deepEqual(showRow(markup(ResultExplorer, {})), [
+    "Rays",
+    "Radio map",
+    "Beamforming",
+    "UE trajectory",
+    "Scenario",
+    "Playback",
+    "Beam lobe",
+    "Sensing",
+  ]);
+});
+
+test("Basic Results card keeps the research sections mounted and lines them up", () => {
+  resultsState("basic");
+  const html = markup(ResultExplorer, {});
+  for (let part = 1; part <= 6; part += 1) {
+    assert.ok(gate(html, `adv-results-research-${part}`).includes(HIDDEN), `part ${part}`);
+  }
+  assert.match(gate(html, "adv-results-research-1"), /Radio-map altitude sweep/);
+  assert.match(gate(html, "adv-results-research-6"), /A\/B radio-map compare/);
+  // No sensor_data/: GT vs DT playback would not render, so the line leaves it out.
+  assert.deepEqual(lines(html), [
+    "▸ 5 advanced sections: Radio-map altitude sweep, ISAC trade-off, Sensing coverage, …",
+  ]);
+  const line = html.indexOf('class="adv-line"');
+  assert.ok(line > html.indexOf("Mesh radio map") && line < html.indexOf('id="adv-results-research-1"'));
+  resultsState("advanced");
+  const adv = markup(ResultExplorer, {});
+  assert.deepEqual(lines(adv), []);
+  assert.ok(gate(adv, "adv-results-research-4").includes(SHOWN));
+});
+
+const SENSING_EXPORT = {
+  export_dir: "export/sensing_dataset",
+  zip_name: "s.zip",
+  download_url: "",
+  files: [],
+  result_ids: ["scenario_1"],
+  num_rows: 4,
+  rows_per_result: {},
+  rows_per_split: {},
+  num_echo_rows: 0,
+  detected_fraction: null,
+  size_bytes: 10,
+  elapsed_s: 0,
+  warnings: [],
+} as unknown as SensingDatasetExportResult;
+
+test("Basic Exports names only the shown rows and lines up the sensing dataset", () => {
+  rememberOpen("results:Exports", true);
+  resultsState("basic");
+  let html = markup(ExportsSection, {});
+  assert.match(html, />Run Export RFData or Channel dataset \(\.npz\) from Actions ▾; the\s+exported files are listed here\.</);
+  assert.deepEqual(lines(html), []);
+  serveState({ lastSensingDatasetExport: SENSING_EXPORT });
+  html = markup(ExportsSection, {});
+  // Only the hidden sensing row is ready: no "· 1 ready", the empty hint stays.
+  assert.doesNotMatch(html, /ready/);
+  assert.match(html, /Run Export RFData or Channel dataset/);
+  assert.ok(gate(html, "adv-results-exports-1").includes(HIDDEN));
+  assert.match(gate(html, "adv-results-exports-1"), /Sensing dataset: 4 link row/);
+  assert.deepEqual(lines(html), ["▸ 1 advanced option: Sensing dataset"]);
+  serveState({ revealed: { "results:exports": true } });
+  assert.match(markup(ExportsSection, {}), /· 1 ready/);
+  resultsState("advanced");
+  html = markup(ExportsSection, {});
+  assert.match(html, />Run Export RFData, Channel dataset \(\.npz\) or Sensing dataset \(\.npz\) from Actions ▾;/);
+  serveState({ lastSensingDatasetExport: SENSING_EXPORT });
+  assert.match(markup(ExportsSection, {}), /· 1 ready/);
+  rememberOpen("results:Exports", false);
+});
+
+test("Basic Scenario card keeps the Sensing (ISAC) checkbox in the markup inside a display:none ui-gate and renders the scenario:sensing line", () => {
+  resultsState("basic");
+  const html = markup(ScenarioSection, {});
+  const sensing = gate(html, "adv-scenario-sensing-1");
+  assert.ok(sensing.startsWith(`<div class="ui-gate" id="adv-scenario-sensing-1" ${HIDDEN}>`));
+  assert.match(sensing, /type="checkbox"[^>]*\/?>Sensing \(ISAC\)/);
+  assert.deepEqual(lines(html), ["▸ 1 advanced option: Sensing (ISAC)"]);
+  // The line takes the checkbox's place, above the Simulate scenario row.
+  assert.ok(html.indexOf('class="adv-line"') < html.indexOf("Simulate scenario"));
+  resultsState("advanced");
+  const adv = markup(ScenarioSection, {});
+  assert.deepEqual(lines(adv), []);
+  assert.ok(gate(adv, "adv-scenario-sensing-1").includes(SHOWN));
+});
+
+test("Basic Channel analysis keeps the three advanced sections inside a display:none gate", () => {
+  resultsState("basic");
+  const html = markup(ChannelPanel, {});
+  const advanced = gate(html, "adv-channel-advanced-1");
+  assert.ok(advanced.includes(HIDDEN));
+  for (const t of ["Channel sweep", "Doppler-time spectrogram", "Flight-log validation"]) assert.ok(advanced.includes(t), t);
+  assert.deepEqual(lines(html), ["▸ 3 advanced sections: Channel sweep, Doppler-time spectrogram, Flight-log validation"]);
+  resultsState("advanced");
+  assert.ok(gate(markup(ChannelPanel, {}), "adv-channel-advanced-1").includes(SHOWN));
+});
+
+test("Basic Channel analysis keeps CFR points and Live parameters inside gates (source)", () => {
+  // The inner section starts closed and holds its open flag locally, so
+  // static markup cannot open it: the gates are checked in the source.
+  const src = readFileSync(join(SRC, "components", "ChannelPanel.tsx"), "utf8");
+  const part1 = src.indexOf('<Advanced group="channel:live" part={1}>');
+  const part2 = src.indexOf('<Advanced group="channel:live" part={2}>');
+  assert.ok(part1 > 0 && part2 > part1);
+  const cfr = src.indexOf('<span className="solver-field-label">CFR points</span>', part1);
+  const live = src.indexOf('className="channel-live"', part1);
+  const reset = src.indexOf("Reset to config", part1);
+  const scs = src.indexOf('<span className="solver-field-label">SCS (kHz)</span>', part1);
+  const analyze = src.indexOf("void analyzeChannel(txId, rxId, numCfrPoints, live.scsKhz, { persist: true })");
+  assert.ok(part1 < cfr && cfr < part2 && part2 < live && live < reset && reset < scs && scs < analyze);
+  assert.match(src, /<AdvancedLine group="channel:live" \/>/);
+  assert.match(src, /<AdvancedChip names=\{channelChip\} \/>/);
 });

@@ -86,7 +86,8 @@ export const ADVANCED_GROUPS: Record<AdvancedGroupId, AdvancedGroup> = {
     names: ["Channel sweep", "Doppler-time spectrogram", "Flight-log validation"],
     parts: [1],
   },
-  "scenario:sensing": { noun: "option", names: ["Sensing (ISAC)"], parts: [1] },
+  // Part 2 is the Retrack button in the Simulate scenario row.
+  "scenario:sensing": { noun: "option", names: ["Sensing (ISAC)"], parts: [1, 2] },
   "toolbar:actions": {
     noun: "action",
     names: ["Sensing solve", "Sensing dataset (.npz)", "AODT export (parquet)", "AODT import (parquet)"],

@@ -20,7 +20,12 @@ import {
   MaterialFilterChips,
 } from "./results/PathsView";
 import { BeamformingCard, SensingCard } from "./results/resultCards";
-import { TrajectoryRaysToggle, ScenarioOverlayToggle } from "./results/OverlayToggles";
+import {
+  TrajectoryRaysToggle,
+  ScenarioOverlayToggle,
+  scenarioOverlayAvailable,
+  trajectoryRaysAvailable,
+} from "./results/OverlayToggles";
 import {
   MeshRadioMapSection,
   RadioMapCompareSection,
@@ -29,6 +34,8 @@ import {
 import { AbCompareSection } from "./results/AbCompareSection";
 import { PruneResultsButton, RunHistorySection } from "./results/RunHistorySection";
 import { ExportsSection } from "./results/ExportsSection";
+import { ADVANCED_GROUPS } from "../advancedGroups";
+import { Advanced, AdvancedLine } from "./Advanced";
 
 export { StaleChip } from "./results/shared";
 export { TrajectorySection } from "./results/TrajectorySection";
@@ -56,6 +63,10 @@ export default function ResultExplorer() {
   const toggleOverlay = useAppStore((s) => s.toggleOverlay);
   const projectId = useAppStore((s) => s.projectId);
   const busy = useAppStore((s) => s.busy);
+  const uiLevel = useAppStore((s) => s.uiLevel);
+  const trajectory = useAppStore((s) => s.trajectory);
+  const scenario = useAppStore((s) => s.scenario);
+  const sensors = useAppStore((s) => s.sensors);
 
   // Filter state lives in the store so the viewer and table stay in sync.
   const filter = useAppStore((s) => s.pathTypeFilter);
@@ -212,6 +223,26 @@ export default function ResultExplorer() {
     beamforming.sweep_gain_db !== null;
   const hasPlaybackPack = playback !== null && playback.frames.length > 0;
 
+  // Rule S (Basic): a Show toggle renders only while it has data, i.e. while
+  // it would not be disabled; the row goes when no toggle renders. Each flag
+  // is the toggle's own `disabled` expression, negated. Advanced: all eight.
+  const basic = uiLevel === "basic";
+  const toggleShown = {
+    rays: !basic || !!pathResults,
+    radioMap: !basic || !!radioMap,
+    beamforming: !basic || !!beamforming,
+    trajectory: !basic || trajectoryRaysAvailable({ trajectory }),
+    scenario: !basic || scenarioOverlayAvailable({ scenario }),
+    playback: !basic || hasPlaybackPack,
+    beamLobe: !basic || hasStaticLobe || hasPlaybackPack,
+    sensing: !basic || !!sensing,
+  };
+  const showRow = Object.values(toggleShown).some(Boolean);
+  // GT vs DT playback is named only when PlaybackPanel would render.
+  const researchNames = ADVANCED_GROUPS["results:research"].names.filter(
+    (n) => n !== "GT vs DT playback" || sensors !== null,
+  );
+
   return (
     <>
       {/* Channel/Trajectory/Scenario/ML-dataset cards are dockable panels now
@@ -271,74 +302,88 @@ export default function ResultExplorer() {
           </button>
         </div>
       )}
-      <div className="overlay-toggles">
-        <span className="overlay-toggles-label">Show:</span>
-        <label className={pathResults ? "" : "disabled"} title="Show radio paths for the current result or motion frame">
-          <input
-            type="checkbox"
-            checked={showPaths}
-            disabled={!pathResults}
-            onChange={() => toggleOverlay("paths")}
-          />{" "}
-          Rays
-        </label>
-        <label className={radioMap ? "" : "disabled"}>
-          <input
-            type="checkbox"
-            checked={showRadioMap}
-            disabled={!radioMap}
-            onChange={() => toggleOverlay("radioMap")}
-          />{" "}
-          Radio map
-        </label>
-        <label className={beamforming ? "" : "disabled"}>
-          <input
-            type="checkbox"
-            checked={showBeamforming}
-            disabled={!beamforming}
-            onChange={() => toggleOverlay("beamforming")}
-          />{" "}
-          Beamforming
-        </label>
-        <TrajectoryRaysToggle />
-        <ScenarioOverlayToggle />
-        <label
-          className={hasPlaybackPack ? "" : "disabled"}
-          title="Per-frame RX marker, rays and TX beam lobe from the playback pack"
-        >
-          <input
-            type="checkbox"
-            checked={showPlayback}
-            disabled={!hasPlaybackPack}
-            onChange={() => toggleOverlay("playback")}
-          />{" "}
-          Playback
-        </label>
-        <label
-          className={hasStaticLobe || hasPlaybackPack ? "" : "disabled"}
-          title="Beam lobe drawn from the codebook sweep (needs a codebook_sweep beamforming run or a playback pack)"
-        >
-          <input
-            type="checkbox"
-            checked={showBeamLobe}
-            disabled={!hasStaticLobe && !hasPlaybackPack}
-            onChange={() => toggleOverlay("beamLobe")}
-          />{" "}
-          Beam lobe
-        </label>
-        <label
-          className={sensing ? "" : "disabled"}
-          title="Radar echo paths colored by Doppler + scattering points"
-        >
-          <input
-            type="checkbox"
-            checked={showSensing}
-            disabled={!sensing}
-            onChange={() => toggleOverlay("sensing")}
-          />{" "}
-          Sensing
-        </label>
-      </div>
+      {showRow && (
+        <div className="overlay-toggles">
+          <span className="overlay-toggles-label">Show:</span>
+          {toggleShown.rays && (
+            <label className={pathResults ? "" : "disabled"} title="Show radio paths for the current result or motion frame">
+              <input
+                type="checkbox"
+                checked={showPaths}
+                disabled={!pathResults}
+                onChange={() => toggleOverlay("paths")}
+              />{" "}
+              Rays
+            </label>
+          )}
+          {toggleShown.radioMap && (
+            <label className={radioMap ? "" : "disabled"}>
+              <input
+                type="checkbox"
+                checked={showRadioMap}
+                disabled={!radioMap}
+                onChange={() => toggleOverlay("radioMap")}
+              />{" "}
+              Radio map
+            </label>
+          )}
+          {toggleShown.beamforming && (
+            <label className={beamforming ? "" : "disabled"}>
+              <input
+                type="checkbox"
+                checked={showBeamforming}
+                disabled={!beamforming}
+                onChange={() => toggleOverlay("beamforming")}
+              />{" "}
+              Beamforming
+            </label>
+          )}
+          {toggleShown.trajectory && <TrajectoryRaysToggle />}
+          {toggleShown.scenario && <ScenarioOverlayToggle />}
+          {toggleShown.playback && (
+            <label
+              className={hasPlaybackPack ? "" : "disabled"}
+              title="Per-frame RX marker, rays and TX beam lobe from the playback pack"
+            >
+              <input
+                type="checkbox"
+                checked={showPlayback}
+                disabled={!hasPlaybackPack}
+                onChange={() => toggleOverlay("playback")}
+              />{" "}
+              Playback
+            </label>
+          )}
+          {toggleShown.beamLobe && (
+            <label
+              className={hasStaticLobe || hasPlaybackPack ? "" : "disabled"}
+              title="Beam lobe drawn from the codebook sweep (needs a codebook_sweep beamforming run or a playback pack)"
+            >
+              <input
+                type="checkbox"
+                checked={showBeamLobe}
+                disabled={!hasStaticLobe && !hasPlaybackPack}
+                onChange={() => toggleOverlay("beamLobe")}
+              />{" "}
+              Beam lobe
+            </label>
+          )}
+          {toggleShown.sensing && (
+            <label
+              className={sensing ? "" : "disabled"}
+              title="Radar echo paths colored by Doppler + scattering points"
+            >
+              <input
+                type="checkbox"
+                checked={showSensing}
+                disabled={!sensing}
+                onChange={() => toggleOverlay("sensing")}
+              />{" "}
+              Sensing
+            </label>
+          )}
+        </div>
+      )}
 
       {beamforming && showBeamforming && <BeamformingCard beamforming={beamforming} />}
       {sensing && showSensing && <SensingCard sensing={sensing} />}
@@ -489,15 +534,29 @@ export default function ResultExplorer() {
       )}
 
       <MeshRadioMapSection />
-      <AltitudeSweepSection />
-      <IsacTradeoffSection />
-      <SensingCoverageSection />
-      <PdCurveSection />
-      {/* Renders nothing unless the project carries sensor_data/ (it reads the
-          manifest from the store and self-hides), so no gate is needed here. */}
-      <PlaybackPanel />
+      <AdvancedLine group="results:research" names={researchNames} />
+      <Advanced group="results:research" part={1}>
+        <AltitudeSweepSection />
+      </Advanced>
+      <Advanced group="results:research" part={2}>
+        <IsacTradeoffSection />
+      </Advanced>
+      <Advanced group="results:research" part={3}>
+        <SensingCoverageSection />
+      </Advanced>
+      <Advanced group="results:research" part={4}>
+        <PdCurveSection />
+      </Advanced>
+      {/* PlaybackPanel renders nothing unless the project carries sensor_data/
+          (it reads the manifest from the store and self-hides); in Basic it
+          is a research section like its neighbours. */}
+      <Advanced group="results:research" part={5}>
+        <PlaybackPanel />
+      </Advanced>
       <AbCompareSection />
-      <RadioMapCompareSection />
+      <Advanced group="results:research" part={6}>
+        <RadioMapCompareSection />
+      </Advanced>
       <RunHistorySection />
       <ExportsSection />
       </div>
