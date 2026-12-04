@@ -21,8 +21,12 @@
 // "N", "…" and "\"…\"".
 // Corpus: the TypeScript AST of frontend/src/**/*.{ts,tsx} without __tests__
 // and *.d.ts: string literals, template literals (each ${} matches any text),
-// JSX text, and for every JSX element its children flattened into one string
-// (text and string literals kept, any other expression matches any text).
+// JSX text (whitespace as React renders it), and for every JSX element its
+// children flattened into one string per variant (text and string literals
+// kept, both branches of `c ? a : b` / `c && a` expanded, any other
+// expression matches any text). A wildcard at either end of a corpus string
+// is dropped, and an inner one never matches " → ", " / ", " ▸ " or " | ":
+// "Actions ▾{menu}" vouches for "Actions ▾", not for "Actions ▾ → anything".
 // Comments and identifiers are never read.
 // Match: case-insensitive (CSS upper-cases some headers), whole string.
 // Allowlist: scripts/guide_label_allowlist.json, entries
@@ -54,6 +58,10 @@ const SPLIT_RE = / \/ | → | ▸ | \| |, /;
 // A corpus pattern with wildcards must keep a real word, so that e.g. "{a} ▾"
 // cannot vouch for any label that ends in "▾".
 const MIN_LITERAL_WORD_RE = /\p{L}{3}/u;
+const EDGE_WILD_RE = /^[\s\u0001]+|[\s\u0001]+$/g;
+// An inner corpus wildcard matches any text except a split separator, so a
+// pattern never swallows a "Menu → Item" path whole.
+const INNER_WILD_RE = "(?:(?! → | / | ▸ | \\| ).)*";
 const CARET_RE = /^[▸▾]\s*|\s*[▸▾]$/g;
 
 const ENTITIES = {
@@ -102,25 +110,64 @@ function listSourceFiles(dir, out = []) {
   return out;
 }
 
-// Text of one JSX child as it would render: text and string literals verbatim,
-// nested elements flattened, any other expression a wildcard.
-function flattenJsxChildren(ts, children) {
+// JSX text as React renders it (Babel's rule): lines are trimmed where they
+// meet a line break, blank lines vanish, the rest join with one space. So a
+// newline next to an {expression} or an element adds no space.
+function jsxTextAsRendered(raw) {
+  const lines = raw.split(/\r\n|\n|\r/);
+  let lastNonEmpty = 0;
+  lines.forEach((line, i) => {
+    if (/[^ \t]/.test(line)) lastNonEmpty = i;
+  });
   let out = "";
+  lines.forEach((line, i) => {
+    let t = line.replace(/\t/g, " ");
+    if (i !== 0) t = t.replace(/^ +/, "");
+    if (i !== lines.length - 1) t = t.replace(/ +$/, "");
+    if (t) out += i === lastNonEmpty ? t : `${t} `;
+  });
+  return out;
+}
+
+const MAX_JSX_VARIANTS = 64;
+
+// The texts a JSX {expression} can render: a string literal itself, a
+// template with each ${} a wildcard, both branches of `c ? a : b`, `c && a`
+// as a or nothing; anything else is one wildcard.
+function expressionTexts(ts, e) {
+  while (ts.isParenthesizedExpression(e)) e = e.expression;
+  if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return [e.text];
+  if (ts.isTemplateExpression(e)) return [e.head.text + e.templateSpans.map((s) => WILD + s.literal.text).join("")];
+  if (ts.isConditionalExpression(e)) return [...expressionTexts(ts, e.whenTrue), ...expressionTexts(ts, e.whenFalse)];
+  if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+    return [...expressionTexts(ts, e.right), ""];
+  }
+  return [WILD];
+}
+
+// The texts one JSX element's children can render: text and string literals
+// verbatim, nested elements flattened, conditionals expanded into each
+// branch, any other expression a wildcard. Wildcards at either end are
+// dropped later (see add()), so text next to an <input>, a <select> or a
+// {menu} is never "this text + anything".
+function flattenJsxChildren(ts, children) {
+  let outs = [""];
+  const append = (texts) => {
+    const next = outs.flatMap((o) => texts.map((t) => o + t));
+    outs = next.length <= MAX_JSX_VARIANTS ? next : outs.map((o) => o + WILD);
+  };
   for (const child of children) {
     if (child.kind === ts.SyntaxKind.JsxText) {
-      out += child.getText();
+      append([jsxTextAsRendered(child.getText())]);
     } else if (ts.isJsxExpression(child)) {
-      const e = child.expression;
-      if (!e) continue; // {/* comment */}
-      if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) out += e.text;
-      else out += WILD;
+      if (child.expression) append(expressionTexts(ts, child.expression)); // else {/* comment */}
     } else if (ts.isJsxElement(child) || ts.isJsxFragment(child)) {
-      out += flattenJsxChildren(ts, child.children);
+      append(flattenJsxChildren(ts, child.children));
     } else {
-      out += WILD; // self-closing element: renders something we cannot read
+      append([WILD]); // self-closing element: renders something we cannot read
     }
   }
-  return out;
+  return outs;
 }
 
 function buildCorpus() {
@@ -128,8 +175,11 @@ function buildCorpus() {
   const exact = new Set();
   const patterns = new Map(); // normalised pattern text -> RegExp
   const add = (raw) => {
-    const s = collapse(decodeEntities(raw)).toLowerCase();
-    if (!s || !/[^\s\u0001]/.test(s)) return;
+    // A wildcard at either end (a `${x}` that opens or closes a template, an
+    // expression or element before or after JSX text) is dropped: it would
+    // otherwise let "Actions ▾{menu}" vouch for "Actions ▾ → anything".
+    const s = collapse(decodeEntities(raw)).toLowerCase().replace(EDGE_WILD_RE, "");
+    if (!s) return;
     // A disclosure caret is state, not label: "▸ RF disambiguate" is also
     // "RF disambiguate" (most section titles get their caret from an expression).
     const uncareted = s.replace(CARET_RE, "");
@@ -140,10 +190,7 @@ function buildCorpus() {
     }
     const literal = s.split(WILD).join(" ");
     if (!MIN_LITERAL_WORD_RE.test(literal) || patterns.has(s)) return;
-    const body = s
-      .split(/\u0001+/)
-      .map((piece) => escapeRe(piece).replace(/ /g, " ?"))
-      .join(".*");
+    const body = s.split(/\u0001+/).map(escapeRe).join(INNER_WILD_RE);
     patterns.set(s, new RegExp(`^${body}$`, "su"));
   };
 
@@ -157,9 +204,9 @@ function buildCorpus() {
       } else if (ts.isTemplateExpression(node)) {
         add(node.head.text + node.templateSpans.map((span) => WILD + span.literal.text).join(""));
       } else if (node.kind === ts.SyntaxKind.JsxText) {
-        add(node.getText());
+        add(jsxTextAsRendered(node.getText()));
       } else if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
-        add(flattenJsxChildren(ts, node.children));
+        for (const text of flattenJsxChildren(ts, node.children)) add(text);
       }
       ts.forEachChild(node, visit);
     };
@@ -339,6 +386,8 @@ function main() {
         continue;
       }
       // A label that the UI renders whole (e.g. "Width (m, E–W)") is not split.
+      // Safe because corpus patterns have no wildcard at either end and no
+      // inner wildcard crosses a separator: only real text vouches for a path.
       const parts = isFound(label) ? [label] : label.split(SPLIT_RE).map((p) => p.trim()).filter(Boolean);
       for (const part of parts) {
         stats.parts++;
