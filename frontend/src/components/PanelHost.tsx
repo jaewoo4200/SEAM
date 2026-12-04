@@ -66,8 +66,19 @@ export function PanelCard({ def }: { def: PanelDef }) {
       isPanelId(def.id) &&
       PANEL_HOME_TAB[def.id] !== s.resultsTab,
   );
+  // Basic hides the right-docked classic motion cards behind the Motion
+  // card's motion:classic line (stage 6); floats and left docks stay visible,
+  // and docking one right reveals the group (setPanelDock).
+  const levelHidden = useAppStore(
+    (s) =>
+      dock === "right" &&
+      s.uiLevel === "basic" &&
+      s.revealed["motion:classic"] !== true &&
+      (def.id === "trajectory" || def.id === "scenario"),
+  );
+  const hidden = tabHidden || levelHidden;
   return (
-    <div className="dock-card" style={tabHidden ? { display: "none" } : undefined}>
+    <div className="dock-card" style={hidden ? { display: "none" } : undefined}>
       <div className="dock-card-header">
         {/* Named after the card: four of five cards start collapsed, and a
             screen reader would otherwise read only the triangle glyph. */}
@@ -101,7 +112,7 @@ export function PanelCard({ def }: { def: PanelDef }) {
       {/* display:none (not unmount): collapsing must not kill playback
           timers or the trajectory preview publisher (audit B3). */}
       <div key={projectId ?? "none"} style={collapsed ? { display: "none" } : undefined}>
-        <PanelVisibleContext.Provider value={!collapsed && !tabHidden}>{def.render()}</PanelVisibleContext.Provider>
+        <PanelVisibleContext.Provider value={!collapsed && !tabHidden && !levelHidden}>{def.render()}</PanelVisibleContext.Provider>
       </div>
     </div>
   );
