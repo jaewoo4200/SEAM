@@ -21,6 +21,7 @@ import {
   historyShortcut,
 } from "./utils/sceneShortcuts";
 import { visibleToast } from "./utils/toastView";
+import { friendlyMessage } from "./utils/friendlyErrors";
 import { viewportMotion } from "./communicationRays";
 import { selectionHiddenInViewport } from "./utils/motionLayers";
 import { ownerFromState, viewportDeleteKey } from "./utils/viewportOwner";
@@ -258,7 +259,9 @@ export default function App() {
       )}
       {toast && (
         <div className={"toast " + (toast.kind === "error" ? "toast-error" : "toast-notice")}>
-          <span>{toast.text}</span>
+          {/* Known backend errors read as a beginner sentence with the raw
+              text in brackets (utils/friendlyErrors.ts, both levels). */}
+          <span>{toast.kind === "error" ? friendlyMessage(toast.text) : toast.text}</span>
           {toast.action && (
             <button
               className="toast-action"
