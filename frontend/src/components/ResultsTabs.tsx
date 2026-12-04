@@ -17,6 +17,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { useAppStore } from "../store/appStore";
 import { TAB_LABEL, TAB_TITLE, tabForKey, tabsForLevel } from "../resultsTabs";
 import type { ResultsTab } from "../resultsTabs";
+import { heldFocus } from "../utils/busyFocus";
 
 function tabButton(tab: ResultsTab): HTMLElement | null {
   return document.getElementById(`results-tab-${tab}`);
@@ -37,16 +38,21 @@ export default function ResultsTabs() {
 
   // The element that held focus in the right sidebar when the tab changed,
   // read in a store subscription (before React hides anything).
+  // A solve disables the focused control when busy starts, so focus is often
+  // already on <body> when the tab changes; the busy-focus keeper still holds
+  // that control (a field in the sidebar or the toolbar's solve button).
   const focusBefore = useRef<HTMLElement | null>(null);
   useEffect(
     () =>
       useAppStore.subscribe((s, prev) => {
         if (s.resultsTab === prev.resultsTab) return;
         const active = document.activeElement;
-        focusBefore.current =
-          active instanceof HTMLElement && active !== document.body && active.closest(".sidebar.right")
-            ? active
-            : null;
+        if (active instanceof HTMLElement && active !== document.body) {
+          focusBefore.current = active.closest(".sidebar.right") ? active : null;
+          return;
+        }
+        const held = heldFocus();
+        focusBefore.current = held && held.closest(".sidebar.right, header.toolbar") ? held : null;
       }),
     [],
   );
@@ -56,7 +62,8 @@ export default function ResultsTabs() {
     if (!was) return;
     const active = document.activeElement;
     const lost = active === null || active === document.body || active === was;
-    if (lost && was.getClientRects().length === 0) tabButton(tab)?.focus({ preventScroll: true });
+    const gone = was.getClientRects().length === 0 || was.matches(":disabled");
+    if (lost && gone) tabButton(tab)?.focus({ preventScroll: true });
   }, [tab]);
 
   // Show me scrolls a target under the sticky strip; its scroll-margin-top

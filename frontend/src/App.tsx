@@ -26,6 +26,7 @@ import { friendlyMessage } from "./utils/friendlyErrors";
 import { viewportMotion } from "./communicationRays";
 import { selectionHiddenInViewport } from "./utils/motionLayers";
 import { ownerFromState, viewportDeleteKey } from "./utils/viewportOwner";
+import { installBusyFocusKeeper } from "./utils/busyFocus";
 
 /** How long a success notice and the deletion's Undo offer stay up. */
 const NOTICE_TIMEOUT_MS = 5000;
@@ -78,6 +79,10 @@ export default function App() {
       void init();
     }
   }, [init]);
+
+  // A control disabled while busy drops focus to <body>; give it back when
+  // busy ends (P7, utils/busyFocus.ts).
+  useEffect(() => installBusyFocusKeeper(useAppStore), []);
 
   // Success notices auto-dismiss; errors stay until acted on (store contract).
   useEffect(() => {
