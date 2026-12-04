@@ -218,7 +218,10 @@ footer{border-top:1px solid var(--line)}
     <code>random_components</code> an echo can exceed it by the random σ_S (see §2 σ_S);
     such a target also has <code>targets[].random_components: true</code>. Both are left out
     for a constant target and in results stored before they existed; neither is
-    part of a hash or cache key.</p>
+    part of a hash or cache key. SEAM v0.1.18 and older cannot read a sensing
+    result that has a TR 38.901 target (<code>GET /results/sensing</code> and the RFData /
+    AODT sensing exports answer 500 there: the fields are unknown to them);
+    scenario results are unaffected.</p>
 
     <p>Plain <code>"vehicle"</code> / <code>"agv"</code> are not valid: Sionna requires the single- or
     multi-scattering-point variant. A model type the object type does not define

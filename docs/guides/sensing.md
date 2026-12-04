@@ -87,7 +87,10 @@ model 1, the largest lobe G_max for model 2 (human +2.14 dBsm). With
 `random_components` an echo can exceed it by the random σ_S (see §2 σ_S);
 such a target also has `targets[].random_components: true`. Both are left out
 for a constant target and in results stored before they existed; neither is
-part of a hash or cache key.
+part of a hash or cache key. SEAM v0.1.18 and older cannot read a sensing
+result that has a TR 38.901 target (`GET /results/sensing` and the RFData /
+AODT sensing exports answer 500 there: the fields are unknown to them);
+scenario results are unaffected.
 
 Plain `"vehicle"` / `"agv"` are not valid: Sionna requires the single- or
 multi-scattering-point variant. A model type the object type does not define

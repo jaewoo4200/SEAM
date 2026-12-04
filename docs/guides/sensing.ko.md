@@ -80,7 +80,9 @@ TR 38.901 타깃에 대해 보고하는 `rcs_dbsm`(`targets[].rcs_dbsm`, solver 
 로브의 G_max(human +2.14 dBsm)입니다. `random_components`를 켜면 랜덤 σ_S만큼 에코가
 이 값을 넘을 수 있고(§2 σ_S 참고), 그런 타깃에는 `targets[].random_components: true`도
 붙습니다. 둘 다 상수 타깃과 필드가 생기기 전에 저장된 결과에는 없고, 해시나 캐시 키에는
-들어가지 않습니다.
+들어가지 않습니다. SEAM v0.1.18 이하는 TR 38.901 타깃이 든 센싱 결과를 읽지 못합니다
+(`GET /results/sensing`과 RFData / AODT 센싱 내보내기가 500을 돌려줌: 이 필드를 모름).
+시나리오 결과는 영향이 없습니다.
 
 `"vehicle"`나 `"agv"`만 쓰면 유효하지 않습니다. Sionna는 단일 산란점 또는 다중
 산란점 변형 중 하나를 요구합니다. 타입이 정의하지 않는 모델 타입(예:

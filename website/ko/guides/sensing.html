@@ -211,7 +211,9 @@ footer{border-top:1px solid var(--line)}
     로브의 G_max(human +2.14 dBsm)입니다. <code>random_components</code>를 켜면 랜덤 σ_S만큼 에코가
     이 값을 넘을 수 있고(§2 σ_S 참고), 그런 타깃에는 <code>targets[].random_components: true</code>도
     붙습니다. 둘 다 상수 타깃과 필드가 생기기 전에 저장된 결과에는 없고, 해시나 캐시 키에는
-    들어가지 않습니다.</p>
+    들어가지 않습니다. SEAM v0.1.18 이하는 TR 38.901 타깃이 든 센싱 결과를 읽지 못합니다
+    (<code>GET /results/sensing</code>과 RFData / AODT 센싱 내보내기가 500을 돌려줌: 이 필드를 모름).
+    시나리오 결과는 영향이 없습니다.</p>
 
     <p><code>"vehicle"</code>나 <code>"agv"</code>만 쓰면 유효하지 않습니다. Sionna는 단일 산란점 또는 다중
     산란점 변형 중 하나를 요구합니다. 타입이 정의하지 않는 모델 타입(예:

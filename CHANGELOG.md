@@ -70,7 +70,10 @@ described in the GitHub release notes.
   σ_S": its random σ_S can lift an echo above the peak (up to +10.03 dB for
   a human). Left out for constant targets, coverage maps and results stored
   earlier (a retrack copies its source's value); not part of any request
-  dump, hash or cache key. The mock backend
+  dump, hash or cache key. SEAM v0.1.18 and older cannot read a sensing
+  result that has a TR 38.901 target (`GET /results/sensing` and the
+  RFData / AODT sensing exports answer 500 there: the fields are unknown to
+  them); scenario results are unaffected. The mock backend
   still uses σ_M for both models. The Results panel shows "σ_M −1.37 (model
   1 mean) · model 2 peak 2.14 dBsm", the inspector the same for the bound
   model, and the coverage summary names its σ a point σ.
