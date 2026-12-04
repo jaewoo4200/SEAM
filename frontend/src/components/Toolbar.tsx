@@ -8,6 +8,7 @@ import LevelSwitch from "./LevelSwitch";
 import ActionsMenu from "./ActionsMenu";
 import type { ActionItem } from "./ActionsMenu";
 import { ACTION_META } from "../utils/actionItems";
+import type { ActionLabel } from "../utils/actionItems";
 import { SIMULATE_PATHS_LABEL } from "../utils/solveActionLabels";
 import type {
   AISettingsUpdate,
@@ -119,7 +120,7 @@ export default function Toolbar() {
 
   // Actions ▾: the handlers by label; ACTION_META (utils/actionItems.ts) gives
   // the order and which items Basic hides, so the menu and its test read one list.
-  const actionHandlers: Record<string, Omit<ActionItem, "label">> = {
+  const actionHandlers: Record<ActionLabel, Omit<ActionItem, "label">> = {
     "Validate": {
       onClick: () => {
         setMode("validation");

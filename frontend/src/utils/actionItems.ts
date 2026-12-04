@@ -12,7 +12,7 @@ export interface ActionMeta {
   advanced?: true;
 }
 
-export const ACTION_META: readonly ActionMeta[] = [
+const ACTION_LIST = [
   { label: "Validate" },
   { label: "Compile RF" },
   { label: "Beamforming" },
@@ -23,7 +23,13 @@ export const ACTION_META: readonly ActionMeta[] = [
   { label: "AODT export (parquet)", advanced: true },
   { label: "AODT import (parquet)", advanced: true },
   { label: "Delete project…" },
-];
+] as const satisfies readonly ActionMeta[];
+
+/** One Actions ▾ label; the toolbar keys its handlers by it, so a label
+ *  without a handler fails the type check. */
+export type ActionLabel = (typeof ACTION_LIST)[number]["label"];
+
+export const ACTION_META: readonly (ActionMeta & { label: ActionLabel })[] = ACTION_LIST;
 
 /** Labels the menu shows, in order: every item in Advanced or once the
  *  `toolbar:actions` group is revealed, otherwise only the Basic ones. */
