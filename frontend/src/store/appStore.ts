@@ -108,6 +108,7 @@ import type { FirstRunState, FirstRunStepId, ResultsTab, UiLevel } from "../uiPr
 import { liveTicks, scenarioMovesReceiver } from "../firstRunSteps";
 import { tabAfterSolve, tabForDockedCard } from "../resultsTabs";
 import type { ResultKindForTab } from "../resultsTabs";
+import { preferredProjectId } from "../utils/projectPreference";
 
 // Loaded once at store creation; normalization guards stale localStorage.
 const initialPanelLayout = loadPanelLayout();
@@ -1943,19 +1944,17 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
         .catch(() => set({ engines: [] }));
       if (projects && projects.length > 0) {
         // Reopen the project from last session if it still exists; otherwise
-        // prefer the committed Sample Demo (the tutorial's starting point)
-        // over whatever user project happens to sort first in projects/.
+        // a fresh profile opens the Starter and an existing one falls back to
+        // Sample Demo (the tutorial's starting point) over whatever user
+        // project happens to sort first in projects/ (utils/projectPreference).
         let lastId: string | null = null;
         try {
           lastId = localStorage.getItem(LAST_PROJECT_KEY);
         } catch {
           // storage blocked (private mode): fall back to the default below
         }
-        const preferred =
-          (lastId ? projects.find((p) => p.project_id === lastId) : undefined) ??
-          projects.find((p) => p.project_id === "sample_demo") ??
-          projects[0];
-        await get().openProject(preferred.project_id);
+        const preferred = preferredProjectId(projects, lastId, get().uiFresh);
+        if (preferred) await get().openProject(preferred);
       }
     },
 
