@@ -1,6 +1,6 @@
 /**
- * "Advanced settings in use: …" under the Simulation title (Basic only,
- * blueprint 1.3). The only component that reads the chip's inputs: each one
+ * "Advanced settings in use: …" under the Simulation title (Basic only).
+ * The only component that reads the chip's inputs: each one
  * with its own selector (stable references), so playback frame ticks do not
  * re-render the Simulation card that hosts it.
  */

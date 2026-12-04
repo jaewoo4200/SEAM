@@ -1,5 +1,5 @@
 /**
- * Per-viewer view preferences of the UI overhaul (blueprint 1.1): the
+ * Per-viewer view preferences of the UI overhaul: the
  * interface level (Basic / Advanced), the selected Results tab and the
  * first-run checklist state. They live in localStorage only, never in the
  * scene, the project or a request (P4).
@@ -14,7 +14,7 @@
 export type UiLevel = "basic" | "advanced";
 export type ResultsTab = "links" | "coverage" | "motion" | "sensing" | "data" | "all";
 
-/** Steps of the first-run checklist (stage 4 gives them titles and hints). */
+/** Steps of the first-run checklist (firstRunSteps.ts gives them titles and hints). */
 export type FirstRunStepId = "select" | "material" | "paths" | "radio" | "channel" | "motion" | "import";
 export const FIRST_RUN_STEP_IDS: readonly FirstRunStepId[] = [
   "select",
@@ -156,7 +156,7 @@ function writeKey(storage: PrefStorage | null, key: string, value: string): void
 
 /** Reads storage once and returns the decisions; writes UI_LEVEL_KEY and
  *  FIRST_RUN_KEY when they were absent (the "decide once" write). Never
- *  throws. `fresh` is returned for the project-order rule of stage 5. */
+ *  throws. `fresh` tells the first load to prefer the Starter project. */
 export function loadUiPrefs(
   storage: PrefStorage | null = browserStorage(),
   automated: boolean = browserAutomated(),

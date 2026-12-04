@@ -1,5 +1,5 @@
 /**
- * The hidden-knob rule (blueprint 1.3, principle P6). Basic hides solver
+ * The hidden-knob rule. Basic hides solver
  * knobs that are still sent with every request; the Simulation card shows a
  * chip naming those whose live value differs from every accepted source:
  * the stored config it was loaded from (or the backend defaults), the

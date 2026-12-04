@@ -33,7 +33,7 @@ export const MIN_ROWS_HINT = "A route needs at least 2 points. Use Remove route 
 export const PREVIEW_HINT =
   "Preview moves the marker only. For rays along the route use Results › UE trajectory.";
 
-/** The preview hint per level (rename 10): Basic hides the UE trajectory
+/** The preview hint per level: Basic hides the UE trajectory
  *  card, so it names the Motion tab; Advanced keeps PREVIEW_HINT. */
 export function previewHint(level: UiLevel): string {
   return level === "basic"

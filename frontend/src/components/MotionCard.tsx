@@ -1,5 +1,5 @@
 /**
- * The Motion card (UI overhaul stage 6): what moves, how long, one Simulate
+ * The Motion card (UI overhaul): what moves, how long, one Simulate
  * button and a transport. It sends the Scenario playback card's default
  * scenario or the UE trajectory card's default routes run (utils/motionCard:
  * no new request). It owns no playback timer: the classic cards stay mounted
@@ -35,7 +35,7 @@ import { ownerFromState } from "../utils/viewportOwner";
 import { rememberMotionChoices, rememberedMotionChoices } from "../utils/motionChoices";
 import { samplesForUe, trajectorySteps, trajectoryUeIds } from "../trajectoryUtils";
 
-/** Shown on the Motion tab, and on All in Basic only (blueprint section 8, Q1). */
+/** Shown on the Motion tab, and on All in Basic only. */
 export function MotionGate({ children }: { children: ReactNode }) {
   const shown = useAppStore((s) => motionCardShown(s.resultsTab, s.uiLevel));
   return <Gate shown={shown}>{children}</Gate>;

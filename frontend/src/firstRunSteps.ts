@@ -1,5 +1,5 @@
 /**
- * The seven steps of the "Getting started" checklist (UI overhaul stage 4).
+ * The seven steps of the "Getting started" checklist (UI overhaul).
  * Titles are also the `###` headings of the "First 10 minutes" guide, in the
  * same order and words (firstRunGuide.test.ts). Pure: no store, no DOM.
  *
@@ -60,7 +60,7 @@ export type LiveTickState = Pick<
  *  material, motion and import never appear here). A result for which
  *  `isRestored` is true (loaded from disk when a project opened, or by Run
  *  history Load) ticks nothing: only a solve that finishes in this browser
- *  ticks paths, radio and channel (blueprint 8.2 D3). */
+ *  ticks paths, radio and channel. */
 export function liveTicks(
   s: LiveTickState,
   isRestored: (result: object) => boolean = () => false,
@@ -86,7 +86,7 @@ export function scenarioMovesReceiver(scene: Scene | null): boolean {
 }
 
 /** A second target for when the first is not on screen: the Motion card
- *  (stage 6) may not exist, so the motion step falls back to the Scenario
+ *  may not exist, so the motion step falls back to the Scenario
  *  playback card, expanded. */
 export interface ShowMeFallback {
   target: string;

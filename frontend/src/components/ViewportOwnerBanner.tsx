@@ -84,7 +84,7 @@ export interface OwnerBannerViewProps {
   /** The viewport settings panel or the shortcut legend is open at the same
    *  top-left anchor: sit to the right of it. */
   besidePanel?: boolean;
-  /** The level the panel reference names a place for (rename 9); default Advanced. */
+  /** The level the panel reference names a place for; default Advanced. */
   level?: UiLevel;
 }
 

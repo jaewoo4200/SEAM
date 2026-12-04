@@ -1,5 +1,5 @@
 /**
- * Focus rule of the UI overhaul (blueprint 1.5, P7): a control that removes
+ * Focus rule of the UI overhaul: a control that removes
  * itself or its container first moves keyboard focus to a named, stable
  * target, so focus never falls back to <body>. DOM only.
  */

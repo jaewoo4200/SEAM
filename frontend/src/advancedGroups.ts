@@ -1,5 +1,5 @@
 /**
- * The single table of what Basic hides (blueprint 1.2): one entry per group,
+ * The single table of what Basic hides: one entry per group,
  * with the noun and the names its "N advanced options" line shows and the
  * gate parts written at the call sites (`<Advanced group=… part={n}>`).
  * A line and the hidden-settings chip use the same name for a knob.
@@ -99,11 +99,11 @@ export const ADVANCED_GROUPS: Record<AdvancedGroupId, AdvancedGroup> = {
   "motion:classic": { noun: "card", names: ["UE trajectory", "Scenario playback"], parts: [] },
   // Hides by a context in the Metrics dashboard (charts.tsx), not by a gate:
   // each figure's PNG / SVG / CSV buttons, so Links stays <= 52 after the
-  // checklist (decision Q13). Export all (CSV) stays in Basic.
+  // checklist. Export all (CSV) stays in Basic.
   "metrics:exports": { noun: "option", names: ["Figure export (PNG / SVG / CSV)"], parts: [] },
 };
 
-/** The Results tab of each `results:research` section (stage 3). The line
+/** The Results tab of each `results:research` section. The line
  *  names only the sections of the current tab, and every name on All. */
 export const RESEARCH_TAB: Record<string, Exclude<ResultsTab, "all">> = {
   "Radio-map altitude sweep": "coverage",

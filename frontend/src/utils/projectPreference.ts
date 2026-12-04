@@ -1,5 +1,5 @@
 /**
- * Which project the first load opens (UI overhaul stage 5). Pure.
+ * Which project the first load opens (UI overhaul). Pure.
  *
  * - The remembered project (`stw.lastProject.v1`) wins whenever it is listed.
  * - A fresh profile (uiPrefs `isFreshProfile`) then prefers the Starter, the

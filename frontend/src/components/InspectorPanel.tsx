@@ -1041,7 +1041,7 @@ function ActorTrajectoryEditor({ actor }: { actor: Actor }) {
   const setHighlightedWaypoint = useAppStore((s) => s.setHighlightedWaypoint);
   const simulateTrajectory = useAppStore((s) => s.simulateTrajectory);
   const scene = useAppStore((s) => s.scene);
-  // The hint under the flight button names where the run plays (rename 1).
+  // The hint under the flight button names where the run plays.
   const uiLevel = useAppStore((s) => s.uiLevel);
   const disabled = busy !== null;
   // First attached RX = the UE this actor carries; enables "simulate paths

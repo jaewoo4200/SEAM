@@ -55,8 +55,8 @@ export function PanelCard({ def }: { def: PanelDef }) {
   // collapsed (panelLayout.ts DOCKABLE_PANELS.defaultCollapsed).
   const collapsed = useAppStore((s) => s.panelLayout[def.id]?.collapsed ?? false);
   const setPanelCollapsed = useAppStore((s) => s.setPanelCollapsed);
-  // A right-docked card shows on its home Results tab and on All (blueprint
-  // 1.4); left docks and floats ignore tabs. Hiding is a style plus the
+  // A right-docked card shows on its home Results tab and on All;
+  // left docks and floats ignore tabs. Hiding is a style plus the
   // context value only: the element tree stays, so nothing remounts.
   const tabHidden = useAppStore(
     (s) =>
@@ -67,7 +67,7 @@ export function PanelCard({ def }: { def: PanelDef }) {
       PANEL_HOME_TAB[def.id] !== s.resultsTab,
   );
   // Basic hides the right-docked classic motion cards behind the Motion
-  // card's motion:classic line (stage 6); floats and left docks stay visible,
+  // card's motion:classic line; floats and left docks stay visible,
   // and docking one right reveals the group (setPanelDock).
   const levelHidden = useAppStore(
     (s) =>

@@ -222,7 +222,7 @@ export default function ResultExplorer() {
           choice or float over the viewport, and survive mode switches. */}
       <div className="panel">
         <h3 className="panel-title">Results</h3>
-      {/* Tab gates (blueprint stage 3, 2.3): each part shows on its tab and on
+      {/* Tab gates: each part shows on its tab and on
           All; the action row is hidden where none of its buttons shows. */}
       <TabGate tabs={["links", "coverage", "data"]}>
       <div className="panel-actions">

@@ -1,6 +1,6 @@
 /**
  * Co-located sensing receivers and the Basic scene tree's "Sensing sites"
- * group (UI overhaul stage 5, rule T). Pure.
+ * group (UI overhaul, rule T). Pure.
  *
  * A receiver within COLOCATED_SENSING_RX_M of any transmitter is a sensing
  * receiver (monostatic / TRP), the backend's own rule
@@ -53,7 +53,7 @@ export function deviceGroups(devices: readonly Device[], level: UiLevel, selecte
 
 /** The group opens when the selection changes to a grouped device and closes
  *  only on a user toggle: a deselect never collapses it (a focused row must
- *  not disappear, blueprint 1.5). */
+ *  not disappear). */
 export function nextSensingOpen(
   open: boolean,
   prevSelectedId: string | null,

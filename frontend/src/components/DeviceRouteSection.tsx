@@ -52,7 +52,7 @@ export interface RouteSectionProps {
   onPlay: () => void;
   onPause: () => void;
   onScrub: (timeS: number) => void;
-  /** The level the preview hint names a place for (rename 10); default Advanced. */
+  /** The level the preview hint names a place for; default Advanced. */
   uiLevel?: UiLevel;
 }
 

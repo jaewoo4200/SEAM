@@ -1,6 +1,5 @@
 /**
- * Gates and the "N advanced options" line of the Basic / Advanced levels
- * (blueprint 1.2).
+ * Gates and the "N advanced options" line of the Basic / Advanced levels.
  *
  * A gate renders exactly one `div.ui-gate` in both states, so a level, tab
  * or reveal change never changes the element type or parent of its children

@@ -1,5 +1,5 @@
 /**
- * What the Basic-only "Next steps" card says (UI overhaul stage 5). Pure.
+ * What the Basic-only "Next steps" card says (UI overhaul). Pure.
  *
  * The card is visible when a project is open, it was not closed for that
  * project this session, and either the scene has no TX or no RX, or the card
@@ -75,8 +75,8 @@ export function nextStepsView(
   return { lead: lead(hasTx, hasRx), rows, canSimulate: !missing };
 }
 
-/** The row whose button takes focus after `id`'s button removes its row
- *  (blueprint 1.5): the next TX/RX row, else Simulate paths. */
+/** The row whose button takes focus after `id`'s button removes its row:
+ *  the next TX/RX row, else Simulate paths. */
 export function focusAfterRow(rows: readonly NextStepRow[], id: NextStepRowId): NextStepRowId {
   const after = rows.slice(rows.findIndex((r) => r.id === id) + 1);
   return after.find((r) => r.id === "rx" || r.id === "simulate")?.id ?? "simulate";

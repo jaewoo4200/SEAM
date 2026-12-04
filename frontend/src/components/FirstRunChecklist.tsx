@@ -1,6 +1,6 @@
 /**
- * The "Getting started" card at the top of the left sidebar (UI overhaul
- * stage 4): seven steps that tick themselves from store state and store
+ * The "Getting started" card at the top of the left sidebar (UI overhaul):
+ * seven steps that tick themselves from store state and store
  * actions. Shown while `firstRun.dismissed` is false (a fresh profile); the
  * toolbar's ? button reopens it. Its state is per viewer (stw.firstRun.v1).
  *
@@ -19,7 +19,7 @@ import { runShowMe } from "../utils/showMe";
 
 const GUIDES_URL = "https://jaewoo4200.github.io/SEAM/en/guides/index.html";
 
-/** Where focus goes when × unmounts the card (blueprint 1.5). */
+/** Where focus goes when × unmounts the card. */
 const HELP_SELECTOR = '[data-seam-target="toolbar:help"]';
 
 /** Undo the global button chrome for the header's glyph buttons. */

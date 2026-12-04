@@ -1050,7 +1050,7 @@ export default function ChannelPanel() {
   // Basic hides CFR points and the Live parameters (channel:live). The two
   // that are this panel's own knobs are still sent, so the chip names them
   // when they leave their defaults; Frequency, Bandwidth and Noise figure
-  // mirror Global and TX power the selected TX (blueprint 1.3).
+  // mirror Global and TX power the selected TX.
   const channelLiveRevealed = useAppStore((s) => s.revealed["channel:live"] === true);
   const channelChip = channelLiveRevealed
     ? []

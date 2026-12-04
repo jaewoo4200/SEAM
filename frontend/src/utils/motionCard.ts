@@ -1,11 +1,11 @@
 /**
- * The Motion card's plan (UI overhaul stage 6) and the request helpers it
+ * The Motion card's plan (UI overhaul) and the request helpers it
  * shares with the Scenario playback card. Pure: no store (type-only import),
  * no DOM, so node tests pin the bodies both cards send.
  *
  * The Motion card builds no new request: all rows ticked runs the Scenario
  * card's default scenario, receivers only runs the UE trajectory card's
- * default routes run (blueprint section 8, Q2).
+ * default routes run.
  */
 import type { AppState } from "../store/appStore";
 import type { Actor, Device, Scene, ScenarioResultSet, SensingTrackOptions } from "../types/api";
@@ -99,7 +99,7 @@ export type MotionPlan =
   | { kind: "blocked"; reason: "mixed" | "none" | "nothing" };
 
 /**
- * The run for the ticked rows (section 8, Q2): every row ticked runs the
+ * The run for the ticked rows: every row ticked runs the
  * Scenario card's default scenario; every actor unticked and at least one
  * receiver ticked runs the UE trajectory card's default routes run for the
  * ticked receivers; any other mix has no request (no API can park an actor
@@ -188,7 +188,7 @@ export function defaultUeHeightM(scene: Scene | null): number {
 }
 
 /** Where the Motion card shows: the Motion tab in both levels, and All in
- *  Basic only, so Advanced + All stays the v0.1.19 column (section 8, Q1). */
+ *  Basic only, so Advanced + All stays the v0.1.19 column. */
 export function motionCardShown(tab: ResultsTab, level: UiLevel): boolean {
   return tab === "motion" || (tab === "all" && level === "basic");
 }

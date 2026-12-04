@@ -1,5 +1,5 @@
 /**
- * The toolbar's two-state "Basic | Advanced" switch (UI overhaul stage 2).
+ * The toolbar's two-state "Basic | Advanced" switch (UI overhaul).
  * Always visible, never disabled: the level is view state only (P4), so it
  * may change while a solve runs. The choice is persisted per browser.
  */
@@ -36,7 +36,7 @@ export default function LevelSwitch() {
   );
 }
 
-/** The toolbar's ? button (stage 4): reopens and expands the Getting started
+/** The toolbar's ? button: reopens and expands the Getting started
  *  checklist. Also the focus target when the checklist's × closes it. */
 export function HelpButton() {
   const setFirstRunDismissed = useAppStore((s) => s.setFirstRunDismissed);

@@ -1,5 +1,5 @@
 /**
- * Focus across a busy phase (P7, blueprint 1.5). While `busy` is set, the
+ * Focus across a busy phase. While `busy` is set, the
  * store's actions disable most buttons and fields; a focused control that
  * becomes disabled drops keyboard focus to <body>. The keeper remembers the
  * control that had focus when busy started and, when busy ends, gives focus

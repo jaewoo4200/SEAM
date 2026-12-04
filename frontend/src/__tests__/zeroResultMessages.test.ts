@@ -1,5 +1,5 @@
 /**
- * UI overhaul stage 5, renames 6 and 8: a manual paths solve that returns no
+ * UI overhaul, the missing-device errors: a manual paths solve that returns no
  * paths because the scene lacks a TX or an RX, and a manual radio-map solve
  * on a scene without a transmitter, end in an error toast that stays instead
  * of a success-styled notice. Every other case keeps the v0.1.19 notice, and
@@ -71,7 +71,7 @@ function arrange(devices: Device[], pathAnswer: PathResultSet, mapAnswer = radio
   ]);
 }
 
-test("the exact rename texts", () => {
+test("the exact missing-device texts", () => {
   assert.equal(
     NO_PATHS_NEEDS_TX_RX,
     "No paths: the scene needs at least one TX and one RX. Add them with +TX and +RX in the scene tree.",
@@ -81,7 +81,7 @@ test("the exact rename texts", () => {
   assert.equal(EMPTY_RADIO_MAP_WARNING, "no transmitters in scene; radio map is empty");
 });
 
-test("0 paths with the warning on a scene without rx: error is the rename-6 text", async () => {
+test("0 paths with the warning on a scene without rx: error is the no-TX/RX paths text", async () => {
   arrange([TX], paths(0, [NO_MATCHING_DEVICES_WARNING]));
   await state().simulatePaths();
   assert.equal(state().error, NO_PATHS_NEEDS_TX_RX);
@@ -90,7 +90,7 @@ test("0 paths with the warning on a scene without rx: error is the rename-6 text
   assert.equal(state().mode, "results");
 });
 
-test("same answer on a scene without tx: the rename-6 text", async () => {
+test("same answer on a scene without tx: the no-TX/RX paths text", async () => {
   arrange([RX], paths(0, [NO_MATCHING_DEVICES_WARNING]));
   await state().simulatePaths();
   assert.equal(state().error, NO_PATHS_NEEDS_TX_RX);
@@ -117,7 +117,7 @@ test("0 paths without the warning keeps the notice even on a scene without rx", 
   assert.equal(state().notice, "Simulated 0 path(s) via mock backend");
 });
 
-test("radio map with the empty warning: error is the rename-8 text", async () => {
+test("radio map with the empty warning: error is the no-TX radio-map text", async () => {
   arrange([], paths(0, []), radioMap([EMPTY_RADIO_MAP_WARNING]));
   await state().simulateRadioMap();
   assert.equal(state().error, EMPTY_RADIO_MAP_NO_TX);
@@ -137,7 +137,7 @@ test("radio map without the warning: the v0.1.19 notice", async () => {
 const SIONNA_EMPTY_MAP =
   "sionna radio map failed: scene has no transmitters; cannot compute a radio map; see logs";
 
-test("radio map with the Sionna no-transmitter warning on a scene without tx: the rename-8 text", async () => {
+test("radio map with the Sionna no-transmitter warning on a scene without tx: the no-TX radio-map text", async () => {
   arrange([RX], paths(0, []), radioMap([SIONNA_EMPTY_MAP]));
   await state().simulateRadioMap();
   assert.equal(state().error, EMPTY_RADIO_MAP_NO_TX);
@@ -151,7 +151,7 @@ test("radio map with the empty warning on a scene that has a tx (tx_ids select n
   assert.equal(state().notice, "Radio map computed via mock backend");
 });
 
-test("an automatic or periodic radio-map rerun keeps the v0.1.19 notice (rename 8 is manual only)", async () => {
+test("an automatic or periodic radio-map rerun keeps the v0.1.19 notice (the no-TX radio-map error is manual only)", async () => {
   arrange([], paths(0, []), radioMap([EMPTY_RADIO_MAP_WARNING]));
   await state().simulateRadioMap(true);
   assert.equal(state().error, null);
@@ -159,19 +159,19 @@ test("an automatic or periodic radio-map rerun keeps the v0.1.19 notice (rename 
   assert.equal(state().radioMap?.result_id, "rm_1", "the result is stored as before");
 });
 
-test("the subprocess-engine warning without the '; no paths computed' suffix: the rename-6 text", async () => {
+test("the subprocess-engine warning without the '; no paths computed' suffix: the no-TX/RX paths text", async () => {
   arrange([TX], paths(0, ["scene has no matching tx/rx devices"]));
   await state().simulatePaths();
   assert.equal(state().error, NO_PATHS_NEEDS_TX_RX);
   assert.equal(state().notice, null);
 });
 
-// Review fix U-5F: a rename-6/8 error whose cause the user has fixed must not
+// Review fix U-5F: a missing-device error whose cause the user has fixed must not
 // outlive the next successful solve (the store clears `error` only on
 // dismiss, and the toast shows an error before a notice). Every other error
 // still survives unrelated actions, as in v0.1.19.
 
-test("after +RX, a solve with paths clears the stale rename-6 error and shows the notice", async () => {
+test("after +RX, a solve with paths clears the stale no-TX/RX paths error and shows the notice", async () => {
   arrange([TX, RX], paths(3, []));
   useAppStore.setState({ error: NO_PATHS_NEEDS_TX_RX });
   await state().simulatePaths();
@@ -179,14 +179,14 @@ test("after +RX, a solve with paths clears the stale rename-6 error and shows th
   assert.equal(state().notice, "Simulated 3 path(s) via mock backend");
 });
 
-test("a paths solve on a scene with tx and rx also clears a stale rename-8 error", async () => {
+test("a paths solve on a scene with tx and rx also clears a stale no-TX radio-map error", async () => {
   arrange([TX, RX], paths(3, []));
   useAppStore.setState({ error: EMPTY_RADIO_MAP_NO_TX });
   await state().simulatePaths();
   assert.equal(state().error, null);
 });
 
-test("after +TX, a radio map clears the stale rename-8 error", async () => {
+test("after +TX, a radio map clears the stale no-TX radio-map error", async () => {
   arrange([TX], paths(0, []), radioMap([]));
   useAppStore.setState({ error: EMPTY_RADIO_MAP_NO_TX });
   await state().simulateRadioMap();
@@ -194,7 +194,7 @@ test("after +TX, a radio map clears the stale rename-8 error", async () => {
   assert.equal(state().notice, "Radio map computed via mock backend");
 });
 
-test("a radio map on a scene still without rx keeps the rename-6 error", async () => {
+test("a radio map on a scene still without rx keeps the no-TX/RX paths error", async () => {
   arrange([TX], paths(0, []), radioMap([]));
   useAppStore.setState({ error: NO_PATHS_NEEDS_TX_RX });
   await state().simulateRadioMap();

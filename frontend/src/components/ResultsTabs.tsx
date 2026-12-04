@@ -1,5 +1,5 @@
 /**
- * The Results tab strip (blueprint 1.4): a `tablist` above the Results
+ * The Results tab strip: a `tablist` above the Results
  * column, sticky at the top of the right sidebar. Automatic activation: a
  * click or an arrow / Home / End key selects the tab. A tab change is view
  * state only (never disabled, no request). The panel it controls is

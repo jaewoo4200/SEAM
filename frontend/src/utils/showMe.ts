@@ -1,5 +1,5 @@
 /**
- * Show me (first-run checklist, UI overhaul stage 4): apply a step's plan
+ * Show me (first-run checklist): apply a step's plan
  * (firstRunSteps.showMePlan), then scroll to and focus its target, the first
  * visible `[data-seam-target="<target>"]`. DOM + store; not unit-tested (the
  * plan is).

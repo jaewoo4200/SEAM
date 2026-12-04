@@ -1,5 +1,5 @@
 /**
- * The task tabs of the Results column (blueprint 1.4): labels, which tab a
+ * The task tabs of the Results column: labels, which tab a
  * solve selects, the home tab of every dock card, and the strip's arrow keys.
  * Pure: no store, no storage. The tab list and the per-level filter live in
  * uiPrefs.ts (the store needs them at load) and are re-exported here.
@@ -70,7 +70,7 @@ export function tabForTarget(target: TaskTab, current: ResultsTab, level: UiLeve
 
 /** The tab after a user-started solve of `kind`. A result whose home tab the
  *  level does not offer (a sensing result in Basic) selects All from any tab,
- *  so its card is shown (blueprint 8.2 D1). Otherwise All and Data stay (A/B
+ *  so its card is shown. Otherwise All and Data stay (A/B
  *  compare and Run history read every solve, so the pin A -> re-solve -> B
  *  loop stays put), and any other tab moves to the kind's tab. */
 export function tabAfterSolve(kind: ResultKindForTab, current: ResultsTab, level: UiLevel): ResultsTab {

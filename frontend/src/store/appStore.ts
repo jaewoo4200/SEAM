@@ -116,7 +116,7 @@ const initialPanelLayout = loadPanelLayout();
 // Decided once per browser, before App renders and before any stw.* key is
 // written this load (usePanelSize writes stw.panelWidths in its mount effect):
 // a browser that has opened SEAM Studio before starts Advanced, a fresh
-// profile Basic (UI overhaul, blueprint 1.1).
+// profile Basic.
 const initialUiPrefs = loadUiPrefs();
 
 // localStorage key: id of the last successfully-opened project, reopened on
@@ -1026,7 +1026,7 @@ export interface AppState {
  *
  * Results loaded from disk (openProject, also at first load, and Run history
  * Load) are marked with `restoredResult` and tick nothing: only a solve that
- * finishes in this browser ticks paths, radio and channel (blueprint 8.2 D3).
+ * finishes in this browser ticks paths, radio and channel.
  */
 const restoredResults = new WeakSet<object>();
 
@@ -1278,7 +1278,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
     set({ resultEpochs: { ...get().resultEpochs, [kind]: get().sceneEpoch } });
   }
 
-  /** Tab patch of a user-started solve of `kind` (blueprint 1.4): the
+  /** Tab patch of a user-started solve of `kind`: the
    *  result's tab unless the user is on All or Data or the level has no such
    *  tab. Persists a changed tab; an unchanged one is not written. */
   function tabPatch(kind: ResultKindForTab): { resultsTab?: ResultsTab } {
@@ -2446,7 +2446,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
       // Docking right never hides the card (P6): select its home tab (unless
       // on All), in any mode, so it is on screen now or on the next visit; in
       // Basic the classic motion cards are revealed too (their line lives in
-      // the Motion card, stage 6).
+      // the Motion card).
       const { resultsTab, uiLevel, revealed } = get();
       const tab = tabForDockedCard(id, resultsTab, uiLevel);
       if (tab !== resultsTab) get().setResultsTab(tab);
@@ -2695,8 +2695,8 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
             visualPosePaths: null,
             selectedPathId: null,
             // 0 paths because the scene lacks a TX or an RX: an error that
-            // stays (rename 6); otherwise the v0.1.19 notice. A rename error
-            // the user has since fixed is cleared.
+            // stays; otherwise the v0.1.19 notice. Such a missing-device
+            // error whose cause the user has since fixed is cleared.
             ...clearResolvedDeviceError(state.error, state.scene?.devices ?? []),
             ...pathsSolveMessage(result, state.scene?.devices ?? []),
           });
@@ -2745,9 +2745,9 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
           // kind: the periodic tick keeps its v0.1.19 mode switch but never
           // changes or writes the Results tab.
           ...resultsMode(automatic ? undefined : "radio_map"),
-          // Empty because the scene has no transmitter: an error (rename 8),
+          // Empty because the scene has no transmitter: an error,
           // on a manual solve only; auto and periodic reruns keep the notice.
-          // A rename error the user has since fixed is cleared.
+          // A missing-device error whose cause the user has since fixed is cleared.
           ...clearResolvedDeviceError(get().error, devices),
           ...radioMapSolveMessage(result, devices, automatic),
         });

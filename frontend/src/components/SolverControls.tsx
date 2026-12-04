@@ -895,7 +895,7 @@ export default function SolverControls() {
   const targetConfig = target > 0 ? storedConfigs?.[target] : undefined;
   const targetLabel = targetConfig ? targetConfig.name || targetConfig.id : null;
 
-  // Tab gates (blueprint stage 3): each section shows on the tabs whose
+  // Tab gates: each section shows on the tabs whose
   // solves it configures; All shows the v0.1.19 card. A gate only hides, so
   // section state and every config value stay as they are (P2, P3).
   return (

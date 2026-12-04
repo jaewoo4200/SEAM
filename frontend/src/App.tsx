@@ -188,7 +188,7 @@ export default function App() {
             aria-labelledby={`results-tab-${resultsTab}`}
             className="results-tabpanel"
           >
-            {/* Stage 6: the Motion tab's first card; also on All in Basic,
+            {/* The Motion card: first on the Motion tab; also on All in Basic,
                 never on All in Advanced (the v0.1.19 column). */}
             <MotionGate>
               <MotionCard key={`mc-${projectId}`} />

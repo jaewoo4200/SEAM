@@ -141,7 +141,7 @@ export function ExportsSection() {
     >
       {ready === 0 && (
         <p className="hint" style={{ margin: "0 0 4px" }}>
-          {/* Basic hides the Sensing dataset action (rename 11). */}
+          {/* Basic hides the Sensing dataset action. */}
           {exportsEmptyHint(sensingActionShown)}
         </p>
       )}

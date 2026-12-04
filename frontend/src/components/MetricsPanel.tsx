@@ -295,10 +295,10 @@ function EmptyFigure({ title, hint }: { title: string; hint: string }) {
 
 export default function MetricsPanel() {
   const r = useAppStore((s) => s.channelResult);
-  // The empty trajectory figure names where to run one (rename 2).
+  // The empty trajectory figure names where to run one.
   const uiLevel = useAppStore((s) => s.uiLevel);
   // Basic keeps the per-figure PNG / SVG / CSV buttons behind one advanced
-  // line (Q13); the figures and Export all (CSV) stay.
+  // line; the figures and Export all (CSV) stay.
   const exportsRevealed = useAppStore((s) => s.revealed["metrics:exports"] === true);
   const figureExportsShown = uiLevel === "advanced" || exportsRevealed;
   const trajectory = useAppStore((s) => s.trajectory);

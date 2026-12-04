@@ -113,7 +113,7 @@ export function ownerLabel(o: ViewportOwner): string {
 
 /** Where the owner is controlled (`<tab> › <panel title>`); null for the scene.
  *  Basic hides the UE trajectory and Scenario playback cards, so it names the
- *  Motion tab for both (rename 9); Advanced names the PanelHost titles. */
+ *  Motion tab for both; Advanced names the PanelHost titles. */
 export function ownerPanel(o: ViewportOwner, level: UiLevel = "advanced"): string | null {
   switch (o.kind) {
     case "scene":

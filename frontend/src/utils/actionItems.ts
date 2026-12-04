@@ -1,6 +1,6 @@
 /**
  * The Actions ▾ menu items in the v0.1.19 order, with the four that Basic
- * hides behind the `toolbar:actions` line (blueprint 2.1). The toolbar maps
+ * hides behind the `toolbar:actions` line. The toolbar maps
  * this list to its handlers, so the menu and the tests read one list.
  */
 

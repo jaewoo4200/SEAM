@@ -1,6 +1,6 @@
 /**
  * The Basic-only "Next steps" card at the top of the left sidebar (UI
- * overhaul stage 5): shown when the open scene has no TX or no RX (an
+ * overhaul): shown when the open scene has no TX or no RX (an
  * imported scene, a cleared device list), with buttons that add the missing
  * devices and run the first solve. Session state only (store `nextStepsFor`,
  * `nextStepsClosed`); the rules live in utils/nextSteps.ts.
@@ -13,7 +13,7 @@ import { NEXT_STEPS_TITLE, focusAfterRow, nextStepsView } from "../utils/nextSte
 import type { NextStepRow } from "../utils/nextSteps";
 import { focusTarget } from "../utils/focusAfter";
 
-/** Where focus goes when the card closes (blueprint 1.5). */
+/** Where focus goes when the card closes. */
 const TREE_ADD_TX = '[data-seam-target="tree:add-tx"]';
 const rowButton = (id: string) => `.next-steps [data-next-step="${id}"]`;
 

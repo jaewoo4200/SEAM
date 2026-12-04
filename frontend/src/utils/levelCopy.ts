@@ -1,26 +1,26 @@
 /**
- * Texts that name a card or a tab, per level (UI overhaul, blueprint section
- * 0). Basic hides the UE trajectory and Scenario playback cards, so its texts
- * name the Motion tab; Advanced keeps the v0.1.19 text or the listed rename.
+ * Texts that name a card or a tab, per level (UI overhaul).
+ * Basic hides the UE trajectory and Scenario playback cards, so its texts
+ * name the Motion tab; Advanced keeps the v0.1.19 text or its reworded form.
  * Pure.
  */
 import type { UiLevel } from "../uiPrefs";
 import { TRAJECTORY_DEFAULT_POINTS } from "./motionCard";
 
-/** Under the actor inspector's "Simulate paths along trajectory" (rename 1):
+/** Under the actor inspector's "Simulate paths along trajectory":
  *  the run is a trajectory, so it plays in the UE trajectory card (the
  *  v0.1.19 text named Scenario playback); Basic names the Motion tab. */
 export function actorFlightHint(level: UiLevel): string {
   return level === "basic" ? "Animates in Results › Motion." : "Animates in Results › UE trajectory.";
 }
 
-/** The Metrics dashboard's empty trajectory figure (rename 2). */
+/** The Metrics dashboard's empty trajectory figure. */
 export function metricsTrajectoryHint(level: UiLevel): string {
   const where = level === "basic" ? "Results › Motion" : "UE trajectory card";
   return `Simulate a trajectory (${where}) to plot RSS / SNR / delay spread over time.`;
 }
 
-/** The Exports empty hint (rename 11, stage 2): Basic leaves out the Sensing
+/** The Exports empty hint: Basic leaves out the Sensing
  *  dataset action until the Actions ▾ line is revealed. */
 export function exportsEmptyHint(sensingActionShown: boolean): string {
   return sensingActionShown

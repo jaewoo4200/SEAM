@@ -1,5 +1,5 @@
 /**
- * Beginner-readable messages (UI overhaul stage 5, renames 6, 7 and 8). Pure.
+ * Beginner-readable messages (UI overhaul). Pure.
  *
  * - `friendlyMessage`: the error toast shows a friendly sentence followed by
  *   the raw backend text in brackets, at both levels. The store's `error`
@@ -19,7 +19,7 @@ interface FriendlyRow {
   friendly: string;
 }
 
-/** Tried in order; the first match wins (blueprint stage 5 table). */
+/** Tried in order; the first match wins. */
 const FRIENDLY_ROWS: readonly FriendlyRow[] = [
   {
     raw: "scene has no receiver to move along a trajectory",
@@ -65,20 +65,20 @@ export const EMPTY_RADIO_MAP_WARNING = "no transmitters in scene; radio map is e
  *  radio map" into "sionna radio map failed: …; see logs"). */
 export const SIONNA_EMPTY_RADIO_MAP_PREFIX = "sionna radio map failed: scene has no transmitters";
 
-/** Rename 6. */
+/** 0 paths on a scene without a TX or an RX (an error toast that stays). */
 export const NO_PATHS_NEEDS_TX_RX =
   "No paths: the scene needs at least one TX and one RX. Add them with +TX and +RX in the scene tree.";
-/** Rename 8. */
+/** An empty radio map on a scene without a TX (manual solves only). */
 export const EMPTY_RADIO_MAP_NO_TX =
   "Empty radio map: the scene has no transmitter. Add one with +TX in the scene tree.";
 
 export type SolveMessage = { error: string } | { notice: string };
 
-/** `{ error: null }` when `error` is the rename-6 or rename-8 text and the
+/** `{ error: null }` when `error` is one of these two missing-device texts and the
  *  scene now has the devices it asked for, `{}` otherwise: a fixed cause must
  *  not outlive the next solve, while every other error still survives
  *  unrelated actions as in v0.1.19. Spread it before the solve message so a
- *  new rename error wins. */
+ *  new missing-device error wins. */
 export function clearResolvedDeviceError(error: string | null, devices: readonly Device[]): { error?: null } {
   const hasTx = devices.some((d) => d.kind === "tx");
   const hasRx = devices.some((d) => d.kind === "rx");
