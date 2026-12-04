@@ -7,6 +7,9 @@ import { sameSolverConfig } from "../simConfig";
 import { EpochStaleChip, NumericInput } from "./common";
 import { useSectionOpen } from "../utils/sectionOpenMemory";
 import { SIMULATE_PATHS_LABEL, SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
+import { ADVANCED_GROUPS } from "../advancedGroups";
+import { Advanced, AdvancedLine } from "./Advanced";
+import HiddenKnobChip from "./HiddenKnobChip";
 
 /** Preset-select value prefix for the scene's stored configs (never a preset id). */
 const STORED_PREFIX = "stored:";
@@ -359,6 +362,9 @@ function GlobalSection() {
     sameSolverConfig(pathsConfig, baseStored) &&
     sameSolverConfig(radioMapConfig, baseStored);
   const selectValue = storedActive ? STORED_PREFIX + baseStored.id : activePreset;
+  const globalLineNames = ADVANCED_GROUPS["solver:global"].names.filter(
+    (n) => n !== "Engine" || engines.length > 1,
+  );
   const presetOptions = PRESETS.map((p) => (
     <option key={p.id} value={p.id}>
       {p.label}
@@ -424,26 +430,28 @@ function GlobalSection() {
           <option value="sionna">sionna</option>
         </select>
       </label>
-      {engines.length > 1 && (
-        <label className="solver-field">
-          <span className="solver-field-label">Engine</span>
-          <select
-            value={pathsConfig.engine ?? "builtin"}
-            disabled={disabled}
-            onChange={(e) =>
-              patchBoth({ engine: e.target.value === "builtin" ? null : e.target.value })
-            }
-            title="Sionna version the paths solve runs on (alternate versions run in their own venv; see docs/sionna_versions.md)"
-          >
-            {engines.map((eng) => (
-              <option key={eng.id} value={eng.id} disabled={!eng.available}>
-                {eng.label}
-                {eng.available ? "" : " (not installed)"}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <Advanced group="solver:global" part={1}>
+        {engines.length > 1 && (
+          <label className="solver-field">
+            <span className="solver-field-label">Engine</span>
+            <select
+              value={pathsConfig.engine ?? "builtin"}
+              disabled={disabled}
+              onChange={(e) =>
+                patchBoth({ engine: e.target.value === "builtin" ? null : e.target.value })
+              }
+              title="Sionna version the paths solve runs on (alternate versions run in their own venv; see docs/sionna_versions.md)"
+            >
+              {engines.map((eng) => (
+                <option key={eng.id} value={eng.id} disabled={!eng.available}>
+                  {eng.label}
+                  {eng.available ? "" : " (not installed)"}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </Advanced>
       <NumField
         label="Frequency"
         unit="GHz"
@@ -471,15 +479,19 @@ function GlobalSection() {
         disabled={disabled}
         onChange={(v) => patchBoth({ noise_figure_db: v })}
       />
-      <NumField
-        label="Seed"
-        step={1}
-        min={0}
-        value={pathsConfig.seed}
-        disabled={disabled}
-        onChange={(v) => patchBoth({ seed: v })}
-        clamp={(v) => Math.max(0, Math.round(v))}
-      />
+      <Advanced group="solver:global" part={2}>
+        <NumField
+          label="Seed"
+          step={1}
+          min={0}
+          value={pathsConfig.seed}
+          disabled={disabled}
+          onChange={(v) => patchBoth({ seed: v })}
+          clamp={(v) => Math.max(0, Math.round(v))}
+        />
+      </Advanced>
+      {/* Engine is named only when its row would render. */}
+      <AdvancedLine group="solver:global" names={globalLineNames} />
     </Section>
   );
 }
@@ -684,58 +696,63 @@ function PathsSection() {
         </button>
       </div>
       <AccuracyPresets config={config} patch={patch} disabled={disabled} />
-      <DepthSliders config={config} patch={patch} disabled={disabled} />
-      {/* PathSolver only: RadioMapSolver has no per-source path cap. */}
-      <NumField
-        label="Candidate paths / source"
-        title="Solver search budget (max_num_paths_per_src): candidate paths traced per source (per transmitter; per antenna element with Synthetic array off) before they are validated. Bounds solver memory and time; too low can miss valid paths."
-        step={1}
-        min={1}
-        value={config.max_num_paths_per_src}
-        disabled={disabled}
-        onChange={(v) => patch({ max_num_paths_per_src: v })}
-        clamp={(v) => Math.max(1, Math.round(v))}
-      />
-      {/* Optional: empty = keep every completed path (the key is not sent). */}
-      <label
-        className="solver-field"
-        title="Returned-path limit (max_returned_paths_per_tx): keep only the strongest N completed paths per transmitter, across all its receivers, in the result and the ray view. Empty = keep all."
-      >
-        <span className="solver-field-label">Keep paths / TX</span>
-        <span className="solver-field-input">
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={config.max_returned_paths_per_tx ?? ""}
-            placeholder="all"
-            disabled={disabled}
-            onChange={(e) => {
-              if (e.target.value === "") {
-                patch({ max_returned_paths_per_tx: null });
-                return;
-              }
-              const v = Math.round(Number(e.target.value));
-              if (Number.isFinite(v) && v >= 1) patch({ max_returned_paths_per_tx: v });
-            }}
-          />
-        </span>
-      </label>
-      <Check
-        label="Synthetic array"
-        checked={config.synthetic_array}
-        disabled={disabled}
-        onChange={(v) => patch({ synthetic_array: v })}
-      />
-      {/* PathSolver(deterministic=True): bit-identical paths across runs (#32(a)). */}
-      <Check
-        label="Deterministic"
-        checked={config.deterministic ?? false}
-        disabled={disabled}
-        onChange={(v) => patch({ deterministic: v })}
-      />
-      <div className="solver-subhead">Mechanisms</div>
-      <Mechanisms config={config} patch={patch} disabled={disabled} />
+      <Advanced group="solver:paths" part={1}>
+        <DepthSliders config={config} patch={patch} disabled={disabled} />
+      </Advanced>
+      <Advanced group="solver:paths" part={2}>
+        {/* PathSolver only: RadioMapSolver has no per-source path cap. */}
+        <NumField
+          label="Candidate paths / source"
+          title="Solver search budget (max_num_paths_per_src): candidate paths traced per source (per transmitter; per antenna element with Synthetic array off) before they are validated. Bounds solver memory and time; too low can miss valid paths."
+          step={1}
+          min={1}
+          value={config.max_num_paths_per_src}
+          disabled={disabled}
+          onChange={(v) => patch({ max_num_paths_per_src: v })}
+          clamp={(v) => Math.max(1, Math.round(v))}
+        />
+        {/* Optional: empty = keep every completed path (the key is not sent). */}
+        <label
+          className="solver-field"
+          title="Returned-path limit (max_returned_paths_per_tx): keep only the strongest N completed paths per transmitter, across all its receivers, in the result and the ray view. Empty = keep all."
+        >
+          <span className="solver-field-label">Keep paths / TX</span>
+          <span className="solver-field-input">
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={config.max_returned_paths_per_tx ?? ""}
+              placeholder="all"
+              disabled={disabled}
+              onChange={(e) => {
+                if (e.target.value === "") {
+                  patch({ max_returned_paths_per_tx: null });
+                  return;
+                }
+                const v = Math.round(Number(e.target.value));
+                if (Number.isFinite(v) && v >= 1) patch({ max_returned_paths_per_tx: v });
+              }}
+            />
+          </span>
+        </label>
+        <Check
+          label="Synthetic array"
+          checked={config.synthetic_array}
+          disabled={disabled}
+          onChange={(v) => patch({ synthetic_array: v })}
+        />
+        {/* PathSolver(deterministic=True): bit-identical paths across runs (#32(a)). */}
+        <Check
+          label="Deterministic"
+          checked={config.deterministic ?? false}
+          disabled={disabled}
+          onChange={(v) => patch({ deterministic: v })}
+        />
+        <div className="solver-subhead">Mechanisms</div>
+        <Mechanisms config={config} patch={patch} disabled={disabled} />
+      </Advanced>
+      <AdvancedLine group="solver:paths" />
     </Section>
   );
 }
@@ -774,22 +791,24 @@ function RadioMapSection() {
             />
             Auto update
           </label>
-          <label
-            className="solver-auto"
-            title="Also re-solve on a fixed period — for dynamic environments fed by live sensing (/live/state), where positions change without a scene edit"
-          >
-            every
-            <select
-              value={radioMapIntervalSec ?? 0}
-              onChange={(e) => setRadioMapInterval(Number(e.target.value) || null)}
+          <Advanced group="solver:radiomap" part={1}>
+            <label
+              className="solver-auto"
+              title="Also re-solve on a fixed period — for dynamic environments fed by live sensing (/live/state), where positions change without a scene edit"
             >
-              <option value={0}>—</option>
-              <option value={10}>10 s</option>
-              <option value={30}>30 s</option>
-              <option value={60}>1 min</option>
-              <option value={300}>5 min</option>
-            </select>
-          </label>
+              every
+              <select
+                value={radioMapIntervalSec ?? 0}
+                onChange={(e) => setRadioMapInterval(Number(e.target.value) || null)}
+              >
+                <option value={0}>—</option>
+                <option value={10}>10 s</option>
+                <option value={30}>30 s</option>
+                <option value={60}>1 min</option>
+                <option value={300}>5 min</option>
+              </select>
+            </label>
+          </Advanced>
         </>
       }
     >
@@ -837,9 +856,14 @@ function RadioMapSection() {
         </select>
       </label>
       <AccuracyPresets config={config} patch={patch} disabled={disabled} />
-      <DepthSliders config={config} patch={patch} disabled={disabled} />
-      <div className="solver-subhead">Mechanisms</div>
-      <Mechanisms config={config} patch={patch} disabled={disabled} />
+      <Advanced group="solver:radiomap" part={2}>
+        <DepthSliders config={config} patch={patch} disabled={disabled} />
+      </Advanced>
+      <Advanced group="solver:radiomap" part={3}>
+        <div className="solver-subhead">Mechanisms</div>
+        <Mechanisms config={config} patch={patch} disabled={disabled} />
+      </Advanced>
+      <AdvancedLine group="solver:radiomap" />
     </Section>
   );
 }
@@ -859,11 +883,15 @@ export default function SolverControls() {
   return (
     <div className="panel solver-controls">
       <h3 className="panel-title">Simulation</h3>
+      <HiddenKnobChip />
       <GlobalSection />
       <PathsSection />
       <RadioMapSection />
       <BeamformingSection />
-      <LiveAiSection />
+      <Advanced group="solver:live" part={1}>
+        <LiveAiSection />
+      </Advanced>
+      <AdvancedLine group="solver:live" />
       <div className="panel-actions">
         <button
           disabled={!projectId || busy !== null}

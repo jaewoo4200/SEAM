@@ -19,6 +19,7 @@ import HiddenKnobChip from "../components/HiddenKnobChip";
 import LevelSwitch from "../components/LevelSwitch";
 import { PanelVisibleContext, usePanelVisible } from "../components/panelVisibility";
 import { defaultSimConfig } from "../simConfig";
+import SolverControls from "../components/SolverControls";
 import { markup } from "./renderMarkup";
 
 const SRC = process.env.npm_package_json
@@ -153,4 +154,123 @@ test("Basic shows the chip naming Seed when seed differs", () => {
   assert.equal(markup(HiddenKnobChip, {}), "");
   serveState({ uiLevel: "basic", pathsConfig: defaultSimConfig(), radioMapConfig: defaultSimConfig() });
   assert.equal(markup(HiddenKnobChip, {}), "");
+});
+
+// ---------------------------------------------------------------- part B
+/** The markup of the element that opens at `start` (balanced on its tag). */
+function elementAt(html: string, start: number): string {
+  const tag = /^<([a-z0-9]+)/.exec(html.slice(start))?.[1];
+  assert.ok(tag, `no element at ${start}`);
+  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, "g");
+  re.lastIndex = start;
+  let depth = 0;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return html.slice(start, m.index + m[0].length);
+  }
+  throw new Error(`unbalanced <${tag}> at ${start}`);
+}
+
+/** The whole gate element with this id (asserts it exists). */
+function gate(html: string, id: string): string {
+  const at = html.indexOf(`<div class="ui-gate" id="${id}"`);
+  assert.ok(at >= 0, `gate ${id} not rendered`);
+  return elementAt(html, at);
+}
+
+const HIDDEN = 'style="display:none"';
+const SHOWN = 'style="display:contents"';
+
+/** Every adv-line button's text (tags stripped). */
+function lines(html: string): string[] {
+  return [...html.matchAll(/<button type="button" class="adv-line"[^>]*>(.*?)<\/button>/g)].map((m) =>
+    m[1].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&"),
+  );
+}
+
+function solverState(level: "basic" | "advanced"): void {
+  serveState({
+    uiLevel: level,
+    revealed: {},
+    resultsTab: level === "basic" ? "links" : "all",
+    mode: "results",
+    projectId: "p",
+    busy: null,
+    scene: null,
+    engines: [],
+    pathsConfig: defaultSimConfig(),
+    radioMapConfig: defaultSimConfig(),
+    radioMapIntervalSec: null,
+    liveMode: false,
+    sendScreenshot: false,
+  });
+}
+
+test("Basic SolverControls renders the Global, Paths and Live & AI lines with exact text", () => {
+  solverState("basic");
+  const html = markup(SolverControls, {});
+  assert.deepEqual(lines(html), [
+    "▸ 1 advanced option: Seed",
+    "▸ 14 advanced options: Max depth, Samples / it (log 10), Candidate paths / source, …",
+    "▸ 11 advanced options: Radio map every, Max depth, Samples / it (log 10), …",
+    "▸ 1 advanced section: Live & AI",
+  ]);
+  // With more than one engine the Global line names Engine too.
+  serveState({
+    engines: [
+      { id: "builtin", label: "builtin", kind: "builtin", adapter: "builtin", python: null, available: true },
+      { id: "alt", label: "alt", kind: "subprocess", adapter: "sionna_rt", python: null, available: true },
+    ] as AppState["engines"],
+  });
+  assert.equal(lines(markup(SolverControls, {}))[0], "▸ 2 advanced options: Engine, Seed");
+  serveState({ engines: [] });
+});
+
+test("Basic keeps hidden solver fields in the markup inside display:none", () => {
+  solverState("basic");
+  const html = markup(SolverControls, {});
+  const seed = gate(html, "adv-solver-global-2");
+  assert.ok(seed.includes(HIDDEN) && seed.includes(">Seed<"));
+  const depth = gate(html, "adv-solver-paths-1");
+  assert.ok(depth.startsWith(`<div class="ui-gate" id="adv-solver-paths-1" ${HIDDEN}>`));
+  assert.match(depth, /Max depth/);
+  assert.match(depth, /Samples \/ it \(log 10\)/);
+  const knobs = gate(html, "adv-solver-paths-2");
+  for (const name of ["Candidate paths / source", "Keep paths / TX", "Synthetic array", "Deterministic", "Mechanisms", "Lit-region diffraction", "Atmospheric absorption"]) {
+    assert.ok(knobs.includes(name), `${name} not inside adv-solver-paths-2`);
+  }
+  assert.match(gate(html, "adv-solver-radiomap-1"), /every<select/);
+  assert.match(gate(html, "adv-solver-radiomap-2"), /Max depth/);
+  assert.match(gate(html, "adv-solver-radiomap-3"), /Mechanisms.*Line of sight/);
+  assert.match(gate(html, "adv-solver-live-1"), /Live sync.*Attach viewport to AI/);
+  for (const id of ["adv-solver-global-1", "adv-solver-radiomap-1", "adv-solver-live-1"]) {
+    assert.ok(gate(html, id).includes(HIDDEN), id);
+  }
+  // The Accuracy buttons, Simulate and the Beamforming section stay visible.
+  assert.ok(!knobs.includes("Accuracy") && !depth.includes("Accuracy"));
+  assert.match(html, /aria-label="Accuracy preset"/);
+});
+
+test("Advanced SolverControls renders no advanced line and no chip", () => {
+  solverState("advanced");
+  serveState({ pathsConfig: { ...defaultSimConfig(), seed: 7 } });
+  const html = markup(SolverControls, {});
+  assert.doesNotMatch(html, /adv-line/);
+  assert.doesNotMatch(html, /adv-chip/);
+  for (const id of ["adv-solver-global-1", "adv-solver-global-2", "adv-solver-paths-1", "adv-solver-paths-2", "adv-solver-radiomap-1", "adv-solver-radiomap-2", "adv-solver-radiomap-3", "adv-solver-live-1"]) {
+    assert.ok(gate(html, id).includes(SHOWN), id);
+  }
+});
+
+test("the hidden-settings chip sits directly under the Simulation title in Basic", () => {
+  solverState("basic");
+  serveState({ pathsConfig: { ...defaultSimConfig(), seed: 7 }, radioMapConfig: { ...defaultSimConfig(), seed: 7 } });
+  assert.match(
+    markup(SolverControls, {}),
+    /<h3 class="panel-title">Simulation<\/h3><span class="adv-chip"[^>]*>Advanced settings in use: Seed<\/span>/,
+  );
+  // Revealing Global shows Seed on screen, so the chip drops it.
+  serveState({ revealed: { "solver:global": true } });
+  assert.doesNotMatch(markup(SolverControls, {}), /adv-chip/);
+  serveState({ revealed: {} });
 });

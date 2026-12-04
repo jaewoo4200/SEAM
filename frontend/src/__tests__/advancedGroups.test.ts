@@ -21,10 +21,6 @@ const SRC = process.env.npm_package_json
  *  below fails while a listed group already has a call site, so the set
  *  cannot go stale. */
 const NOT_YET_WIRED = new Set<AdvancedGroupId>([
-  "solver:global",
-  "solver:paths",
-  "solver:radiomap",
-  "solver:live",
   "results:research",
   "results:exports",
   "channel:live",
