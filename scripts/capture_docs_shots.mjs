@@ -503,7 +503,10 @@ const SHOTS = [
       // The Radio map solver section starts collapsed; open it and scroll it
       // up so its fields are in the shot.
       await expandSection(page, "Radio map", { scroll: true });
-      await autoFrame(page, { az: -2.0, el: 0.9, pad: 0.95 });
+      // Seen from high up the map reads as a flat heatmap; from a low angle
+      // the outdoor Starter's wide line-of-sight area (red, past the ground)
+      // looked like a slab standing behind the buildings.
+      await autoFrame(page, { az: -2.0, el: 1.2, pad: 0.8 });
     },
     keepNotice: true, // the caption shows the completion toast
   },
