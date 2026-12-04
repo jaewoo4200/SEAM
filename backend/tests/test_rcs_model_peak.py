@@ -240,15 +240,11 @@ def _strip_peak(targets: list[dict]) -> list[dict]:
     return [{k: v for k, v in t.items() if k != "rcs_model_peak_dbsm"} for t in targets]
 
 
-def _without_timings(value):
-    """``value`` without the wall-clock ``solve_s`` of background_meta."""
-    if isinstance(value, dict):
-        return {k: _without_timings(v) for k, v in value.items() if k != "solve_s"}
-    if isinstance(value, list):
-        return [_without_timings(v) for v in value]
-    return value
-
-
+# Only platform-independent values are pinned: request dumps, hashes, solver
+# inputs, target summaries and cache keys. Digests of solver OUTPUTS (paths,
+# frames) are left out on purpose: their floats differ in the last bit between
+# platforms (Windows here, Linux in CI), so a digest of them cannot be pinned.
+# Output parity is the job of test_trackb_p1_v0116_golden.py (with a tolerance).
 def _fingerprints(client) -> dict:
     sensing = _sensing(client)
     scenario = _scenario(client)
@@ -266,14 +262,12 @@ def _fingerprints(client) -> dict:
         "sensing.sensing_request": _digest(smeta["sensing_request"]),
         "sensing.solver_inputs": _digest(smeta["solver_inputs"]),
         "sensing.targets": _digest(_strip_peak(sensing["targets"])),
-        "sensing.paths": _digest(sensing["paths"]),
         "scenario.scene_hash": cmeta["scene_hash"],
         "scenario.rf_assignment_hash": cmeta["rf_assignment_hash"],
         "scenario.sim_config_hash": cmeta["sim_config_hash"],
         "scenario.solver_inputs": _digest(cmeta["solver_inputs"]),
         "scenario.options": _digest(cmeta["sensing"]["options"]),
         "scenario.cache_keys": _digest(keys),
-        "scenario.frames": _digest(_without_timings(scenario["frames"])),
     }
 
 
@@ -290,14 +284,12 @@ PINNED: dict = {
     "sensing.sensing_request": "f8436b6ac032c30a",
     "sensing.solver_inputs": "377f2b1c3a5071d0",
     "sensing.targets": "d5b04938efb86310",
-    "sensing.paths": "53d87c37221379e3",
     "scenario.scene_hash": _SCENE_HASH,
     "scenario.rf_assignment_hash": _RF_HASH,
     "scenario.sim_config_hash": _CFG_HASH,
     "scenario.solver_inputs": "f8ab143bdbe00b21",
     "scenario.options": "7f592f1330589f17",
     "scenario.cache_keys": "b37f43941e9f2c51",
-    "scenario.frames": "bd06c7d52c35b13d",
 }
 
 
