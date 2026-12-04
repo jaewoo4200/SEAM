@@ -150,3 +150,11 @@ test("radio map with the empty warning on a scene that has a tx (tx_ids select n
   assert.equal(state().error, null);
   assert.equal(state().notice, "Radio map computed via mock backend");
 });
+
+test("an automatic or periodic radio-map rerun keeps the v0.1.19 notice (rename 8 is manual only)", async () => {
+  arrange([], paths(0, []), radioMap([EMPTY_RADIO_MAP_WARNING]));
+  await state().simulateRadioMap(true);
+  assert.equal(state().error, null);
+  assert.equal(state().notice, "Radio map computed via mock backend");
+  assert.equal(state().radioMap?.result_id, "rm_1", "the result is stored as before");
+});

@@ -684,7 +684,7 @@ export interface AppState {
   /** Clear the last RF compile result (dismiss the ValidationPanel summary). */
   clearCompileResult: () => void;
   simulatePaths: (automatic?: boolean) => Promise<void>;
-  simulateRadioMap: () => Promise<void>;
+  simulateRadioMap: (automatic?: boolean) => Promise<void>;
   /** Mesh radio map over the current selection (uses selection as prim_ids).
    *  `maxTriangles` caps the sampled triangles per surface (denser paint costs
    *  more; the backend subsamples with a uniform stride to stay under it). */
@@ -1228,7 +1228,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
     autoInFlight = true;
     switch (target) {
       case "radioMap":
-        void get().simulateRadioMap().finally(done);
+        void get().simulateRadioMap(true).finally(done);
         return;
       case "beamforming":
         void get().runBeamforming().finally(done);
@@ -2714,7 +2714,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
       }
     },
 
-    simulateRadioMap: async () => {
+    simulateRadioMap: async (automatic = false) => {
       const pid = get().projectId;
       if (!pid) return;
       await run("Simulating radio map…", async () => {
@@ -2723,8 +2723,9 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
         set({
           radioMap: result,
           ...resultsMode("radio_map"),
-          // Empty because the scene has no transmitter: an error (rename 8).
-          ...radioMapSolveMessage(result, get().scene?.devices ?? []),
+          // Empty because the scene has no transmitter: an error (rename 8),
+          // on a manual solve only; auto and periodic reruns keep the notice.
+          ...radioMapSolveMessage(result, get().scene?.devices ?? [], automatic),
         });
         stampResult("radio_map");
         await refetchSceneInner();
@@ -3433,7 +3434,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
           // Skip a tick instead of queueing when something else is running —
           // periodic refreshes must never pile up behind a slow solve.
           if (!st.projectId || st.busy !== null) return;
-          void st.simulateRadioMap();
+          void st.simulateRadioMap(true);
         }, normalized * 1000);
       }
     },

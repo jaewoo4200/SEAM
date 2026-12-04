@@ -84,15 +84,19 @@ export function pathsSolveMessage(result: PathResultSet, devices: readonly Devic
   return { notice: `Simulated ${result.paths.length} path(s) via ${result.backend} backend` };
 }
 
-/** Message of a manual radio-map solve. The error applies only when the
- *  result carries the mock or Sionna no-transmitter warning and the scene has
- *  no tx; when it has one (the config's tx_ids select none) the v0.1.19 notice
- *  is kept. */
-export function radioMapSolveMessage(result: RadioMapResultSet, devices: readonly Device[]): SolveMessage {
+/** Message of a radio-map solve. The error applies only to a manual solve
+ *  whose result carries the mock or Sionna no-transmitter warning on a scene
+ *  with no tx; when it has one (the config's tx_ids select none), and on an
+ *  automatic or periodic rerun, the v0.1.19 notice is kept. */
+export function radioMapSolveMessage(
+  result: RadioMapResultSet,
+  devices: readonly Device[],
+  automatic = false,
+): SolveMessage {
   const noTx = !devices.some((d) => d.kind === "tx");
   const empty = (result.warnings ?? []).some(
     (w) => w === EMPTY_RADIO_MAP_WARNING || w.startsWith(SIONNA_EMPTY_RADIO_MAP_PREFIX),
   );
-  if (empty && noTx) return { error: EMPTY_RADIO_MAP_NO_TX };
+  if (empty && noTx && !automatic) return { error: EMPTY_RADIO_MAP_NO_TX };
   return { notice: `Radio map computed via ${result.backend} backend` };
 }
