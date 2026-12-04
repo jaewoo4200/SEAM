@@ -530,6 +530,15 @@ export interface AppState {
   /** Mark a step done (once) and save. */
   noteFirstRun: (id: FirstRunStepId) => void;
 
+  // --- Basic "Next steps" card (session only, never persisted) ---
+  /** Project the card was shown for this session (it then stays up until the
+   *  first path result even after +TX / +RX). */
+  nextStepsFor: string | null;
+  /** Project whose card the user closed this session. */
+  nextStepsClosed: string | null;
+  markNextStepsShown: (projectId: string) => void;
+  closeNextSteps: (projectId: string) => void;
+
   // --- live sync + AI screenshot groundwork ---
   liveMode: boolean;
   /** Latest viewport JPEG data URL (captured on demand from Viewer3D). */
@@ -1882,6 +1891,8 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
     resultsTab: initialUiPrefs.resultsTab,
     revealed: {},
     firstRun: initialUiPrefs.firstRun,
+    nextStepsFor: null,
+    nextStepsClosed: null,
 
     liveMode: false,
     lastViewportShot: null,
@@ -2512,6 +2523,12 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
       set({ firstRun: next });
       saveFirstRun(next);
     },
+
+    markNextStepsShown: (projectId) => {
+      if (get().nextStepsFor !== projectId) set({ nextStepsFor: projectId });
+    },
+
+    closeNextSteps: (projectId) => set({ nextStepsClosed: projectId }),
 
     selectPrim: (primId, additive = false) => {
       const { selection } = get();

@@ -5,6 +5,7 @@ import type { PanelSide } from "./usePanelSize";
 import Toolbar from "./components/Toolbar";
 import SceneTree from "./components/SceneTree";
 import FirstRunChecklist from "./components/FirstRunChecklist";
+import NextStepsCard from "./components/NextStepsCard";
 import Viewer3D from "./components/Viewer3D";
 import InspectorPanel from "./components/InspectorPanel";
 import RFMaterialPanel from "./components/RFMaterialPanel";
@@ -199,6 +200,8 @@ export default function App() {
           }}
         >
           <aside className="sidebar left">
+            {/* Basic only: what to do when the scene has no TX or no RX. */}
+            <NextStepsCard />
             {/* Getting started checklist (fresh profiles; reopened with ?). */}
             <FirstRunChecklist />
             <SceneTree />
