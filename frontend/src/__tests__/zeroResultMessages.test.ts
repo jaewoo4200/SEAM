@@ -158,3 +158,10 @@ test("an automatic or periodic radio-map rerun keeps the v0.1.19 notice (rename 
   assert.equal(state().notice, "Radio map computed via mock backend");
   assert.equal(state().radioMap?.result_id, "rm_1", "the result is stored as before");
 });
+
+test("the subprocess-engine warning without the '; no paths computed' suffix: the rename-6 text", async () => {
+  arrange([TX], paths(0, ["scene has no matching tx/rx devices"]));
+  await state().simulatePaths();
+  assert.equal(state().error, NO_PATHS_NEEDS_TX_RX);
+  assert.equal(state().notice, null);
+});

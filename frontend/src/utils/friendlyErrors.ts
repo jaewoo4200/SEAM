@@ -56,6 +56,8 @@ export function friendlyMessage(raw: string): string {
 
 /** Backend warning of a paths solve that found no tx/rx pair (mock and Sionna). */
 export const NO_MATCHING_DEVICES_WARNING = "scene has no matching tx/rx devices; no paths computed";
+/** Its start, which is all the Sionna subprocess-engine path emits. */
+const NO_MATCHING_DEVICES_PREFIX = "scene has no matching tx/rx devices";
 /** Backend warning of a mock radio map on a scene without a transmitter. */
 export const EMPTY_RADIO_MAP_WARNING = "no transmitters in scene; radio map is empty";
 /** Start of the Sionna backend's graceful-degradation warning for the same
@@ -78,7 +80,7 @@ export type SolveMessage = { error: string } | { notice: string };
  *  none) the v0.1.19 notice is kept. */
 export function pathsSolveMessage(result: PathResultSet, devices: readonly Device[]): SolveMessage {
   const missing = !devices.some((d) => d.kind === "tx") || !devices.some((d) => d.kind === "rx");
-  if (result.paths.length === 0 && (result.warnings ?? []).includes(NO_MATCHING_DEVICES_WARNING) && missing) {
+  if (result.paths.length === 0 && (result.warnings ?? []).some((w) => w.startsWith(NO_MATCHING_DEVICES_PREFIX)) && missing) {
     return { error: NO_PATHS_NEEDS_TX_RX };
   }
   return { notice: `Simulated ${result.paths.length} path(s) via ${result.backend} backend` };
