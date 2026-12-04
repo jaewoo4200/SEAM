@@ -23,16 +23,19 @@ export function focusTarget(selector: string): boolean {
   return true;
 }
 
-/** What can take keyboard focus (Show me, the busy-focus keeper). */
+/** What can take keyboard focus (Show me's focus move). */
 export const FOCUSABLE = "button, a[href], input, select, textarea, [tabindex]";
 
-/** `el` when it can take focus, else its first descendant that can and is
- *  on screen and enabled (a card root -> its heading or first control), else
- *  null. */
+const canFocus = (el: HTMLElement) =>
+  el.matches(FOCUSABLE) && el.getClientRects().length > 0 && !el.matches(":disabled");
+
+/** `el` when it can take focus (focusable, on screen and enabled), else its
+ *  first descendant that can (a card root -> its heading or first control),
+ *  else null. */
 export function focusableWithin(el: HTMLElement): HTMLElement | null {
-  if (el.matches(FOCUSABLE)) return el;
+  if (canFocus(el)) return el;
   for (const c of Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE))) {
-    if (c.getClientRects().length > 0 && !c.matches(":disabled")) return c;
+    if (canFocus(c)) return c;
   }
   return null;
 }

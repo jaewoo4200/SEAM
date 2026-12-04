@@ -48,6 +48,13 @@ test("focusableWithin returns the target itself, else its first enabled visible 
   assert.equal(focusableWithin(el({ focusable: false })), null);
 });
 
+test("focusableWithin skips a target that is disabled or hidden itself", () => {
+  const inner = el();
+  assert.equal(focusableWithin(el({ disabled: true }, [inner as never])), inner);
+  assert.equal(focusableWithin(el({ disabled: true })), null);
+  assert.equal(focusableWithin(el({ visible: false })), null);
+});
+
 test("Show me targets clear the measured tab strip, not a fixed one-row height", () => {
   const css = readFileSync(join(SRC, "index.css"), "utf8");
   assert.match(css, /\.sidebar\.right \[data-seam-target\] \{ scroll-margin-top: calc\(var\(--results-tabs-h, 36px\) \+ 8px\); \}/);
