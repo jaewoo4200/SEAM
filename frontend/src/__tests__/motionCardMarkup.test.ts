@@ -186,7 +186,7 @@ test("the motion:classic line reads 2 advanced cards", () => {
   assert.match(shown, /This card runs without the Scenario playback card/);
 });
 
-test("receivers only: the trajectory run button and the timing line", () => {
+test("the component source wires the timing line, the run label and the blocked hint", () => {
   // The car unticked cannot be served from a static render (local state), so
   // a scene whose only motion is a routed receiver plans a scenario; the
   // trajectory variant is pinned in motionCard.test.ts. Here: Basic copy of
@@ -195,6 +195,40 @@ test("receivers only: the trajectory run button and the timing line", () => {
   assert.match(src, /motionTimingLine\(uiLevel\)/);
   assert.match(src, /runButtonLabel\(plan\)/);
   assert.match(src, /blockedHint\(plan\.reason\)/);
+});
+
+test("receivers only (car unticked) in Basic: the trajectory run button and the Basic timing line", () => {
+  on("basic", "motion");
+  const html = markup(MotionCard, { initialUnchecked: ["car_001"] });
+  assert.match(html, /<button type="button" class="primary" data-motion-run="">Simulate trajectory<\/button>/);
+  assert.ok(html.includes('<p class="hint">8 points along each route (more options: Advanced).</p>'));
+  assert.doesNotMatch(html, />Num frames</, "no scenario timing for a trajectory run");
+  assert.equal(html.match(/<input type="checkbox" checked=""/g)?.length, 1, "rx_001 ticked, the car not");
+});
+
+test("receivers only in Advanced: the timing line names the UE trajectory card", () => {
+  on("advanced", "motion");
+  const html = markup(MotionCard, { initialUnchecked: ["car_001"] });
+  assert.ok(html.includes('<p class="hint">8 points along each route (change it in the UE trajectory card).</p>'));
+});
+
+test("mixed (rx_001 unticked, car ticked): a disabled run button and the mixed hint", () => {
+  on("basic", "motion");
+  const html = markup(MotionCard, { initialUnchecked: ["rx_001"] });
+  assert.match(html, /<button type="button" class="primary" data-motion-run="" disabled="">Simulate scenario<\/button>/);
+  assert.ok(
+    html.includes(
+      '<p class="hint">A scenario moves every receiver with a route and every actor with a trajectory together. ' +
+        "Tick all of them, or tick only receivers to move them without the actors.</p>",
+    ),
+  );
+});
+
+test("none ticked: a disabled run button and the none hint", () => {
+  on("basic", "motion");
+  const html = markup(MotionCard, { initialUnchecked: ["rx_001", "car_001"] });
+  assert.match(html, /<button type="button" class="primary" data-motion-run="" disabled="">Simulate scenario<\/button>/);
+  assert.ok(html.includes('<p class="hint">Tick at least one receiver or actor.</p>'));
 });
 
 test("a scenario that owns the viewport gets a transport without a timer, and Clear moves focus first", () => {

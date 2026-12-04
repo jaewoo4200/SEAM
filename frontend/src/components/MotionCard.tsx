@@ -41,7 +41,10 @@ export function MotionGate({ children }: { children: ReactNode }) {
 
 const DEFAULT_NUM_FRAMES = 20;
 
-export default function MotionCard() {
+/** `initialUnchecked` seeds the rows that start unticked (App passes none:
+ *  every row starts ticked); the static markup tests use it to render the
+ *  trajectory, mixed and none plans, which need a local untick. */
+export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked?: readonly string[] } = {}) {
   const scene = useAppStore((s) => s.scene);
   const scenario = useAppStore((s) => s.scenario);
   const projectId = useAppStore((s) => s.projectId);
@@ -53,7 +56,7 @@ export default function MotionCard() {
   const disabled = busy !== null;
 
   // Rows the user unticked (component-local; a new row starts ticked).
-  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(() => new Set());
+  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(() => new Set(initialUnchecked));
   const [numFrames, setNumFrames] = useState(DEFAULT_NUM_FRAMES);
   // null until the user edits dt: then dt follows the longest pass.
   const [dtEdited, setDtEdited] = useState<number | null>(null);

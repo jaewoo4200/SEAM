@@ -268,6 +268,38 @@ test("receivers only equals the TrajectorySection default routes body for the sa
   assert.equal(TRAJECTORY_DEFAULT_POINTS, 8);
 });
 
+test("receivers only on the Starter shape: the literal v0.1.19 routes body", () => {
+  // Pinned literally, so a drift in either helper or in the UE trajectory
+  // card's defaults (pinned in its source below) fails here.
+  const p = plan(starter(true), ["car_001"]);
+  assert.ok(p.kind === "trajectory");
+  assert.equal(
+    JSON.stringify(p.run.body),
+    JSON.stringify({
+      routes: [{ ue_id: "rx_001", waypoints: [[10, 0, 1.5], [40, 0, 1.5]] }],
+      num_points: 8,
+      dt_s: 20 / 7,
+      follow_terrain: false,
+      follow_height_m: 1.5,
+      include_static_rx: false,
+    }),
+  );
+});
+
+test("the UE trajectory card's routes-mode defaults are the ones the Motion plan uses", () => {
+  const src = readFileSync(join(SRC, "components", "results", "TrajectorySection.tsx"), "utf8");
+  assert.match(src, /const \[numPoints, setNumPoints\] = useState\(8\);/);
+  assert.match(src, /const \[followTerrainRoutes, setFollowTerrainRoutes\] = useState\(false\);/);
+  assert.match(src, /const \[includeStaticRx, setIncludeStaticRx\] = useState\(false\);/);
+  assert.match(src, /followTerrain: runMode === "routes" \? followTerrainRoutes : followTerrain,/);
+  assert.match(src, /followHeightM: ueHeight,/);
+  // UE height: the first RX's z rounded to cm, else 1.5 (defaultUeHeightM's rule).
+  assert.match(
+    src,
+    /const z = firstRxPosition\(\)\[2\];\s*return Number\.isFinite\(z\) && z > 0 \? Math\.round\(z \* 100\) \/ 100 : 1\.5;/,
+  );
+});
+
 test("Q2: an unticked actor with something else ticked runs a trajectory only when every actor is unticked", () => {
   const two = starter(true, [car(), car({ id: "uav_001", name: "Drone" })]);
   assert.equal(plan(two, ["car_001"]).kind, "blocked", "one actor still ticked");
