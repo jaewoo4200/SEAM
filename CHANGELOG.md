@@ -92,7 +92,9 @@ project changes; the only backend addition is the Starter template.
   classic cards are hidden. In Advanced the actor inspector hint now reads
   "Animates in Results › UE trajectory." (it named the Scenario playback
   card, but the shortcut runs a trajectory) and the empty Metrics hint names
-  the UE trajectory card (there is no "Trajectory panel").
+  the UE trajectory card (there is no "Trajectory panel"). In Basic the
+  empty Exports hint leaves out **Sensing dataset (.npz)** until the
+  advanced line of **Actions ▾** is opened, because Basic hides that action.
 - The Backend select explains auto and mock in its tooltip. The beamforming
   array selects have accessible names, the Accuracy buttons report their
   pressed state, and the Channel analysis section headers report
@@ -105,9 +107,11 @@ project changes; the only backend addition is the Starter template.
 
 ### Upgrading
 
-Your browser keeps the full screen (Advanced, All tab). The new Basic level,
-tabs and Getting started card are one click away: **Basic | Advanced** and
-**?** in the toolbar. A browser that never opened SEAM Studio on this
+Your browser keeps the full screen (Advanced, All tab) and opens the project
+it remembered. Nothing moved: the only additions are the **Basic | Advanced**
+switch and the **?** button in the toolbar, the tab strip above Results, and
+the Starter in the project list. The Getting started card stays closed until
+you press **?**. A browser that never opened SEAM Studio on this
 address (a new port, cleared site data) starts in Basic; switch once with
 **Basic | Advanced**. When you start without `--project-root`, a Starter
 project is created in your default project folder if it is missing (deleting
