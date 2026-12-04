@@ -6,6 +6,8 @@ import { api, ApiError } from "../api/client";
 import { PANEL_REGISTRY } from "./PanelHost";
 import LevelSwitch from "./LevelSwitch";
 import ActionsMenu from "./ActionsMenu";
+import type { ActionItem } from "./ActionsMenu";
+import { ACTION_META } from "../utils/actionItems";
 import { SIMULATE_PATHS_LABEL } from "../utils/solveActionLabels";
 import type {
   AISettingsUpdate,
@@ -114,6 +116,67 @@ export default function Toolbar() {
 
   const environment: Environment = scene?.environment ?? "auto";
   const disabled = !projectId || busy !== null;
+
+  // Actions ▾: the handlers by label; ACTION_META (utils/actionItems.ts) gives
+  // the order and which items Basic hides, so the menu and its test read one list.
+  const actionHandlers: Record<string, Omit<ActionItem, "label">> = {
+    "Validate": {
+      onClick: () => {
+        setMode("validation");
+        void runValidation();
+      },
+    },
+    "Compile RF": { onClick: () => void compileRF() },
+    "Beamforming": {
+      title:
+        "4x4 MIMO beamforming gain (TX-MRT and both-ends SVD) over the first TX→RX link",
+      onClick: () => void runBeamforming(),
+    },
+    "Sensing solve": {
+      title:
+        "Radar (RCS) solve over every actor bound as a sensing target " +
+        "(Inspector → Sensing target): echo paths with per-path Doppler",
+      onClick: () => void runSensing(),
+    },
+    "Export RFData": {
+      title:
+        "Export the AODT-viewer RFData bundle (scenario_meta, devices, paths, trajectory, radio_map, calibration)",
+      onClick: () => void exportRfdata(),
+    },
+    "Channel dataset (.npz)": {
+      title:
+        "Solve every UE×TX link and export a per-link channel dataset " +
+        "npz in the AODT/HYRAY layout (amplitude, local-frame " +
+        "departure angles, ToA, is_nlos). UE grid = the latest " +
+        "trajectory run if there is one, else the scene's receivers",
+      onClick: () => void exportChannelNpz(),
+    },
+    "Sensing dataset (.npz)": {
+      title:
+        "Export the sensing frames of stored scenario runs as an ML dataset zip " +
+        "(one row per frame × TX × RX × target: features, detection labels, " +
+        "fused / EKF estimates; optional echo-path table)",
+      onClick: () => setSensingDatasetOpen(true),
+    },
+    "AODT export (parquet)": {
+      title:
+        "Write a stored paths / sensing result or playback pack as NVIDIA AODT " +
+        "results-schema parquet tables under export/aodt (needs pyarrow on the backend)",
+      onClick: () => setAodtExportOpen(true),
+    },
+    "AODT import (parquet)": {
+      title:
+        "Import AODT parquet ray paths / radio maps from a folder on the machine " +
+        "running SEAM as stored results (needs pyarrow on the backend)",
+      onClick: () => setAodtImportOpen(true),
+    },
+    "Delete project…": {
+      danger: true,
+      title: "Permanently remove this project folder (asks for confirmation)",
+      onClick: () => setDeleteOpen(true),
+    },
+  };
+  const actionItems: ActionItem[] = ACTION_META.map((m) => ({ label: m.label, ...actionHandlers[m.label] }));
 
   return (
     <header className="toolbar">
@@ -230,75 +293,7 @@ export default function Toolbar() {
       </button>
 
       <span className="toolbar-actions">
-        <ActionsMenu
-          disabled={disabled}
-          items={[
-            {
-              label: "Validate",
-              onClick: () => {
-                setMode("validation");
-                void runValidation();
-              },
-            },
-            { label: "Compile RF", onClick: () => void compileRF() },
-            {
-              label: "Beamforming",
-              title:
-                "4x4 MIMO beamforming gain (TX-MRT and both-ends SVD) over the first TX→RX link",
-              onClick: () => void runBeamforming(),
-            },
-            {
-              label: "Sensing solve",
-              title:
-                "Radar (RCS) solve over every actor bound as a sensing target " +
-                "(Inspector → Sensing target): echo paths with per-path Doppler",
-              onClick: () => void runSensing(),
-            },
-            {
-              label: "Export RFData",
-              title:
-                "Export the AODT-viewer RFData bundle (scenario_meta, devices, paths, trajectory, radio_map, calibration)",
-              onClick: () => void exportRfdata(),
-            },
-            {
-              label: "Channel dataset (.npz)",
-              title:
-                "Solve every UE×TX link and export a per-link channel dataset " +
-                "npz in the AODT/HYRAY layout (amplitude, local-frame " +
-                "departure angles, ToA, is_nlos). UE grid = the latest " +
-                "trajectory run if there is one, else the scene's receivers",
-              onClick: () => void exportChannelNpz(),
-            },
-            {
-              label: "Sensing dataset (.npz)",
-              title:
-                "Export the sensing frames of stored scenario runs as an ML dataset zip " +
-                "(one row per frame × TX × RX × target: features, detection labels, " +
-                "fused / EKF estimates; optional echo-path table)",
-              onClick: () => setSensingDatasetOpen(true),
-            },
-            {
-              label: "AODT export (parquet)",
-              title:
-                "Write a stored paths / sensing result or playback pack as NVIDIA AODT " +
-                "results-schema parquet tables under export/aodt (needs pyarrow on the backend)",
-              onClick: () => setAodtExportOpen(true),
-            },
-            {
-              label: "AODT import (parquet)",
-              title:
-                "Import AODT parquet ray paths / radio maps from a folder on the machine " +
-                "running SEAM as stored results (needs pyarrow on the backend)",
-              onClick: () => setAodtImportOpen(true),
-            },
-            {
-              label: "Delete project…",
-              danger: true,
-              title: "Permanently remove this project folder (asks for confirmation)",
-              onClick: () => setDeleteOpen(true),
-            },
-          ]}
-        />
+        <ActionsMenu disabled={disabled} items={actionItems} />
         <button
           className="primary"
           disabled={disabled}

@@ -23,6 +23,8 @@ import SolverControls from "../components/SolverControls";
 import ResultExplorer, { ScenarioSection } from "../components/ResultExplorer";
 import ChannelPanel from "../components/ChannelPanel";
 import { ExportsSection } from "../components/results/ExportsSection";
+import ActionsMenu from "../components/ActionsMenu";
+import { ACTION_META } from "../utils/actionItems";
 import { rememberOpen } from "../utils/sectionOpenMemory";
 import type { PathResultSet, SensingDatasetExportResult } from "../types/api";
 import { markup } from "./renderMarkup";
@@ -436,4 +438,37 @@ test("Basic Channel analysis keeps CFR points and Live parameters inside gates (
   assert.ok(part1 < cfr && cfr < part2 && part2 < live && live < reset && reset < scs && scs < analyze);
   assert.match(src, /<AdvancedLine group="channel:live" \/>/);
   assert.match(src, /<AdvancedChip names=\{channelChip\} \/>/);
+});
+
+test("Basic Actions menu shows six items and the advanced line before Delete project", () => {
+  const items = ACTION_META.map((m) => ({ label: m.label, onClick: () => {} }));
+  serveState({ uiLevel: "basic", revealed: {} });
+  const html = markup(ActionsMenu, { disabled: false, items, defaultOpen: true });
+  const entries = [...html.matchAll(/<button[^>]*role="menuitem"[^>]*>(.*?)<\/button>/g)].map((m) =>
+    m[1].replace(/<[^>]+>/g, ""),
+  );
+  assert.deepEqual(entries, [
+    "Validate",
+    "Compile RF",
+    "Beamforming",
+    "Export RFData",
+    "Channel dataset (.npz)",
+    "▸ 4 advanced actions: Sensing solve, Sensing dataset (.npz), AODT export (parquet), …",
+    "Delete project…",
+  ]);
+  assert.match(html, /role="menuitem" class="adv-line" aria-expanded="false"/);
+  serveState({ revealed: { "toolbar:actions": true } });
+  const open = markup(ActionsMenu, { disabled: false, items, defaultOpen: true });
+  assert.match(open, /aria-expanded="true"[^>]*>▾ 4 advanced actions/);
+  assert.equal(open.match(/role="menuitem"/g)?.length, 11);
+  serveState({ uiLevel: "advanced", revealed: {} });
+  const adv = markup(ActionsMenu, { disabled: false, items, defaultOpen: true });
+  assert.doesNotMatch(adv, /adv-line/);
+  assert.equal(adv.match(/role="menuitem"/g)?.length, 10);
+});
+
+test("the toolbar builds its Actions items from ACTION_META", () => {
+  const toolbar = readFileSync(join(SRC, "components", "Toolbar.tsx"), "utf8");
+  assert.match(toolbar, /ACTION_META\.map\(/);
+  for (const m of ACTION_META) assert.ok(toolbar.includes(`"${m.label}": {`), `no handler for ${m.label}`);
 });
