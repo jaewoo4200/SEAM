@@ -9,6 +9,10 @@
 
 export type DockTarget = "left" | "right" | "float";
 
+/** Ids of the dockable cards (PANEL_REGISTRY in PanelHost.tsx). Panel ids stay
+ *  `string` elsewhere; this type keys tables such as the Results home tab. */
+export type PanelId = "metrics" | "channel" | "trajectory" | "scenario" | "mlDataset";
+
 export interface FloatRect {
   x: number;
   y: number;

@@ -11,6 +11,7 @@ import ValidationPanel from "./components/ValidationPanel";
 import AISuggestionPanel from "./components/AISuggestionPanel";
 import ResultExplorer from "./components/ResultExplorer";
 import SolverControls from "./components/SolverControls";
+import ResultsTabs from "./components/ResultsTabs";
 import { FloatingLayer, PanelHost } from "./components/PanelHost";
 import {
   DIALOG_OPEN_SELECTOR,
@@ -40,6 +41,7 @@ export default function App() {
   const projectId = useAppStore((s) => s.projectId);
   const health = useAppStore((s) => s.health);
   const mode = useAppStore((s) => s.mode);
+  const resultsTab = useAppStore((s) => s.resultsTab);
   const busy = useAppStore((s) => s.busy);
   const error = useAppStore((s) => s.error);
   const notice = useAppStore((s) => s.notice);
@@ -165,10 +167,21 @@ export default function App() {
       rightPanel = (
         // Keyed by project so every panel's local form state (trajectory
         // endpoints, scenario/dataset params, channel selects) resets per
-        // scene instead of leaking coordinates across projects.
+        // scene instead of leaking coordinates across projects. The tab strip
+        // and its panel wrap only this column: the right-docked PanelHost
+        // cards below keep their parent (moving them would remount them) and
+        // hide by their home tab themselves (PanelHost.tsx).
         <>
-          <SolverControls key={`sc-${projectId}`} />
-          <ResultExplorer key={`re-${projectId}`} />
+          <ResultsTabs />
+          <div
+            id="results-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`results-tab-${resultsTab}`}
+            className="results-tabpanel"
+          >
+            <SolverControls key={`sc-${projectId}`} />
+            <ResultExplorer key={`re-${projectId}`} />
+          </div>
         </>
       );
       break;
