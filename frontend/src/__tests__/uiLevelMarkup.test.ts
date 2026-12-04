@@ -282,6 +282,37 @@ test("the hidden-settings chip sits directly under the Simulation title in Basic
   serveState({ revealed: {} });
 });
 
+test("beamforming array selects have aria-labels", () => {
+  solverState("advanced");
+  const html = markup(SolverControls, {});
+  for (const name of ["TX rows", "TX cols", "RX rows", "RX cols"]) {
+    assert.match(html, new RegExp(`<select aria-label="${name}"`));
+  }
+});
+
+test("Accuracy buttons carry aria-pressed", () => {
+  solverState("advanced");
+  const html = markup(SolverControls, {});
+  // Default config (1e6, depth 3) = Balanced, in Paths and in Radio map.
+  assert.equal(html.match(/aria-pressed="true"[^>]*>Balanced</g)?.length, 2);
+  assert.equal(html.match(/aria-pressed="false"[^>]*>Preview</g)?.length, 2);
+  assert.equal(html.match(/aria-pressed="false"[^>]*>High</g)?.length, 2);
+});
+
+test("ChannelPanel section carets carry aria-expanded", () => {
+  resultsState("advanced");
+  // All four sections start closed (rename 5: the attribute is new, the text is not).
+  assert.equal(markup(ChannelPanel, {}).match(/<button class="solver-caret" aria-expanded="false">/g)?.length, 4);
+});
+
+test("the Backend select explains auto and mock in its title", () => {
+  solverState("basic");
+  assert.match(
+    markup(SolverControls, {}),
+    /<select title="auto: Sionna when installed, else mock\. mock: fast synthetic rays for trying the UI\.">/,
+  );
+});
+
 const PATHS: PathResultSet = {
   result_id: "paths_1",
   kind: "paths",

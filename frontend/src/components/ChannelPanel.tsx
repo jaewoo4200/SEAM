@@ -52,7 +52,7 @@ function Section({
   return (
     <div className="solver-section">
       <div className="solver-section-head">
-        <button className="solver-caret" onClick={onToggle}>
+        <button className="solver-caret" aria-expanded={open} onClick={onToggle}>
           <span className="caret">{open ? "▾" : "▸"}</span>
           {title}
         </button>

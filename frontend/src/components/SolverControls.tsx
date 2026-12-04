@@ -270,6 +270,7 @@ function AccuracyPresets({
           <button
             key={p.id}
             className={"accuracy-btn" + (active === p.id ? " active" : "")}
+            aria-pressed={active === p.id}
             disabled={disabled}
             title={`${p.num_samples.toLocaleString()} samples/it · depth ${p.max_depth}`}
             onClick={() => patch({ num_samples: p.num_samples, max_depth: p.max_depth })}
@@ -424,6 +425,7 @@ function GlobalSection() {
           value={pathsConfig.backend}
           disabled={disabled}
           onChange={(e) => patchBoth({ backend: e.target.value as SimulationConfig["backend"] })}
+          title="auto: Sionna when installed, else mock. mock: fast synthetic rays for trying the UI."
         >
           <option value="auto">auto</option>
           <option value="mock">mock</option>
@@ -521,11 +523,19 @@ function BeamformingSection() {
   // 16 is the upper bound BeamformingRequest accepts, and the ULA size the
   // DeepVerse-style drive datasets are recorded with.
   const arraySizes = [1, 2, 4, 8, 16];
+  // The row text ("TX rows × cols") is a sibling span, so each select is
+  // named on its own.
   const arraySelect = (
+    label: string,
     value: number,
     onChange: (v: number) => void,
   ) => (
-    <select value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+    <select
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(Number(e.target.value))}
+    >
       {arraySizes.map((n) => (
         <option key={n} value={n}>
           {n}
@@ -554,15 +564,15 @@ function BeamformingSection() {
       <div className="solver-array-grid">
         <span className="solver-array-label">TX rows × cols</span>
         <span className="solver-array-selects">
-          {arraySelect(bfTxRows, (v) => setBeamArray({ bfTxRows: v }))}
+          {arraySelect("TX rows", bfTxRows, (v) => setBeamArray({ bfTxRows: v }))}
           <span className="solver-times">×</span>
-          {arraySelect(bfTxCols, (v) => setBeamArray({ bfTxCols: v }))}
+          {arraySelect("TX cols", bfTxCols, (v) => setBeamArray({ bfTxCols: v }))}
         </span>
         <span className="solver-array-label">RX rows × cols</span>
         <span className="solver-array-selects">
-          {arraySelect(bfRxRows, (v) => setBeamArray({ bfRxRows: v }))}
+          {arraySelect("RX rows", bfRxRows, (v) => setBeamArray({ bfRxRows: v }))}
           <span className="solver-times">×</span>
-          {arraySelect(bfRxCols, (v) => setBeamArray({ bfRxCols: v }))}
+          {arraySelect("RX cols", bfRxCols, (v) => setBeamArray({ bfRxCols: v }))}
         </span>
       </div>
       <label className="solver-field">
