@@ -2651,6 +2651,10 @@ export interface ScenarioSensingTargetSummary {
   p90_position_error_m: number | null;
   median_velocity_error_m_s: number | null;
   median_gdop: number | null;
+  /** tr38901 only: largest monostatic RCS the model can return (model 1 σ_M,
+   * model 2 largest G_max). Absent for constant targets and older results;
+   * a retrack copies its source's. */
+  rcs_model_peak_dbsm?: number;
   // Tracking enabled only (absent otherwise).
   /** Frames with status init / tracking / coasting. */
   tracked_frames?: number;
