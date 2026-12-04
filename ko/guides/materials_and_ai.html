@@ -189,6 +189,12 @@ footer{border-top:1px solid var(--line)}
     <b>Unassign selection (N)</b> 은 바인딩을 지우며, 확인된 지정에 대해서는
     같은 2단계 가드가 걸립니다.</p>
 
+    <p>ITU 재질은 정해진 대역에서만 정의됩니다(ITU-R P.2040). 지정한 재질을 솔브
+    설정의 주파수(설정이 없으면 기본값 28 GHz)에서 쓸 수 없으면(28 GHz의 ITU ground, 또는 Sionna 백엔드가
+    어떤 반송파에서도 불러올 수 없는 <code>itu_floorboard</code>) 지정은 그대로 되고,
+    응답이 재질, 대역, 반송파, 해결책을 경고로 알려 줍니다. 대역 표는
+    <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/rf_materials.ko.md#itu-재질의-유효-주파수-대역">RF 재질</a>에 있습니다.</p>
+
     <h3 id="커스텀-재질">커스텀 재질</h3>
 
     <p><b>New custom material</b> 을 누르고 이름을 입력하면(id는 이름에서 자동
@@ -225,7 +231,11 @@ footer{border-top:1px solid var(--line)}
     있습니다. <code>MISSING_RF_MATERIAL</code> 경고에는 "Assign an RF material in the RF
     Materials tab", "Run rule-based or AI suggestion" 같은 프림별 조치 힌트가
     붙습니다. 이 외에도 알 수 없는 재질 id, 시각/RF 모순, 두께 누락, 잘못된
-    메시 참조 등을 검사합니다.</p>
+    메시 참조 등을 검사합니다. <code>MATERIAL_OUT_OF_BAND</code>는 솔브 설정이 쓸 수 없는
+    ITU 재질을 표시합니다(재질과 반송파마다 한 번, 모든 설정, 프림과 액터).
+    메시지에 재질, 유효 대역, 반송파, 해결책이 담깁니다. scenario나 trajectory
+    전에 고치세요. 이런 재질이 있으면 다중 프레임 Sionna 실행은 솔브 전에
+    422로 답합니다.</p>
 
     <p>리포트가 읽기 어렵다면 <b>Explain with AI</b> 를 누르세요. 검증을 다시
     돌린 뒤 각 이슈를 권장 조치와 함께 평문으로 풀어 설명해 줍니다. 씬을

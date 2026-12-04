@@ -132,94 +132,267 @@ footer{border-top:1px solid var(--line)}
   <article>
     <div class="eyebrow">Guide 05 · SEAM Studio docs</div>
     <h1>Trajectories and UAVs: moving receivers, playback, and POV views</h1>
-    <p class="lead">A static TX→RX solve tells you one snapshot; a <b>trajectory</b> tells you how the link evolves as a receiver flies, drives, or walks through the scene. This guide covers the two ways to move a UE, UAV actors with attached antennas, the exact semantics of trajectory playback in the viewer, and the per-entity POV inset. Everything here works with the Mock backend alone — no GPU or Sionna RT installation required.</p>
+    <p class="lead">A static TX→RX solve tells you one snapshot; a <b>trajectory</b> tells you how the link evolves as a receiver flies, drives, or walks through the scene. This guide covers a receiver's own route (saved in the scene), the UE trajectory run that solves along it, UAV actors with attached antennas, the banner that says what moves the devices in the viewport, and the per-entity POV inset. Everything here works with the Mock backend alone — no GPU or Sionna RT installation required.</p>
 
     <div class="spectrum"></div>
 
-    <h2 id="1-two-ways-to-move-a-ue">1. Two ways to move a UE</h2>
+    <h2 id="1-three-ways-to-move-a-receiver">1. Three ways to move a receiver</h2>
 
     <table>
       <thead>
         <tr><th>Approach</th><th>Where</th><th>What moves</th></tr>
       </thead>
       <tbody>
-        <tr><td><b>Device trajectory</b></td><td><b>Results</b> mode → <b>UE trajectory</b> panel</td><td>An existing RX device is swept along a start→end line or drawn waypoints; one solve per step.</td></tr>
-        <tr><td><b>Actor flight path</b></td><td>Select an actor → inspector <b>TRAJECTORY</b> section</td><td>The actor (e.g. a UAV) follows its own authored waypoints; an <b>attached RX</b> rides along and flies the path.</td></tr>
+        <tr><td><b>Receiver route</b></td><td><b>Visual</b> mode → select an RX → inspector <b>Route</b> section</td><td>The receiver itself. Its route is saved in the scene; a scenario moves it along the route, and a UE trajectory run solves along it.</td></tr>
+        <tr><td><b>UE trajectory run</b></td><td><b>Results</b> mode → <b>UE trajectory</b> panel</td><td>Runs the saved routes (<b>Scene routes</b>) or one receiver along a straight line that is not saved; one solve per step, with rays.</td></tr>
+        <tr><td><b>Actor flight path</b></td><td>Select an actor → inspector <b>Trajectory</b> section</td><td>The actor (e.g. a UAV) follows its own waypoints; a receiver attached to it rides along.</td></tr>
       </tbody>
     </table>
 
-    <p>Both feed the same trajectory engine: the result is a time-series of samples
-    (<b>RSS / path gain / SINR / RMS delay spread / path count</b> per step) plus
-    per-step live rays you can play back in the viewer.</p>
+    <p>A receiver follows its own route <b>or</b> rides an actor, never both. One rule
+    holds in every view: <b>one device = one marker</b>. The receiver's own marker
+    is the one that moves, it stays selectable, and a banner at the top left of
+    the viewport names the clock that moves it.</p>
 
-    <h2 id="2-device-trajectory--the-ue-trajectory-panel">2. Device trajectory — the UE trajectory panel</h2>
+    <p>A UE trajectory run gives a time series of samples (<b>RSS / path gain / SINR
+    / RMS delay spread / path count</b> per step) plus per-step rays you can play
+    back in the viewer.</p>
+
+    <h2 id="2-walkthrough-give-rx_001-a-route">2. Walkthrough: give <code>rx_001</code> a route</h2>
+
+    <p>This uses the Sample Demo (<code>rx_001</code> "Street RX" stands on the road, and the
+    car <code>car_001</code> drives along that road). Each step names the exact button.</p>
 
     <ol>
-      <li>Switch to <b>Results</b> mode and find the <b>UE trajectory</b> panel (dockable,
-        like every panel — move it with ◧/◨/⧉).</li>
-      <li>Define the route. Three options:
-        <ul>
-          <li><b><code>⌖ Pick start → end in viewport</code></b> — click two points in the 3D view:
-            first the start, then the end (Esc cancels). A dashed yellow preview line
-            shows the segment. <b>Start at RX</b> seeds the <b>Start</b> / <b>End</b> fields
-            from the current first RX position instead.</li>
-          <li><b>Draw route (Esc finishes)</b> — click waypoints one by one in the 3D
-            view; Esc finishes the route (at least 2 points). With more than one RX
-            in the scene, a selector chooses which RX the drawn route belongs to, so
-            you can author one route per UE and they all move together.</li>
-          <li><b><code>⤓ Import JSON</code></b> — load waypoints from a JSON file. Cartesian <code>x/y/z</code>
-            or geographic <code>lat/lon</code> points are auto-detected (geographic needs the
-            scene's geodetic anchor), and underground points are flagged with a ⚠
-            warning on the route row. Files with per-waypoint antenna orientations
-            show an <em>oriented</em> chip. Format details: <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/point_import.md">../point_import.md</a>.</li>
-        </ul>
+      <li><b>Select the receiver.</b> In <b>Visual</b> mode, click <code>rx_001</code> in the scene
+        tree or in the viewport. The inspector shows its card with a <b>Route</b>
+        section (open by default) that reads <em>Fixed at its position.</em></li>
+      <li><b>Draw the route.</b> Press <b>Draw from here</b>. The route always starts at
+        the receiver: a line follows the mouse from <code>rx_001</code>, and the banner at
+        the top of the viewport reads
+        <code>Route for rx_001 · 0 points · Enter or Esc saves · × discards</code>.
+        Click one point on the road about 15 m east of the receiver, then press
+        <b>Finish (1)</b> (or Enter, or Esc). One click is enough: the route is
+        <code>rx_001</code>'s position plus the point you clicked. Click more points for more
+        legs. <b>×</b> discards the points and shows <em>Route not saved.</em>
+        Clicked points sit at <b>Height above surface (m)</b> (1.5 by default) above
+        the surface you click.</li>
+      <li><b>Check what was saved.</b> The notice reads <em>Route of rx_001 saved</em>. The
+        Route section now shows a summary such as
+        <code>2 points · 15.0 m · one pass 10.0 s · once</code>, the waypoint table, and the
+        pace fields. The scene tree shows a <b>route</b> badge after <code>rx_001</code> (its
+        tooltip gives points, length and mode), and the viewport draws the route as
+        a dashed line in the receiver's color.
+        <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/17_rx_route.png" alt="rx_001 selected in Visual mode: the dashed route along the road, the route badge in the scene tree, and the inspector&#x27;s Route section with the summary, the waypoint table, the pace fields and the Preview row"><figcaption><code>rx_001</code> with its 2-point route: the dashed line along the road, the <b>route</b> badge in the scene tree, and the <b>Route</b> section with the summary, the waypoint table (<b>start</b>, <b>2</b>), <b>Speed (m/s)</b>, <b>Mode</b>, <b>Preview</b> and <b>Remove route</b>.</figcaption></figure>
       </li>
-      <li>(Optional, outdoor) Check <b>Follow terrain</b> to drape each waypoint onto
-        the surface below it plus the <b>UE height</b> offset — keeps the UE at a
-        constant height above sloped ground. Leave it off indoors.</li>
-      <li>Set <b>Num points</b> (2–200 solve steps; every route is resampled to this
-        step count) and <b>dt</b> (seconds per step).</li>
-      <li>Press <b>Simulate trajectory</b>. Each step is a full TX→RX solve at the
-        moved position; with multiple TX the per-step <b>SINR</b> and interference
-        appear too. With routes for several UEs, <b>Include fixed UEs</b> also solves
-        every un-routed RX at its fixed position each step.</li>
+      <li><b>Preview it (no solve).</b> In the <b>Preview</b> row of the Route section,
+        press <b>▶</b>. The <code>rx_001</code> marker moves along the dashed line in real time,
+        and the banner reads <code>Route preview · rx_001 · t = 3.2 / 10.0 s</code>
+        <em>(Inspector › Route)</em> with a <b>Back to scene</b> button. Drag the slider to
+        scrub. A preview moves the marker only: it draws no rays. <b>⏸</b> pauses it;
+        <b>Back to scene</b> ends it and puts the marker back at the start.</li>
+      <li><b>Play it with rays.</b> Switch to <b>Results</b> mode and open the <b>UE
+        trajectory</b> panel (a dock card that starts collapsed: click <b>▸</b> in its
+        header). <b>Run:</b> is set to <b>Scene routes (1 receiver)</b>, and the row
+        <code>rx_001 · 2 points · 15.0 m · 1.5 m/s · once</code> has its checkbox ticked
+        (<em>Include in this run</em>). Below it, <em>Time step … s (from the routes' pace)</em>
+        says how far apart the steps are in time. Press <b>Simulate trajectory</b>,
+        then <b>▶</b> in the playback strip. <code>rx_001</code>'s own marker moves along its
+        route with each step's rays, and the banner reads
+        <code>RX route playback · rx_001 · step 3 / 8</code> <em>(Results › UE trajectory)</em>.
+        <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/18_rx_route_playback.png" alt="RX route playback in Results mode: the banner RX route playback · rx_001 · step 3 / 8 with Back to scene, the rays of that step ending at rx_001 on the road, and the UE trajectory panel with Run: Scene routes (1 receiver), the rx_001 row and the playback strip"><figcaption>Step 3 of 8 of the run along <code>rx_001</code>'s route: the banner names the clock, <code>rx_001</code>'s own marker carries the step's rays, and the <b>UE trajectory</b> panel (floated here) shows <b>Run:</b> <b>Scene routes (1 receiver)</b>, the route row and the playback strip.</figcaption></figure>
+      </li>
+      <li><b>Run a scenario with the car.</b> Open the <b>Scenario playback</b> panel. Its
+        hint says <em>Receivers with a route move along it on the scenario clock.</em> With
+        the defaults (<b>Num frames</b> 20, <b>dt</b> 0.1 s) the scenario covers 1.9 s,
+        so the panel warns <code>Scenario covers 1.9 s; rx_001's route takes 10.0 s (one pass).</code> Press <b>Fit to routes</b>: it sets <b>dt</b> so that the last frame
+        reaches the end of the longest route. Press <b>Simulate scenario</b>, then
+        <b>▶</b>. <code>rx_001</code> walks its route while <code>car_001</code> drives the road, and the
+        banner reads <code>Scenario · frame 5 / 20 · t = 2.11 s</code>
+        <em>(Results › Scenario playback)</em>. Click <code>rx_001</code>: it is selected, but it has
+        no move gizmo, and a second banner line says
+        <em>rx_001 moves with the Scenario. Back to scene to move or delete it here.</em>
+        Press <b>Back to scene</b> to see every device at its saved position again.</li>
+      <li><b>Remove the route.</b> Back in <b>Visual</b> mode with <code>rx_001</code> selected, press
+        <b>Remove route</b> in the Route section. The notice reads
+        <em>Removed the route of rx_001; it is fixed at its position. Undo restores
+        the route.</em> The <b>route</b> badge and the dashed line disappear.</li>
+      <li><b>Undo.</b> Press <b>↶ Undo</b> (bottom left) or Ctrl+Z. The route and the
+        receiver's position come back together. Adding, editing and removing a
+        route are one undo step each, and <b>↷ Redo</b> (Ctrl+Shift+Z) removes it
+        again.</li>
     </ol>
 
+    <h3 id="other-ways-to-add-a-route">Other ways to add a route</h3>
+
+    <ul>
+      <li><b>Pick start and end</b> — click a start and an end in the viewport. The
+        receiver <b>moves to the start</b> (the pick banner says so), and the route
+        goes from there to the end.</li>
+      <li><b>Import JSON…</b> — load waypoints from a JSON file (cartesian <code>x/y/z</code> or
+        geographic <code>lat/lon</code>, auto-detected; geographic needs the scene's geodetic
+        anchor). The receiver moves to the first imported point. Per-waypoint
+        antenna orientations are kept, and the section then shows
+        <em>Orientation per waypoint: k set (from import)</em> with a <b>Clear
+        orientations</b> button. Underground points are listed in the saved notice
+        (⚠). Format details: <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/point_import.md">../point_import.md</a>.</li>
+    </ul>
+
+    <p>Once a route exists, <b>Redraw from here</b> draws a new one from the receiver
+    (it replaces the old route; Undo restores it).</p>
+
+    <h3 id="the-waypoint-table">The waypoint table</h3>
+
+    <p>Rows are labelled <b>start, 2, 3, …</b>. The <b>start</b> row is the receiver's
+    position and cannot be edited there (<em>The start is the receiver's position.
+    Drag the receiver or edit its Position to move the whole route.</em>). Each other
+    row has editable <b>X / Y / Z</b> fields (they save when you leave the field or
+    press Enter), <b>↑ / ↓</b> to reorder, <b>+</b> to insert a point after it, and
+    <b>×</b> to remove it. A route needs at least 2 points: with 2 points, × is
+    disabled (<em>A route needs at least 2 points. Use Remove route to make the
+    receiver fixed.</em>). Click a row label to highlight that waypoint on the dashed
+    line. A point below the ground or outside the scene bounds gets an amber ⚠
+    note on its row. Below the table, <b>+ Waypoint</b> appends a point after the
+    last one and <b>⌖ Pick waypoint</b> appends a point you click in the viewport.</p>
+
+    <p>Pace and mode:</p>
+
+    <ul>
+      <li><b>Speed (m/s)</b> — constant travel speed; each leg takes its length / speed.
+        A new route starts at 1.5 m/s. Clear the field (placeholder <em>time per step</em>)
+        to pace by time instead.</li>
+      <li><b>Time per step (s)</b> — seconds per waypoint step, however far apart the
+        points are; dimmed and unused while a speed is set.</li>
+      <li><b>Mode</b> — <b>Once (stop at the end)</b>, <b>Loop (jump back to the start)</b> or
+        <b>Ping-pong (back and forth)</b>.</li>
+    </ul>
+
+    <p>A value of 0 or less is refused under the fields (<em>Speed must be above 0 m/s</em>,
+    <em>Time per step must be above 0 s</em>, <em>Enter a number</em>).</p>
+
+    <h3 id="moving-a-routed-receiver">Moving a routed receiver</h3>
+
+    <p>The receiver's position is the route's start. Dragging the receiver with the
+    gizmo, or editing <b>X / Y / Z</b> in its card (labelled <em>Position (moves the
+    whole route)</em>) and pressing <b>Apply</b>, moves the <b>whole route</b> by the same
+    offset in one save (one undo step). The dashed line follows the drag. With
+    <b>Auto update</b> on, the rays follow the drag too and re-solve after you
+    release. The velocity fields of a routed receiver are disabled: <em>Velocity:
+    Comes from the route.</em> If a receiver had a velocity or a different start
+    orientation when you gave it a route, the saved notice says what was cleared,
+    and Undo restores it.</p>
+
+    <p>A plain solve (Simulate paths, channel analysis, sensing, ISAC) uses the
+    receiver at the route's start, moving at the route's starting velocity (that
+    velocity gives Doppler on the Sionna backend).</p>
+
+    <h2 id="3-the-ue-trajectory-panel">3. The UE trajectory panel</h2>
+
+    <p><b>Run:</b> chooses what a run moves:</p>
+
+    <ul>
+      <li><b>Scene routes (N receivers)</b> — the default when any receiver has a route.
+        One row per routed receiver (<code>rx_001 · 2 points · 15.0 m · 1.5 m/s · once</code>); untick a row's checkbox to leave it out of this run only. <b>Edit in
+        Visual</b> selects that receiver in Visual mode, where its Route section edits
+        it. There is no remove button here: remove a route in the inspector. The
+        time step comes from the routes' pace (<em>Time step … s (from the routes'
+        pace)</em>), so there is no <b>dt</b> field. When a run cannot reproduce a route
+        exactly, a note says so: loop and ping-pong routes run one pass, routes of
+        different duration share one clock, and routes paced by time per step with
+        unequal legs move at an even pace. A <b>Scenario</b> plays all of them in full.</li>
+      <li><b>Straight line start → end (not saved)</b> — moves the first receiver of the
+        scene along a line for this run only (<em>Moves rx_001 (the first receiver).</em>;
+        if that receiver has a route: <em>It has a saved route; this run ignores it.</em>).
+        <b>⌖ Pick start → end in viewport</b> sets the two points with two clicks (a
+        dashed yellow line previews the segment), <b>Start at RX</b> seeds <b>Start</b> /
+        <b>End</b> from the first receiver, and <b>dt</b> sets seconds per step.</li>
+    </ul>
+
+    <p>Below the run choice:</p>
+
+    <ul>
+      <li><b>Draw from here</b> and <b>⤓ Import JSON…</b> add or replace a route and save it
+        on the receiver, exactly like the Route section. With more than one
+        receiver, a select picks which one (receivers that already have a route read
+        <em>(redraw)</em>; receivers riding an actor are not listed). The drawn route
+        starts at the receiver, so clicking N points gives N legs.</li>
+      <li><b>Follow terrain</b> drapes each waypoint onto the surface below it plus the
+        <b>UE height</b> offset (outdoor slopes; leave it off indoors). For scene routes
+        it is off by default: <em>Drapes the routes at solve time; a Scenario uses the
+        stored waypoints.</em></li>
+      <li><b>Include fixed UEs</b> (scene routes) also solves every receiver that is not
+        in this run at its scene position each step.</li>
+      <li><b>Num points</b> (2–200) is the number of solve steps; every route is
+        resampled to it.</li>
+    </ul>
+
+    <p>Press <b>Simulate trajectory</b> (it reads <b>Simulate trajectory (2 UEs)</b> when
+    two or more routes run). Each step is a full TX→RX solve at the moved
+    position; with multiple TX the per-step <b>SINR</b> and interference appear too.</p>
+
     <p>The result strip shows the UE id, a <em>moving UE</em> chip, the sample count and
-    backend, and a <b>✕ Remove</b> button that clears the marker/trail/ray overlay
+    backend, and a <b>✕ Remove</b> button that clears the trail and ray overlay
     immediately.</p>
 
-    <h2 id="3-uav-actors">3. UAV actors</h2>
+    <h3 id="in-a-scenario">In a scenario</h3>
+
+    <p><b>Simulate scenario</b> moves every routed receiver along its route on the
+    scenario clock, together with the actors. When a scenario ends before a
+    <code>once</code> route does, the backend warns how far short of its last waypoint the
+    receiver stops; <b>Fit to routes</b> in the panel avoids that. Once a UE
+    trajectory result exists, the <b>Scenario playback</b> panel also shows a
+    <b>Receiver motion</b> select: <b>Scene routes and actors (default)</b>, or
+    <em>Override with trajectory …</em> to replay a stored run instead. A stored run
+    replaces the routes of the receivers it contains; the other routed receivers
+    keep their own routes.</p>
+
+    <h2 id="4-uav-actors">4. UAV actors</h2>
 
     <h3 id="create-and-pose">Create and pose</h3>
 
-    <p>In the scene tree's <b>ACTORS</b> row, press <b>+UAV</b> (next to <b>+Car</b>,
+    <p>In the scene tree's <b>Actors</b> row, press <b>+UAV</b> (next to <b>+Car</b>,
     <b>+Human</b>, <b>+Custom</b>). The UAV spawns hovering above the scene center.
-    Select it and the inspector shows <b>Actor · <code>&lt;id&gt;</code></b> with a <b>POSE &amp; SIZE</b>
-    section: <b>Name</b>, <b>X / Y / Z (m)</b>, <b>Yaw (°)</b>, <b>Length / Width /
-    Height (m)</b>, then <b>Apply</b>. Positions are <b>Z-up ENU meters</b> (X east ·
-    Y north · Z up); yaw rotates about +Z. You can also drag the actor with the
-    viewport gizmo.</p>
+    Select it and the inspector shows the actor card with a <b>Pose &amp; size</b>
+    section: <b>Name</b>, <b>X / Y / Z (m)</b>, <b>Yaw (°)</b>, <b>Length / Width / Height
+    (m)</b>, then <b>Apply</b>. Positions are <b>Z-up ENU meters</b> (X east · Y north ·
+    Z up); yaw rotates about +Z. You can also drag the actor with the viewport
+    gizmo.</p>
 
     <p>The UAV renders as a procedural quadrotor (fuselage, four rotor arms, skids,
     gimbal camera). In large outdoor scenes the <em>visual</em> model is scaled up to
     device-marker visibility — a real 0.6 m drone would be sub-pixel at campus
     scale — while the RF projection keeps the true <code>size_m</code> box.</p>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/12_uav_trajectory.png" alt="UAV actor selected: translation gizmo, yellow waypoint line over the campus, POV inset uav_001 → TX tx_001, and the inspector with POSE &amp; SIZE, ATTACHED DEVICES, and TRAJECTORY waypoint rows"><figcaption>A selected <code>uav_001</code>: gizmo + yellow flight path in the viewport, the live POV inset (uav_001 → TX tx_001), and the actor inspector with <code>+ Attach RX here</code> / <code>+ Attach TX here</code> and the waypoint table.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/12_uav_trajectory.png" alt="UAV actor selected: translation gizmo, yellow waypoint line over the campus, POV inset uav_001 → TX tx_001, and the inspector with POSE &amp; SIZE, ATTACHED DEVICES, and TRAJECTORY waypoint rows"><figcaption>A selected <code>uav_001</code>: gizmo + yellow flight path in the viewport, the live POV inset (uav_001 → TX tx_001), and the actor inspector with the attach controls (<b>Choose receiver…</b> / <b>Move onto actor</b>, <b>Attach in place (keeps its position)</b>) and the waypoint table.</figcaption></figure>
 
     <h3 id="attached-devices--how-an-actor-becomes-an-rf-endpoint">Attached devices — how an actor becomes an RF endpoint</h3>
 
     <p>Actors are scatterers; <b>rays terminate at antennas</b>. To make a UAV an RF
-    endpoint, open <b>ATTACHED DEVICES</b> and press <b><code>+ Attach RX here</code></b> (or
-    <b><code>+ Attach TX here</code></b> for a UAV relay/base station). This creates the
-    antenna on top of the actor and checks it in the attached-device list.
-    Attached devices <b>ride along when the actor moves</b>, so paths always solve
-    from the actor's current position.</p>
+    endpoint, open <b>Attached devices</b>:</p>
 
-    <h3 id="flight-path--the-trajectory-section">Flight path — the TRAJECTORY section</h3>
+    <ul>
+      <li>To put an existing receiver on the actor, choose it in the select (it
+        starts at <b>Choose receiver…</b>) and press <b>Move onto actor</b>. The receiver
+        moves on top of the actor (the button's tooltip gives the exact point) and
+        rides along. The notice reads <em>Moved rx_001 onto uav_001. Undo puts it
+        back.</em> A receiver with a route is listed as <em>rx_001 (has a route)</em> and
+        cannot be chosen: remove its route first.</li>
+      <li>To create a new receiver there, choose <b>New receiver</b> and press <b>Move
+        onto actor</b>. <b>+ Attach TX here</b> creates a transmitter (a UAV relay or
+        base station).</li>
+      <li><b>Attach in place (keeps its position)</b> lists every device with a
+        checkbox: tick one to attach it where it stands.</li>
+    </ul>
 
-    <p>Check <b>Define waypoints</b> in the <b>TRAJECTORY</b> section to give the actor a
+    <p>Attached devices <b>ride along when the actor moves</b>, so paths always solve
+    from the actor's current position. The scene tree shows an <b>on uav_001</b>
+    badge after a rider, and the rider's Route section says how to give it its
+    own route instead (<em>rx_001 rides uav_001. Detach it in uav_001's Attached
+    devices to give it its own route.</em>).</p>
+
+    <h3 id="flight-path--the-trajectory-section">Flight path — the Trajectory section</h3>
+
+    <p>Check <b>Define waypoints</b> in the <b>Trajectory</b> section to give the actor a
     flight path. Each waypoint row has:</p>
 
     <ul>
@@ -254,7 +427,8 @@ footer{border-top:1px solid var(--line)}
     The same pacing drives scenario frames, the sensing target's t = 0 velocity,
     datasets that sample the actor (<code>actor_id</code>), the AODT scatterer route, and
     <b>⚡ Simulate paths along trajectory</b>. Stored as <code>trajectory.speed_m_s</code>
-    (see <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/scene_format.md">../scene_format.md</a>).</p>
+    (see <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/scene_format.md">../scene_format.md</a>). A receiver route uses the
+    same pacing rules.</p>
 
     <p>A trajectory also gives the actor a velocity for Doppler (Sionna backend).
     <code>Simulate scenario</code> applies each frame's velocity. Every other paths solve
@@ -277,43 +451,91 @@ footer{border-top:1px solid var(--line)}
     <h3 id="-simulate-paths-along-trajectory">⚡ Simulate paths along trajectory</h3>
 
     <p>The <b><code>⚡ Simulate paths along trajectory</code></b> button (enabled with ≥ 2
-    waypoints <em>and</em> an attached RX) sends the actor's waypoints straight to the
+    waypoints <em>and</em> an attached RX) sends the actor's flight path to the
     trajectory engine: <b>one TX→RX solve at each step along the flight path, with
-    per-step rays</b>. The attached RX is what flies the path — without one the
-    button's tooltip tells you to attach an RX first. Results land in the
-    <b>UE trajectory</b> panel exactly like a device trajectory.</p>
+    per-step rays</b>. The attached RX is what flies the path, at its mount offset
+    above the actor (the same point a scenario puts it), and one pass takes the
+    actor's own time (its dt per waypoint, or length / speed). Without an attached
+    RX the tooltip tells you to attach one (<em>Attached devices → Move onto
+    actor</em>); a path whose waypoints all coincide disables it (<em>This flight path
+    has no length.</em>). Results land in the <b>UE trajectory</b> panel like any other
+    run, and the banner calls the playback <b>Trajectory playback</b>.</p>
 
-    <h2 id="4-trajectory-playback--exact-semantics">4. Trajectory playback — exact semantics</h2>
+    <h2 id="5-who-moves-the-devices--the-viewport-banner">5. Who moves the devices — the viewport banner</h2>
+
+    <p>A slim banner at the top left of the viewport always names what positions
+    the devices right now, and where that is controlled:</p>
+
+    <table>
+      <thead>
+        <tr><th>Banner</th><th>Shown when</th><th>Controlled in</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>Scene</code> (muted, no button)</td><td>every device at its saved position</td><td>—</td></tr>
+        <tr><td><code>Route preview · rx_001 · t = 3.2 / 10.0 s</code></td><td>a route preview runs</td><td><em>(Inspector › Route)</em></td></tr>
+        <tr><td><code>RX route playback · rx_001 · step 3 / 8</code></td><td>a UE trajectory run of scene routes plays</td><td><em>(Results › UE trajectory)</em></td></tr>
+        <tr><td><code>Straight-line run · rx_001 · step 3 / 8</code></td><td>a straight start → end run plays</td><td><em>(Results › UE trajectory)</em></td></tr>
+        <tr><td><code>Trajectory playback · rx_005 · step 3 / 8</code></td><td>another stored run plays (an actor's ⚡ flight, older results)</td><td><em>(Results › UE trajectory)</em></td></tr>
+        <tr><td><code>Scenario · frame 5 / 20 · t = 2.11 s</code></td><td>a scenario plays</td><td><em>(Results › Scenario playback)</em></td></tr>
+        <tr><td><code>GT vs DT playback · rx_001 · frame 5 / 40</code></td><td>a measurement playback plays</td><td><em>(Results › GT vs DT playback)</em></td></tr>
+      </tbody>
+    </table>
+
+    <p>Every banner except <code>Scene</code> has a <b>Back to scene</b> button: it stops the
+    playback or preview and puts every device back at its saved position. Extra
+    words after the counter explain more: <code>· stale</code> (the scene changed since the
+    result was computed), <code>· per-receiver scrub</code>, <code>· rx_009 is no longer in the scene</code>, and for a straight-line run of a routed receiver <code>· rx_001 (not its saved route)</code>. While you pick points, the pick banner takes its place (see
+    step 2 of the walkthrough).</p>
+
+    <p>The viewer follows these rules:</p>
+
+    <ul>
+      <li><b>One marker per device.</b> In every view the device's own marker moves: the
+        routed receiver during a route preview, a UE trajectory run, a scenario and
+        a GT vs DT playback. No second "moving UE" sphere appears next to it. Only a
+        sample of a receiver that is no longer in the scene is drawn separately, as
+        a grey marker labelled <code>rx_009 (not in scene)</code>.</li>
+      <li><b>A moving device stays selectable, but has no gizmo.</b> Selecting it adds a
+        second banner line that says why, for example <em>rx_001 moves with the RX
+        route playback. Back to scene to move or delete it here.</em> During a scenario
+        every device is placed by the frame, so a device that does not move reads
+        <em>The Scenario is showing frame poses. Back to scene to move or delete
+        tx_001.</em></li>
+      <li><b>Delete in the viewport leaves such a device alone</b> and says so in a
+        notice (<em>rx_001 is moving with the RX route playback. Back to scene to
+        delete it here, or delete it in the scene tree.</em>). Its × in the scene tree
+        still deletes it.</li>
+      <li><b>Editing a moving device's position or route</b> saves the edit, then
+        returns to the scene with the notice <em>Saved rx_001. Back to the scene: the
+        Scenario was moving rx_001.</em> Other edits (power, antenna) keep the view.</li>
+      <li><b>Running a trajectory engages playback.</b> A fresh <b>Simulate trajectory</b>
+        (or ⚡ from an actor) turns the <b>UE trajectory</b> overlay toggle on and
+        shows that step's rays at the receiver. Scrubbing the slider or pressing ▶
+        moves the receiver and re-draws the per-frame rays.</li>
+      <li><b>Pressing <code>Simulate paths</code> fully disengages playback.</b> The viewer
+        switches to the fresh static paths result: the <b>UE trajectory</b> toggle
+        turns off, playback stops, and the frame (and any per-UE scrubs) reset to
+        0, so every receiver is back at its saved position next to the new rays.
+        Both overlays remain independently toggleable afterwards.</li>
+      <li><b>Reopening a project arrives disengaged.</b> A stored trajectory result
+        auto-loads so the transport and charts are ready, but the <b>UE
+        trajectory</b> toggle starts off, and the banner reads <code>Scene</code> until you
+        press ▶, scrub, or re-enable the toggle.</li>
+      <li><b>Visual mode.</b> A playback is drawn in Visual only while Paths are shown
+        with <b>Auto update</b> on; then the banner's tooltip warns <em>Moving or editing
+        a device ends this view (Auto update).</em> Otherwise Visual shows the scene
+        and a chip in the banner says <em>Scenario is shown in Results</em> (or the run's
+        name) with <b>Open Results</b> and <b>Back to scene</b>.</li>
+    </ul>
 
     <p>A trajectory result adds a playback transport under the <b>UE trajectory</b>
     panel: <b>▶ / ⏸</b>, a frame slider with a <code>frame/total</code> counter, <b>⟳</b> repeat,
     and a speed select (0.5×–4×). Multi-UE runs add per-UE scrub bars and a
-    <b>KPI UE</b> selector. The viewer behavior is deliberately strict:</p>
+    <b>KPI UE</b> selector.</p>
 
-    <ul>
-      <li><b>Running a trajectory engages playback.</b> A fresh <b>Simulate trajectory</b>
-        (or ⚡ from an actor) turns the <b>Trajectory rays</b> overlay toggle on and
-        shows a <b>moving UE marker</b> (scene-scaled, slightly smaller than static
-        device markers) plus that step's rays. Scrubbing the slider or pressing ▶
-        moves the marker and re-draws the per-frame rays.</li>
-      <li><b>Static device markers always stay at their scene positions.</b> The moving
-        marker is an <em>overlay</em>; the RX device itself never teleports, and its
-        static marker is never hidden.</li>
-      <li><b>Pressing <code>Simulate paths</code> fully disengages playback.</b> The viewer
-        switches to the fresh static paths result: the <b>Trajectory rays</b> toggle
-        turns off, playback stops, and the frame (and any per-UE scrubs) reset to
-        0 — the moving marker disappears rather than lingering as a phantom
-        "moved RX" next to the new rays. Both overlays remain independently
-        toggleable afterwards.</li>
-      <li><b>Reopening a project arrives disengaged.</b> A stored trajectory result
-        auto-loads so the transport and charts are ready, but the <b>Trajectory
-        rays</b> toggle starts off — no marker appears until you press ▶, scrub, or
-        re-enable the toggle.</li>
-    </ul>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/13_trajectory_playback.png" alt="Playback engaged mid-flight: magenta per-frame rays converging on the moving rx_001 marker while the static TX and scene stay intact"><figcaption>Playback engaged mid-flight — the per-frame rays converge on <code>rx_001</code> as it moves; the TX and the scene stay in place. The banner at the top left reads <code>Trajectory playback · rx_001 · step 4 / 8</code> (Results › UE trajectory): this is an older stored run of the project, not a run of saved routes.</figcaption></figure>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/13_trajectory_playback.png" alt="Playback engaged mid-flight: magenta per-frame rays converging on the moving rx_001 marker while the static TX and scene stay intact"><figcaption>Playback engaged mid-flight — the per-frame rays converge on the moving <code>rx_001</code> marker; the static TX/RX markers stay exactly at their scene positions.</figcaption></figure>
-
-    <h2 id="5-the-entity-pov-inset">5. The entity POV inset</h2>
+    <h2 id="6-the-entity-pov-inset">6. The entity POV inset</h2>
 
     <p>Click any <b>TX</b>, <b>RX</b>, or actor and a live inset opens in the top-right of
     the viewport: it renders <b>that entity's point of view toward its link
@@ -332,7 +554,7 @@ footer{border-top:1px solid var(--line)}
     <b>Look at…</b> and press <b>Aim</b> to point the boresight at it — handy for
     aiming a directional TX at the UAV you just flew.</p>
 
-    <h2 id="6-where-the-numbers-go">6. Where the numbers go</h2>
+    <h2 id="7-where-the-numbers-go">7. Where the numbers go</h2>
 
     <p>The playback strip shows per-frame KPIs (t, position, <b>RSS</b>, <b>Path gain</b>,
     <b>SINR</b>/<b>SNR</b>, <b>RMS delay</b>, <b>Paths</b>). For the full time-series, open the
@@ -349,6 +571,7 @@ footer{border-top:1px solid var(--line)}
     <ul>
       <li><a href="simulation.html">simulation.md</a> — the static solves this guide builds on (paths, radio maps, channel analysis)</li>
       <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/point_import.md">../point_import.md</a> — JSON waypoint/device import formats (cartesian &amp; geographic)</li>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/scene_format.md">../scene_format.md</a> — the <code>route</code> field of a receiver in the scene file</li>
       <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">../../TUTORIAL.md</a> — 15-minute first session, including a quick trajectory run</li>
       <li><a href="datasets_export.html">datasets_export.md</a> — ML datasets (trajectory sampling mode) and RFData export</li>
       <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/dynamic_scattering.md">../dynamic_scattering.md</a> — how moving actors are compiled into RF geometry</li>

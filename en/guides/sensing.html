@@ -184,7 +184,8 @@ footer{border-top:1px solid var(--line)}
       <li><b>TR 38.901</b> (<code>"tr38901"</code>) — the 3GPP target models below. <code>object_type</code>
         defaults from the actor kind (car → <code>vehicle-multi-sp</code>, human → <code>human</code>,
         UAV → <code>uav-small-size</code>); a <code>custom</code> actor must pick one. <code>model_type</code>
-        defaults to the highest model the type defines.</li>
+        defaults to the highest model the type defines, so a <code>human</code> runs model 2
+        (angular lobes) unless you set <code>model_type: 1</code>.</li>
       <li><b>Constant RCS</b> (<code>"constant"</code>) — one isotropic scattering point at the
         target center with <code>rcs_dbsm</code> (blank = 0 dBsm) and an optional <code>xpr_db</code>
         cross-polarization ratio (blank = no depolarization).</li>
@@ -192,18 +193,35 @@ footer{border-top:1px solid var(--line)}
 
     <table>
       <thead>
-        <tr><th><code>object_type</code></th><th>Model types</th><th>Default for kind</th><th>Mean monostatic σ_M (dBsm)</th><th>Scattering points</th><th>TR 38.901 default size L×W×H (m)</th></tr>
+        <tr><th><code>object_type</code></th><th>Model types</th><th>Default for kind</th><th>σ_M: model-1 mean / reference (dBsm)</th><th>Model-2 lobe peaks G_max (dBsm)</th><th>Scattering points</th><th>TR 38.901 default size L×W×H (m)</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>uav-small-size</code></td><td>1</td><td>uav</td><td>−12.81</td><td>1</td><td>0.3 × 0.4 × 0.2</td></tr>
-        <tr><td><code>uav-large-size</code></td><td>2</td><td>—</td><td>−5.85</td><td>1</td><td>1.6 × 1.5 × 0.7</td></tr>
-        <tr><td><code>human</code></td><td>1, 2</td><td>human</td><td>−1.37</td><td>1</td><td>0.5 × 0.5 × 1.75</td></tr>
-        <tr><td><code>vehicle-single-sp</code></td><td>2</td><td>—</td><td>11.25</td><td>1</td><td>5.0 × 2.0 × 1.6</td></tr>
-        <tr><td><code>vehicle-multi-sp</code></td><td>2</td><td>car</td><td>11.25</td><td>5 (left, back, right, front, roof)</td><td>5.0 × 2.0 × 1.6</td></tr>
-        <tr><td><code>agv-single-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>1</td><td>0.5 × 1.0 × 0.5</td></tr>
-        <tr><td><code>agv-multi-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>5</td><td>0.5 × 1.0 × 0.5</td></tr>
+        <tr><td><code>uav-small-size</code></td><td>1</td><td>uav</td><td>−12.81</td><td>— (model 1 only)</td><td>1</td><td>0.3 × 0.4 × 0.2</td></tr>
+        <tr><td><code>uav-large-size</code></td><td>2</td><td>—</td><td>−5.85</td><td>front 1.02, back 3.99, sides 7.43, roof and bottom 13.55</td><td>1</td><td>1.6 × 1.5 × 0.7</td></tr>
+        <tr><td><code>human</code></td><td>1, 2</td><td>human</td><td>−1.37</td><td>front and back 2.14</td><td>1</td><td>0.5 × 0.5 × 1.75</td></tr>
+        <tr><td><code>vehicle-single-sp</code></td><td>2</td><td>—</td><td>11.25</td><td>front 15.52, back 14.56, sides 20.75, roof 21.26</td><td>1</td><td>5.0 × 2.0 × 1.6</td></tr>
+        <tr><td><code>vehicle-multi-sp</code></td><td>2</td><td>car</td><td>11.25</td><td>per point: front 14.99, back 13.90, sides 20.60, roof 21.12</td><td>5 (left, back, right, front, roof)</td><td>5.0 × 2.0 × 1.6</td></tr>
+        <tr><td><code>agv-single-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>front 13.02, back 11.01, sides 7.33, roof 11.79</td><td>1</td><td>0.5 × 1.0 × 0.5</td></tr>
+        <tr><td><code>agv-multi-sp</code></td><td>2</td><td>—</td><td>−4.25</td><td>per point: front 13.00, back 10.98, sides 7.27, roof 11.77</td><td>5</td><td>0.5 × 1.0 × 0.5</td></tr>
       </tbody>
     </table>
+
+    <p>σ_M is the level of model 1 at every aspect. Model 2 does not use it: its
+    level follows the lobes and peaks at G_max (see
+    <a href="#predicting-the-echo-level-of-a-tr-38901-target">Predicting the echo level</a>).
+    The <code>rcs_dbsm</code> that a sensing result reports for a TR 38.901 target
+    (<code>targets[].rcs_dbsm</code>, <code>rcs_model.rcs_dbsm</code> in the solver inputs) is always
+    σ_M, also for a model-2 target, so it is not the level to expect from a
+    model-2 echo. Next to it, <code>targets[].rcs_model_peak_dbsm</code> gives the largest
+    deterministic (σ_S = 1) monostatic σ the model in use can return: σ_M for
+    model 1, the largest lobe G_max for model 2 (human +2.14 dBsm). With
+    <code>random_components</code> an echo can exceed it by the random σ_S (see §2 σ_S);
+    such a target also has <code>targets[].random_components: true</code>. Both are left out
+    for a constant target and in results stored before they existed; neither is
+    part of a hash or cache key. SEAM v0.1.18 and older cannot read a sensing
+    result that has a TR 38.901 target (<code>GET /results/sensing</code> and the RFData /
+    AODT sensing exports answer 500 there: the fields are unknown to them);
+    scenario results are unaffected.</p>
 
     <p>Plain <code>"vehicle"</code> / <code>"agv"</code> are not valid: Sionna requires the single- or
     multi-scattering-point variant. A model type the object type does not define
@@ -233,6 +251,114 @@ footer{border-top:1px solid var(--line)}
     their authored pose in the solve but move at their t = 0 velocity, so legs
     that reflect off them carry their Doppler. Plain paths solves follow the
     same rule (§4).</p>
+
+    <h3 id="predicting-the-echo-level-of-a-tr-38901-target">Predicting the echo level of a TR 38.901 target</h3>
+
+    <p>The Sionna echo of one scattering point is</p>
+
+    <p><code>g = G_e,t · G_e,r · L_pol · λ² · σ / ((4π)³ · R1² · R2²)</code></p>
+
+    <p>with R1 and R2 the slant ranges from the TX and to the RX <b>to the scattering
+    point</b> (not to the cuboid center and not the ground range; at 2.5 m ground
+    range and 0.2 m height difference, using the ground range biases an implied σ
+    by 0.06 dB). G_e,t and G_e,r are the element gains toward the point (0 dB for
+    <code>iso</code>) and L_pol the polarization term of §8. For a TR 38.901 target the
+    co-polarized entry of the depolarization matrix is 1 (0 dB) and the
+    cross-polarized one is −XPR (human 19.81 dB), so co-polarized elements such
+    as <code>iso</code> V/V lose nothing.</p>
+
+    <p><b>Where the scattering point is.</b> Single-point types: at the cuboid center,
+    except <code>human</code>, whose point sits at 1.5/1.75 of the height above the base
+    (1.5 m for a 1.75 m person). Multi-point types: one point at the center of the
+    front, back, left and right faces and on the roof, each with its own lobe.</p>
+
+    <p><b>σ = σ_M · σ_D · σ_S</b>, in dB 10·lg(σ_M σ_D) + 10·lg σ_S:</p>
+
+    <ul>
+      <li><b>σ_S</b> (small-scale term). With <code>random_components</code> off it is fixed to 1
+        (0 dB), its linear mean. With it on, 10·lg σ_S is Gaussian with standard
+        deviation s (human 3.94 dB) and mean −(ln 10 / 20)·s² (human −1.79 dB),
+        clipped 3 s above the mean. The linear power averages to the deterministic
+        level, but echoes averaged in dB sit about 1.8 dB below it for a human.</li>
+      <li><b>Model 1</b> (<code>uav-small-size</code>; <code>human</code> with <code>model_type: 1</code>):
+        10·lg(σ_M σ_D) = σ_M − 3·sin(β/2), with β the bistatic angle (0 for
+        monostatic). It is the same at every aspect: −1.37 dBsm for a monostatic
+        human.</li>
+      <li><b>Model 2</b> (every other type, and <code>human</code> by default) has no σ_M term. The
+        direction that bisects the directions from the scattering point to the TX
+        and to the RX (for monostatic: the direction to the radar) is expressed in
+        the target's own frame as zenith θ and azimuth φ. A lobe with center
+        (θ_c, φ_c) gives
+        <p><code>10·lg(σ_M σ_D) = max(G_max − min(12(Δθ/θ_3dB)² + 12(Δφ/φ_3dB)², σ_max) − k1·sin(k2·β/2) + 5·lg cos(β/2), G_max − σ_max)</code></p>
+        <p>with Δθ = θ − θ_c and Δφ = φ − φ_c wrapped to [−180°, 180°) (each squared
+        term capped at σ_max). Wrap before squaring: φ = −161.9° on the back lobe
+        (φ_c = 180°) is Δφ = +18.1°, not −341.9°. The roof and bottom lobes have no
+        azimuth term (12(Δφ/φ_3dB)² is 0 for them). A single-point target uses the one lobe whose sector contains the bisector
+        (for the vehicle, front for |φ| ≤ 45°); every point of a multi-point target
+        uses its own lobe. For <code>human</code>: lobes front (φ_c = 0°) and back
+        (φ_c = 180°), θ_c = 90° (horizontal), φ_3dB = 216.65°, θ_3dB = 55.7°,
+        G_max = 2.14 dBsm, σ_max = 7.7 dB (floor −5.56 dBsm), k1 = 0.5714,
+        k2 = 0.1. The other types' parameters are Tables 7.9.2.1-2 to -7 of
+        TR 38.901, as coded in Sionna's <code>sionna/rt/rcs/tr38901/parameters.py</code>.</p>
+      </li>
+      <li><b>Aspect.</b> The target's +x axis is its front. A moving target's yaw
+        follows its direction of travel, and the actor's <code>orientation_deg</code> yaw then
+        has no effect: in <b>Simulate scenario</b> on every frame (an explicit
+        <code>velocity_m_s</code> changes only the Doppler, not the pose), in a single sensing
+        solve only when <code>velocity_m_s</code> is blank (an explicit one keeps the authored
+        pose). A target that does not move keeps its authored yaw. The level
+        therefore depends on the target's aspect (its yaw against the line of sight), not on the
+        azimuth at which the TX sees it: a person walking straight toward the radar
+        shows its front lobe at any TX azimuth, a person crossing the beam its side.
+        For the human the front and back lobes are equal; for the vehicle, AGV and
+        large UAV they are not.</li>
+    </ul>
+
+    <p><b>Worked example</b> (28 GHz, monostatic <code>iso</code> V/V at 1.3 m, human on the
+    ground so its point is at 1.5 m, ground range 2.5 m: slant range 2.508 m,
+    Δθ = 4.57°, deterministic σ_S). The echo gain is g = σ − 88.36 dB.</p>
+
+    <table>
+      <thead>
+        <tr><th>Case</th><th>σ (dBsm)</th><th>g (dB)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>model_type: 1</code>, any aspect</td><td>−1.37</td><td>−89.73</td></tr>
+        <tr><td>Model 2, facing the radar (front or back toward it)</td><td>+2.06</td><td>−86.30</td></tr>
+        <tr><td>Model 2, yaw that faces the radar at azimuth 0°, radar seen at 30° (Δφ = 30°)</td><td>+1.83</td><td>−86.53</td></tr>
+        <tr><td>Model 2, side-on (Δφ = 90°)</td><td>−0.01</td><td>−88.37</td></tr>
+      </tbody>
+    </table>
+
+    <p>At Δθ = 0 side-on is 2.14 − 12·(90/216.65)² = +0.07 dBsm. Seen steeply
+    from above, the elevation term dominates: from a 10 m mast at 4 m ground range
+    (Δθ ≈ 65°) the human is at the floor, −5.56 dBsm, at every aspect.</p>
+
+    <p><b>Which number to read.</b> A result reports both levels per TR 38.901 target:
+    <code>rcs_dbsm</code> is σ_M (the model-1 mean) and <code>rcs_model_peak_dbsm</code> the model's
+    peak for σ_S = 1 (σ_M for model 1, the largest G_max for model 2). The
+    Results panel shows them as "σ_M −1.37 (model 1 mean) · model 2 peak 2.14
+    dBsm". Without <code>random_components</code>, a model-2 echo on Sionna lies at or below
+    the peak, by the aspect and elevation terms above, and never below
+    G_max − σ_max. With <code>random_components</code> the random σ_S comes on top: it can
+    lift an echo above the peak by up to 3 standard deviations above its mean
+    (+10.03 dB for a human, σ_S std 3.94 dB), and the panel adds "+ random σ_S".
+    The peak states what the model can return, not what the mock used.</p>
+
+    <p><b>Mock and coverage map.</b> The mock backend and the coverage map (§8) use σ_M
+    as a constant point σ (the mock at the cuboid center, base + H/2, which is
+    0.875 m for a 1.75 m human). For a model-1 target that is the Sionna level
+    for monostatic geometry with <code>random_components</code> off, up to the scattering
+    point's height. Bistatically they leave out the −3·sin(β/2) term, so Sionna
+    is up to 3 dB lower (2.12 dB at β = 90°); with <code>random_components</code> on, Sionna
+    also draws σ_S and they do not. For a model-2 target they differ from
+    Sionna by several dB either way. For a human, σ_M is 3.51 dB below the lobe
+    peak but 4.19 dB above the floor; with the lower point added, the closed form
+    over TX heights 1.3 to 10 m and ground ranges 2 to 30 m puts the mock echo
+    4.7 dB below to 3.7 dB above Sionna's. The low end is a radar just above the
+    scattering point and close by (TX near 1.8 m, 2 m ground range, the person
+    facing it), where Sionna sits near the lobe peak and the mock's lower point
+    is seen farther away.</p>
 
     <h2 id="3-running-a-sensing-solve">3. Running a sensing solve</h2>
 
@@ -322,6 +448,15 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
     A UE riding a car is therefore Doppler-shifted on every path, the LoS
     included.</p>
 
+    <p>A receiver with its own route (<code>Device.route</code>, see
+    <a href="trajectory_uav.html">trajectory_uav.md</a> §2) follows the same pattern. In
+    Simulate scenario it moves along its route and takes the route's velocity
+    at each frame's time. A plain paths solve and a sensing solve place it at
+    the route's start and give it the route's velocity at t = 0. A UE
+    trajectory run gives each step the velocity of that run. A solve that parks
+    it somewhere else (a measurement playback frame, a drag preview) treats it
+    as at rest.</p>
+
     <p>A plain solve reports this Doppler in <code>metadata.doppler_hz</code>, a list aligned
     with <code>paths</code>. The list is present when the TX or RX has a velocity or any
     actor in the scene moves at t = 0, even if no path touches that actor (the
@@ -335,7 +470,8 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
 
     <ul>
       <li><b>RFData</b> (<code>POST /export/rfdata</code>) writes <code>export/rfdata/sensing.json</code> when a
-        sensing result exists: target summaries plus the echo paths
+        sensing result exists: target summaries (with <code>rcs_model_peak_dbsm</code> for a
+        TR 38.901 target) plus the echo paths
         (<code>type: "SENSING"</code>, <code>doppler_hz</code>, <code>target_id</code>); <code>has_sensing</code> in the summary.</li>
       <li><b>AODT parquet</b> (<code>POST /export/aodt</code> with <code>"source": "sensing"</code>) writes one
         snapshot of the stored sensing result. Each row runs <code>"emission"</code> …
@@ -363,11 +499,13 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
     the detected links into a position/velocity estimate that is scored against
     the true actor track.</p>
 
-    <p><b>Running it.</b> In Results mode open <b>Scenario playback</b>, tick
-    <b>Sensing (ISAC)</b> under <em>Include paths</em>, set the threshold, CPI and
+    <p><b>Running it.</b> In Results mode open <b>Scenario playback</b> (a dock card that
+    starts collapsed: click ▸ in its header), tick <b>Sensing (ISAC)</b> below
+    <em>dt</em>, set the threshold, CPI and
     integrated pulses (the form defaults to 4096 since v0.1.15), pick the
-    <b>Sensing receivers</b> (default <b>Auto</b>, below), and run. The checkbox stays
-    disabled until at least one actor has an enabled sensing binding. The form
+    <b>Sensing receivers</b> (default <b>Auto</b>, below), and run. Without an actor
+    bound as a sensing target the checkbox still works, but the run solves the
+    background (clutter) only, and the box says <em>no target: background only</em>. The form
     solves with the Simulation panel's config, which starts from the project's
     first stored config (<code>default</code> on the Sample Demo), so for the demo run below
     first pick the stored config <b>Sensing demo (3.5 GHz)</b> in that panel's
@@ -579,7 +717,9 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
         <code>sensing_rx_ids</code> and <code>sensing_rx_rule</code> of the run and, per target,
         <code>detection_rate</code> (frames with ≥1 detected link), <code>link_detection_rate</code>,
         <code>frames_ge3_links_rate</code>, <code>ok_frames</code>, the median and p90 position error,
-        the median velocity error and the median GDOP.</li>
+        the median velocity error and the median GDOP; a TR 38.901 target also has
+        <code>rcs_model_peak_dbsm</code>, the model's peak σ for σ_S = 1 (§2; none for a
+        constant target; a retrack copies its source's).</li>
     </ul>
 
     <p><b>Velocity truth.</b> <code>velocity_true</code> (and the Doppler the solver uses) is the
@@ -1481,7 +1621,8 @@ pilot axes  f_k = (k · subcarrier_step - n_active_sc // 2) Δf,   t_j = j · sy
     <b>sensing beam</b>), and what sharing slots between the two costs in rate and
     buys in detection probability.</p>
 
-    <p><b>Running it.</b> In Results mode open the <b>ISAC trade-off</b> panel, pick the
+    <p><b>Running it.</b> In Results mode open the <b>ISAC trade-off</b> section of the
+    Results panel, pick the
     TXs (none ticked = all), the array size, the sweep, CPI pulses, P_fa, the
     slot ratios and the sharing mode, and run. Over the API:</p>
 
@@ -1715,7 +1856,8 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/isac   # latest stor
     evaluates every TX × sensing-RX link (monostatic and bistatic). No RCS solve
     runs, so a whole map takes about a second.</p>
 
-    <p><b>Running it.</b> In Results mode open the <b>Sensing coverage</b> panel, set
+    <p><b>Running it.</b> In Results mode open the <b>Sensing coverage</b> section of
+    the Results panel, set
     the height, cell size, RCS (blank = TR 38.901 <code>uav-small-size</code>,
     −12.81 dBsm), threshold, pulses, P_fa and the array gain, and run. The
     metric selector switches the map between the four layers below. Over the
@@ -1743,7 +1885,7 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing-coverage</co
       </thead>
       <tbody>
         <tr><td><code>tx_ids</code> / <code>sensing_rx_ids</code></td><td><code>null</code></td><td>Devices (default: every TX and its co-located RX).</td></tr>
-        <tr><td><code>rcs_dbsm</code> / <code>object_type</code></td><td><code>null</code></td><td>Point-target σ: a value, or a TR 38.901 type's mean σ_M (not both). Both unset = <code>uav-small-size</code>.</td></tr>
+        <tr><td><code>rcs_dbsm</code> / <code>object_type</code></td><td><code>null</code></td><td>Point-target σ: a value, or a TR 38.901 type's σ_M (not both; the model-1 level, no lobes: see <a href="#predicting-the-echo-level-of-a-tr-38901-target">Predicting the echo level</a>). Both unset = <code>uav-small-size</code>. The result's <code>rcs_dbsm</code> is the σ every cell used; it has no <code>rcs_model_peak_dbsm</code>.</td></tr>
         <tr><td><code>height_m</code></td><td>60</td><td>Height of the grid plane (target center), within ±100 000 m.</td></tr>
         <tr><td><code>cell_size_m</code></td><td>10</td><td>Cell size, at most 10 000 m. More than 40 000 cells coarsens it, with a warning.</td></tr>
         <tr><td><code>center_xy</code> / <code>size_xy</code></td><td><code>null</code></td><td>Explicit extent (both or neither; center within ±10⁷ m, sides up to 10⁶ m). Default: the scene bounds (visual mesh, devices, actors) padded by min(15 m, max(3 m, 15 % of the larger side)), as for the sionna radio map.</td></tr>
@@ -2631,7 +2773,9 @@ snr_re = np.abs(H) ** 2 / ch["sigma_h2"][0]      # per-RE SNR of the noiseless c
       <li>No diffuse-scattering or diffraction legs; sensing (echoes and
         <code>include_comm_paths</code> alike) always runs on the builtin sionna-rt engine.</li>
       <li>The mock uses one LoS scattering point at the target center with σ_M — no
-        angular lobes, no multi-point layouts, no occlusion. Like Sionna, it has no
+        angular lobes, no multi-point layouts, no occlusion. For a model-2 target
+        (a <code>human</code> by default) its echo can therefore differ from Sionna's by
+        several dB (§2, Predicting the echo level). Like Sionna, it has no
         LoS comm path between a co-located (monostatic) TX and RX. Since v0.1.14
         its echoes include each device's element gain and the polarization term of
         §8 (before, they were isotropic).</li>

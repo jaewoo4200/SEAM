@@ -167,7 +167,7 @@ bash scripts/start.sh</code></pre>
 
     <h2 id="2-툴바">2. 툴바</h2>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/01_visual_mode.png" alt="Sample Demo 프로젝트의 Visual 모드: 왼쪽 씬 트리, 가운데 텍스처 3D 뷰포트, 툴바의 모드 탭과 상태칩"><figcaption>Sample Demo 프로젝트의 Visual 모드 — 씬 트리, 디바이스 <code>tx_001</code> / <code>rx_001</code>, 액터 <code>car_001</code> / <code>human_001</code>, 그리고 툴바.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/01_visual_mode.png" alt="Sample Demo 프로젝트의 Visual 모드: 왼쪽 씬 트리, 가운데 텍스처 3D 뷰포트, 툴바의 모드 탭과 상태칩"><figcaption>Sample Demo 프로젝트의 Visual 모드 — 씬 트리, 디바이스 일곱 개(<code>tx_001</code>, <code>rx_001</code>, <code>tx_001_rx</code>, <code>tx_002</code> / <code>tx_002_rx</code>, <code>tx_003</code> / <code>tx_003_rx</code>), 액터 <code>car_001</code> / <code>human_001</code> / <code>uav_001</code>, 그리고 툴바.</figcaption></figure>
 
     <p>상단 툴바에는 왼쪽부터 다음이 있습니다:</p>
 
@@ -194,7 +194,8 @@ bash scripts/start.sh</code></pre>
         </table>
       </li>
       <li><b>Panels ▾</b> — 도킹 가능한 패널 전체를 현재 도킹 상태와 함께 나열합니다.
-        행을 클릭하면 플로팅됩니다(<a href="#5-도킹-가능한-패널">5절</a> 참고).</li>
+        행을 클릭하면 플로팅됩니다. 마지막 행인 <b>Reset panel layout</b> 은 모든 패널을
+        원래 자리로 되돌립니다(<a href="#5-도킹-가능한-패널">5절</a> 참고).</li>
       <li><b>Env</b> 셀렉트 — <code>Auto (indoor)</code>, <code>Indoor</code>, <code>Outdoor</code>. <code>Auto</code>로 두면
         앱이 환경을 추론해 그에 맞는 솔버 프리셋을 적용하고, 추론된 값이
         괄호 안에 표시됩니다.</li>
@@ -204,7 +205,8 @@ bash scripts/start.sh</code></pre>
             백엔드(CUDA GPU, 또는 CPU의 LLVM)가 동작하는지 여부. 동작하지 않으면
             <code>/api/health</code>가 이유를 알려 줍니다. UI를 익히는 단계에서는 <code>Mock only</code>로
             충분합니다.</li>
-          <li>제공자 이름(예: <code>rule_based</code>) / <b>AI off</b> — 활성화된 AI 제안 제공자.</li>
+          <li>제공자 이름(예: <code>rule_based</code>) / <b>AI off</b> — 활성화된 AI 제안 제공자.
+            옆의 <b>⚙</b> 버튼은 AI 설정(LM Studio / Ollama 엔드포인트와 기본 모델)을 엽니다.</li>
         </ul>
       </li>
       <li><b>Actions ▾</b> (Validate, Compile RF, Beamforming, Sensing solve, Export
@@ -248,7 +250,19 @@ bash scripts/start.sh</code></pre>
     알림이 뜹니다. <b>↶ Undo</b> / <b>↷ Redo</b>(왼쪽 아래, 또는 Ctrl+Z / Ctrl+Shift+Z,
     macOS는 Cmd)는 씬 편집만 되돌립니다. 솔브와 그 결과는 되돌려지지 않으며, 알림이 무엇이
     바뀌었는지 알려 줍니다(예: "Undo: restored rx_002"). 탭을 옮겨도 선택은 강조 표시로
-    남지만, Visual과 RF Materials 밖에서는 Delete 키가 아무것도 지우지 않습니다.</p>
+    남지만, Visual과 RF Materials 밖에서는 Delete 키가 아무것도 지우지 않습니다. 경로
+    미리보기, UE 궤적, 시나리오, 재생이 디바이스나 액터를 움직이는 동안에는 뷰포트 왼쪽
+    위 배너가 그것을 알려 주고(예: <code>Scenario · frame 5 / 20 · t = 2.11 s</code>) <b>Back to
+    scene</b> 버튼을 보여 줍니다. 움직이는 대상은 선택할 수 있지만 기즈모가 없고, 뷰포트에서
+    Delete를 눌러도 지워지지 않으며 그 이유를 알림으로 알려 줍니다. 씬 트리의 × 로는
+    그대로 지울 수 있습니다. 디바이스나 액터를 바꾸는 Undo / Redo는 뷰포트를 정적 씬으로
+    되돌리므로 복원된 마커가 보입니다.</p>
+
+    <p>수신기는 자기 경로를 가질 수도 있습니다. 수신기를 선택하고 인스펙터의 <b>Route</b>
+    섹션(<b>Draw from here</b>, <b>Pick start and end</b>, <b>Import JSON…</b>)을 쓰세요. 그러면
+    씬 트리에서 그 수신기 뒤에 <b>route</b> 배지가 붙고, 액터에 탄 수신기에는 <b>on</b> 과 액터
+    id가 붙습니다. 단계별 예시는 <a href="trajectory_uav.html">trajectory_uav.ko.md</a> 2절을
+    보세요.</p>
 
     <h3 id="actors-섹션">Actors 섹션</h3>
 
@@ -268,8 +282,13 @@ bash scripts/start.sh</code></pre>
       <li><b>우드래그</b> — 화면 이동(pan).</li>
       <li><b>휠 스크롤</b> — 줌.</li>
       <li><b>오브젝트 클릭</b> — 선택(오른쪽 인스펙터가 갱신됩니다). 디바이스나
-        액터를 클릭하면 드래그로 옮길 수 있는 X/Y/Z 이동 기즈모도 나타납니다.</li>
+        액터를 클릭하면 드래그로 옮길 수 있는 X/Y/Z 이동 기즈모도 나타납니다.
+        경로가 있는 수신기를 끌면 경로 전체가 함께 옮겨집니다.</li>
     </ul>
+
+    <p>뷰포트 왼쪽 위의 흐린 <b>Scene</b> 배너는 모든 디바이스가 저장된 위치에 있다는
+    뜻입니다. 미리보기나 재생이 디바이스를 움직이면 배너가 그것을 알려 주고 <b>Back to
+    scene</b> 을 보여 줍니다(<a href="trajectory_uav.html">trajectory_uav.ko.md</a> 5절).</p>
 
     <h2 id="4-인스펙터">4. 인스펙터</h2>
 
@@ -313,8 +332,11 @@ bash scripts/start.sh</code></pre>
     <h2 id="5-도킹-가능한-패널">5. 도킹 가능한 패널</h2>
 
     <p>결과 패널(Metrics dashboard, Channel analysis, UE trajectory, Scenario
-    playback, ML dataset)은 포토 에디터 스타일로 도킹할 수 있습니다. 각 패널
-    헤더 오른쪽의 작은 버튼으로 옮깁니다:</p>
+    playback, ML dataset)은 포토 에디터 스타일로 도킹할 수 있습니다. Results 탭의
+    오른쪽 사이드바에서 Simulation·Results 패널 아래에 놓입니다. 새 브라우저
+    프로필에서는 <b>Metrics dashboard</b> 만 펼쳐진 채로 시작하고 나머지는 접혀
+    있으므로, 패널 헤더 왼쪽의 <b>▸</b> 를 눌러 펼치세요(<b>▾</b> 를 누르면 다시 접힙니다).
+    펼친 상태는 브라우저가 기억합니다. 각 패널 헤더 오른쪽의 작은 버튼으로 옮깁니다:</p>
 
     <ul>
       <li><b>◧ / ◨</b> — 왼쪽/오른쪽 사이드바로 도킹.</li>
@@ -326,7 +348,9 @@ bash scripts/start.sh</code></pre>
     패널을 띄워 두면 Visual 모드에서 씬을 편집하는 동안에도 계속 보입니다.
     툴바의 <b>Panels ▾</b> 메뉴로는 어느 모드에서든 모든 패널에 접근할 수
     있습니다: 행을 클릭하면 플로팅되고(이미 떠 있으면 앞으로 가져옴), 행 옆의
-    ◧/◨ 버튼으로 다시 도킹합니다.</p>
+    ◧/◨ 버튼으로 다시 도킹합니다. 패널이 어디 있는지 찾을 수 없게 되면 메뉴 맨 아래의
+    <b>Reset panel layout</b> 을 고르세요. 모든 패널이 오른쪽 사이드바로 돌아가고,
+    Metrics는 펼쳐지고 나머지는 접힙니다.</p>
 
     <h2 id="다음-단계">다음 단계</h2>
 

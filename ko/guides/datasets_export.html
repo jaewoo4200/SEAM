@@ -146,7 +146,8 @@ footer{border-top:1px solid var(--line)}
     표시됩니다). 두 가지 방법으로 열 수 있습니다:</p>
 
     <ul>
-      <li><b>Results</b> 모드 — 오른쪽의 도킹 가능한 카드 중 하나입니다.</li>
+      <li><b>Results</b> 모드 — 오른쪽의 도킹 가능한 카드 중 하나입니다. 새 브라우저
+        프로필에서는 접힌 채로 시작하므로 헤더의 <b>▸</b>를 눌러 여세요.</li>
       <li>어느 모드에서든 툴바의 <b>Panels ▾</b> 메뉴 — <b>ML dataset</b> 행을 클릭하면
         뷰포트 위에 플로팅되고, <b>◧ / ◨</b> 버튼으로 좌/우 사이드바에 도킹할 수도
         있습니다. 플로팅한 패널은 모드를 바꿔도 그대로 유지됩니다.</li>
@@ -249,8 +250,9 @@ footer{border-top:1px solid var(--line)}
     저장된 결과를 실제로 푼 구성(가장 최근 paths 결과의 구성 스냅샷)을 따릅니다. API(<code>POST /api/projects/{project_id}/export/rfdata</code>)에서는 <code>config_id</code>나 인라인 <code>config</code>로 바꿀 수
     있습니다.</p>
 
-    <p>내보내기가 끝나면 <b>Results</b> 에 닫을 수 있는 행이 나타납니다 — <em>"Exported
-    RFData to <code>export/rfdata</code>"</em> — 파일별 다운로드 링크가 붙어 있어 프로젝트
+    <p>내보내기가 끝나면 <b>Results</b> 패널 맨 아래의 <b>Exports</b> 섹션에 닫을 수 있는 행이
+    나타납니다 — <em>"Exported RFData to <code>export/rfdata</code>"</em> — (섹션은 접힌 채로 시작하며,
+    헤더에 <em>Exports · 1 ready</em>가 표시됩니다) 파일별 다운로드 링크가 붙어 있어 프로젝트
     폴더를 뒤질 필요가 없습니다.</p>
 
     <h3 id="aodt-결과-스키마-내보내기">AODT 결과 스키마 내보내기</h3>
@@ -331,7 +333,8 @@ footer{border-top:1px solid var(--line)}
 
     <p>UE 격자는 자동으로 정해집니다. 프로젝트에 저장된 <b>trajectory 결과</b>가 있으면
     그중 최신 것(UE 행이 많음), 없으면 씬의 <b>수신기 디바이스</b> — 즉 <code>POST /import/devices</code> 로 임포트한 UE 목록이 들어가는 바로 그 자리입니다. 어느 격자를
-    썼는지와 링크 수는 알림과 <b>Results</b> 의 닫을 수 있는 행에 모두 표시됩니다. UE
+    썼는지와 링크 수는 알림과 <b>Results</b> 패널 <b>Exports</b> 섹션의 닫을 수 있는 행에 모두
+    표시됩니다. UE
     하나당 paths 솔브 한 번을 돌리므로 진행률 카드에 진행 상황이 뜨고, 취소도
     됩니다.</p>
 
@@ -401,7 +404,7 @@ footer{border-top:1px solid var(--line)}
 
     <blockquote>
       <p>솔버 자체도 내보내기가 유지하는 경로 수에서 멈추게 하려면 Paths 솔버 패널의
-      <b>Max paths / TX</b> 필드(<code>max_num_paths_per_src</code>)와 함께 쓰세요.</p>
+      <b>Candidate paths / source</b> 필드(<code>max_num_paths_per_src</code>)와 함께 쓰세요.</p>
     </blockquote>
 
     <h2 id="4-뷰포트-캡처--snapshot-과-render">4. 뷰포트 캡처 — Snapshot 과 Render</h2>
