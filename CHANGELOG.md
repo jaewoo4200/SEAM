@@ -30,14 +30,17 @@ project changes; the only backend addition is the Starter template.
 - **Task tabs in Results:** Links, Coverage, Motion, Sensing (Advanced
   only), Data and All. All is the v0.1.19 single column; Advanced starts on
   All, Basic on Links. A solve opens the tab of its result unless you are on
-  All or Data. Every tab stays mounted; floated and left-docked cards ignore
-  the tabs.
+  All or Data; in Basic, which has no Sensing tab, a sensing result opens
+  All. Every tab stays mounted; floated and left-docked cards ignore the
+  tabs.
 - **Getting started checklist.** A new browser shows a card at the top of
   the left sidebar with seven steps (select an object, assign an RF
   material, Simulate paths, Simulate radio map, analyze a link, make the
   receiver move, import your own scene). Steps tick themselves; **Show me**
   switches to the right mode, tab and section. × closes it, **?** in the
-  toolbar reopens it.
+  toolbar reopens it. The solve steps tick only when a solve finishes in this
+  browser (Auto update counts): results that a project opens with, or that
+  Run history loads, do not tick a step, and a ticked step stays ticked.
 - **Starter (1 TX · 1 RX) project** (`POST /api/projects` with
   `"template": "starter"`): the Sample Demo's geometry with `tx_001`,
   `rx_001`, the car `car_001` and the `default` config, and an RF material on
