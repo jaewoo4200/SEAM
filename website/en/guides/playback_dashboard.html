@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">Simulating</a>
     <a href="trajectory_uav.html">Trajectories &amp; UAVs</a>
     <a href="datasets_export.html">ML datasets &amp; exports</a>
+    <a href="sensing_quickstart.html">Sensing in 10 minutes</a>
     <a href="sensing.html">Radar sensing &amp; ISAC</a>
     <a class="active" href="playback_dashboard.html">Multimodal playback</a>
+    <a href="going_further.html">Going further</a>
     <a class="all" href="./">← All guides</a>
   </aside>
 
   <article>
-    <div class="eyebrow">Guide 08 · SEAM Studio docs</div>
+    <div class="eyebrow">Guide 09 · SEAM Studio docs</div>
     <h1>Multimodal playback: measured reality vs. digital twin</h1>
-    <p class="lead">If you have a real drive/flight recording — camera frames, LiDAR sweeps, a measured beam-power profile, a tracked UE pose — SEAM Studio can replay it frame by frame <b>against the digital twin</b>: for every recorded frame the RX is moved to the measured pose, a ray-tracing solve plus a codebook beam sweep runs, and the result is stored as one <em>playback pack</em> you can scrub like a video. The Results-mode playback panel shows ground truth and the twin side by side (beam curves on a shared world-azimuth axis, camera, LiDAR, KPIs) while the 3D viewport plays the frame's rays and a <b>beam lobe whose shape is the measured sweep itself</b> — a concentrated sweep draws a narrow spike, a spread sweep a wide lobe. Nothing about the lobe is a canned shape.</p>
+    <p class="lead"><b>Level: Advanced.</b> If you have a real drive/flight recording — camera frames, LiDAR sweeps, a measured beam-power profile, a tracked UE pose — SEAM Studio can replay it frame by frame <b>against the digital twin</b>: for every recorded frame the RX is moved to the measured pose, a ray-tracing solve plus a codebook beam sweep runs, and the result is stored as one <em>playback pack</em> you can scrub like a video. The Results-mode playback panel shows ground truth and the twin side by side (beam curves on a shared world-azimuth axis, camera, LiDAR, KPIs) while the 3D viewport plays the frame's rays and a <b>beam lobe whose shape is the measured sweep itself</b> — a concentrated sweep draws a narrow spike, a spread sweep a wide lobe. Nothing about the lobe is a canned shape.</p>
 
     <div class="spectrum"></div>
 
@@ -223,10 +225,10 @@ footer{border-top:1px solid var(--line)}
     <h2 id="3-read-the-dashboard">3. Read the dashboard</h2>
 
     <ul>
-      <li><b>Beam chart</b> — GT (teal) and SEAM (amber) on one world-azimuth axis with
+      <li><b>Beam power vs world azimuth</b> (the beam chart) — GT (teal) and SEAM (amber) on one world-azimuth axis with
         best-beam markers: beam-tracking agreement is visible as the two peaks
         moving together while you scrub.</li>
-      <li><b>LiDAR panel</b> — top-down with user toggles: framing (full scene / zoom on
+      <li><b>Lidar (top-down)</b> (the LiDAR panel) — top-down with user toggles: framing (full scene / zoom on
         the UE), color (height shading with a widened low band so half-meter
         objects survive, or semantic colors when the PCD carries them).</li>
       <li><b>KPIs</b> — GT vs SEAM: RSS, coherent RSS, τ_rms, path count, best beam,
@@ -238,7 +240,7 @@ footer{border-top:1px solid var(--line)}
 
     <div class="pn">
       <a href="sensing.html"><span class="lbl">Previous</span>Radar sensing: RCS targets, echo solves, and Doppler</a>
-      <span></span>
+      <a href="going_further.html"><span class="lbl">Next</span>Going further: optional knobs, stored configs, theory and the API</a>
     </div>
   </article>
 </div>

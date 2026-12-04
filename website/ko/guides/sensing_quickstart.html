@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){try{var t=localStorage.getItem('seam-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<title>10분 sensing — SEAM Studio</title>
+<meta name="description" content="10분 sensing: Advanced 수준에서 Sample Demo로 monostatic sensing을 한 번 실행하고, 더 깊은 내용은 sensing 레퍼런스로 이어집니다.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23173a8a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%232fd0c0%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e2632e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%230b111b%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20font-family%3D%22Segoe%20UI%2CArial%2Csans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%232e9bff%22%20text-anchor%3D%22middle%22%3ES%3C/text%3E%3Crect%20x%3D%2214%22%20y%3D%2250%22%20width%3D%2236%22%20height%3D%225%22%20rx%3D%222.5%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E">
+<link rel="canonical" href="https://jaewoo4200.github.io/SEAM/ko/guides/sensing_quickstart.html">
+<link rel="alternate" hreflang="ko" href="https://jaewoo4200.github.io/SEAM/ko/guides/sensing_quickstart.html">
+<link rel="alternate" hreflang="en" href="https://jaewoo4200.github.io/SEAM/en/guides/sensing_quickstart.html">
+<meta name="theme-color" content="#0b111b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f7fc" media="(prefers-color-scheme: light)">
+<style>
+:root{
+  --bg:#0b111b; --panel:#141d2b; --line:#233246; --ink:#e2eaf4; --mut:#8a9cb0;
+  --acc:#2e9bff; --mut2:#6f8299; --link-mut:#8fb4dd; --code-acc:#7bb8f5;
+}
+:root[data-theme="light"]{ --bg:#f4f7fc; --panel:#ffffff; --line:#dde5ef; --ink:#17242f; --mut:#54677a; --acc:#1f77dd; --mut2:#54677a; --link-mut:#3a6ea5; --code-acc:#2f6595 }
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){ --bg:#f4f7fc; --panel:#ffffff; --line:#dde5ef; --ink:#17242f; --mut:#54677a; --acc:#1f77dd; --mut2:#54677a; --link-mut:#3a6ea5; --code-acc:#2f6595 }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+img{max-width:100%;display:block}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.mono{font-family:"Cascadia Code",Consolas,ui-monospace,monospace}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+/* top tab bar (flat research-site style) */
+.topbar{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar .in{max-width:1120px;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:20px;height:52px}
+.topbar .brand{font:700 15px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;color:var(--ink);letter-spacing:-.01em;white-space:nowrap}
+.topbar .brand .studio{color:var(--acc)}
+.topbar a{text-decoration:none}
+.topbar nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+.topbar nav.tabs::-webkit-scrollbar{display:none}
+.topbar nav.tabs a{color:var(--mut);font-size:13.5px;font-weight:600;padding:6px 11px;border-radius:4px;white-space:nowrap}
+.topbar nav.tabs a:hover{color:var(--ink);text-decoration:none}
+.topbar nav.tabs a.active{color:var(--acc)}
+.topbar .side{display:flex;gap:10px;align-items:center;white-space:nowrap}
+.topbar .side .lang{font-family:Consolas,monospace;font-size:12px;letter-spacing:.08em;color:var(--mut)}
+.topbar .side .lang a{color:var(--link-mut)}
+.topbar .side .lang b{color:var(--ink)}
+.topbar .side .lang span{margin:0 5px;color:var(--mut2)}
+.theme-sw{display:flex;gap:2px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px}
+.theme-sw button{font:600 11px/1 Consolas,monospace;letter-spacing:.04em;color:var(--mut);
+  background:transparent;border:0;border-radius:999px;padding:5px 9px;cursor:pointer}
+.theme-sw button[aria-pressed="true"]{background:var(--acc);color:#04101f}
+a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* docs layout */
+.docwrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:44px;padding:44px 0 72px}
+@media (max-width:860px){ .docwrap{grid-template-columns:1fr} aside.sidenav{position:static;order:2;border-top:1px solid var(--line);padding-top:20px} }
+aside.sidenav{position:sticky;top:76px;align-self:start}
+aside.sidenav .cap{font-family:Consolas,monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut2);margin:0 0 10px}
+aside.sidenav a{display:block;color:var(--mut);font-size:13.5px;padding:6px 10px;border-left:2px solid var(--line);text-decoration:none}
+aside.sidenav a:hover{color:var(--ink)}
+aside.sidenav a.active{color:var(--acc);border-left-color:var(--acc);font-weight:600}
+aside.sidenav .all{margin-top:12px;border-left:0;padding-left:10px;font-weight:600;color:var(--link-mut)}
+
+article{max-width:820px;min-width:0}
+article .eyebrow{font-family:Consolas,monospace;font-size:12px;letter-spacing:.22em;color:var(--acc);text-transform:uppercase}
+article h1{font:650 clamp(28px,4vw,40px)/1.15 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em;margin:8px 0 10px}
+article p.lead{color:var(--mut);font-size:16.5px;margin:0 0 8px}
+article .spectrum{height:3px;background:linear-gradient(90deg,#173a8a,#2e9bff,#2fd0c0,#8fd45e,#e8b93c,#e2632e);border-radius:2px;width:110px;margin:18px 0 26px}
+article h2{font:650 22px/1.3 "Segoe UI Variable Display","Segoe UI",sans-serif;margin:40px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+article h3{font:600 17px/1.35 "Segoe UI",sans-serif;margin:26px 0 8px}
+article p{margin:10px 0;color:var(--ink)}
+article p.note, article li{color:var(--ink)}
+article ul,article ol{padding-left:24px;margin:10px 0}
+article li{margin:5px 0}
+article table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0;display:block;overflow-x:auto}
+article th,article td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+article th{background:var(--panel);font-weight:600}
+article code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.92em;color:var(--code-acc);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+article pre{background:#0e1622;border:1px solid #233246;border-radius:6px;padding:16px 18px;overflow-x:auto;
+  font-family:"Cascadia Code",Consolas,monospace;font-size:13px;line-height:1.8;color:#cfe0f2;margin:14px 0}
+article pre code{background:none;border:0;padding:0;color:inherit}
+article figure.doc-shot{margin:20px 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+article figure.doc-shot img{width:100%}
+article figure.doc-shot figcaption{padding:10px 14px;font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
+article blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--acc);background:var(--panel);border-radius:0 6px 6px 0;color:var(--mut);font-size:14.5px}
+article blockquote p{color:var(--mut)}
+.pn{display:flex;justify-content:space-between;gap:14px;margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;font-weight:600}
+.pn a{max-width:48%}
+.pn .lbl{display:block;font:400 11px/1 Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut2);margin-bottom:4px}
+
+footer{border-top:1px solid var(--line)}
+.fineprint{padding:26px 0 40px;color:var(--mut2);font-size:12.5px;line-height:1.8;text-align:center}
+.fineprint a{color:var(--link-mut)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="in">
+    <a class="brand" href="../">SEAM <span class="studio">Studio</span></a>
+    <nav class="tabs" aria-label="사이트">
+      <a href="../">개요</a>
+      <a href="../#features">기능</a>
+      <a href="../#capabilities">세부 기능</a>
+      <a href="../#agent">SEAM-Agent</a>
+      <a class="active" href="./">가이드</a>
+      <a href="../#quickstart">설치</a>
+    </nav>
+    <div class="side">
+      <nav class="theme-sw" aria-label="테마"><button data-theme="auto">자동</button><button data-theme="light">라이트</button><button data-theme="dark">다크</button></nav>
+      <nav class="lang" aria-label="Language"><b>KO</b><span>·</span><a href="../../en/guides/sensing_quickstart.html">EN</a></nav>
+    </div>
+  </div>
+</div>
+
+<div class="wrap docwrap">
+  <aside class="sidenav">
+    <p class="cap">사용 가이드</p>
+    <a href="getting_started.html">시작하기</a>
+    <a href="scene_import.html">씬 임포트</a>
+    <a href="materials_and_ai.html">RF 재질 &amp; AI</a>
+    <a href="simulation.html">시뮬레이션</a>
+    <a href="trajectory_uav.html">궤적 &amp; UAV</a>
+    <a href="datasets_export.html">ML 데이터셋 &amp; 내보내기</a>
+    <a class="active" href="sensing_quickstart.html">10분 sensing</a>
+    <a href="sensing.html">레이더 센싱 &amp; ISAC</a>
+    <a href="playback_dashboard.html">멀티모달 재생</a>
+    <a href="going_further.html">더 나아가기</a>
+    <a class="all" href="./">← 전체 가이드</a>
+  </aside>
+
+  <article>
+    <div class="eyebrow">Guide 07 · SEAM Studio docs</div>
+    <h1>10분 sensing</h1>
+    <p class="lead"><b>수준: Advanced.</b> Sample Demo에서 monostatic sensing을 한 번 실행하고, 이어서 드론을 탐지하고 추적하는 시나리오를 돌립니다. sensing에는 <b>Advanced</b> 수준이 필요합니다. Basic은 sensing 동작과 <b>Sensing</b> 탭을 숨깁니다. 단계마다 더 깊이 다루는 <a href="sensing.html">sensing 레퍼런스</a>의 절을 링크했습니다. mock 백엔드로 모든 단계가 돌아가므로 GPU가 필요 없습니다.</p>
+
+    <div class="spectrum"></div>
+
+    <h2 id="1-sample-demo-열기">1. Sample Demo 열기</h2>
+
+    <ol>
+      <li>툴바에서 <b>Advanced</b> 를 누릅니다.</li>
+      <li>프로젝트 셀렉트에서 <b>Sample Demo</b> 를 고릅니다.</li>
+    </ol>
+
+    <p>Sample Demo는 바로 sensing을 해 볼 수 있습니다. 40 m 높이에서 L자로 나는 드론
+    <code>uav_001</code>, 옥상 송신기 <code>tx_001</code> 위치의 sensing 수신기 <code>tx_001_rx</code>, 가로등 마스트 위의
+    sensing 사이트 두 개(<code>tx_002</code> 와 <code>tx_002_rx</code>, <code>tx_003</code> 와 <code>tx_003_rx</code>), 그리고 sensing용
+    저장 구성 <b>Sensing demo (3.5 GHz)</b> 가 들어 있습니다.</p>
+
+    <p>v0.1.15 이전에 만든 Sample Demo에는 사이트가 하나뿐이고 sensing 구성이 없습니다.
+    새로 만드는 방법은 <a href="sensing.html">레퍼런스 도입부</a>에 있습니다.</p>
+
+    <h2 id="2-타깃-살펴보기">2. 타깃 살펴보기</h2>
+
+    <ol>
+      <li><b>Visual</b> 을 누릅니다. 씬 트리에서 드론 <code>uav_001</code> 을 클릭합니다.</li>
+      <li>인스펙터에서 <b>Sensing target</b> 섹션을 엽니다.</li>
+    </ol>
+
+    <p>드론은 이미 레이더 타깃으로 바인딩되어 있습니다. 레이더 단면적(RCS)은 타깃이 전력을
+    얼마나 되돌려 보내는지를 나타냅니다. 레퍼런스에서 <a href="sensing.html#1-rcs란">RCS란</a>과
+    <a href="sensing.html#2-액터-바인딩">바인딩 필드 전부</a>를 설명합니다.</p>
+
+    <h2 id="3-sensing-솔브-한-번">3. sensing 솔브 한 번</h2>
+
+    <ol>
+      <li><b>Results</b> 를 누릅니다.</li>
+      <li><b>Actions ▾ → Sensing solve</b> 를 고릅니다.</li>
+      <li>결과는 <b>Sensing</b> 탭에 나옵니다. <b>All</b> 에 있다면(Advanced는 All에서 시작합니다)
+        거기에 나옵니다.</li>
+      <li><b>Results</b> 카드의 <b>Show:</b> 줄에서 <b>Sensing</b> 을 체크합니다.</li>
+    </ol>
+
+    <p>이제 송신기마다 드론을 거쳐 수신기로 돌아오는 에코 경로가 그려집니다. 색은 도플러
+    편이입니다: 빨강은 다가옴, 회색은 정지, 파랑은 멀어짐. sensing 카드에 타깃과 가장 센
+    에코가 나옵니다. <code>tx_001</code> 과 <code>tx_001_rx</code> 는 monostatic 쌍(수신기가 송신기 위치에
+    있음)이고, 나머지 쌍은 모두 bistatic입니다. 자세한 내용은
+    <a href="sensing.html#3-센싱-솔브-실행">센싱 솔브 실행</a>과
+    <a href="sensing.html#4-도플러-읽기">도플러 읽기</a>에 있습니다.</p>
+
+    <h2 id="4-시간에-따라-드론을-탐지하고-추적하기">4. 시간에 따라 드론을 탐지하고 추적하기</h2>
+
+    <ol>
+      <li><b>Simulation</b> 카드에서 <b>Preset</b> 을 열고 저장 구성 <b>Sensing demo (3.5 GHz)</b> 를
+        고릅니다. 기본 28 GHz에서는 드론 에코가 탐지 임계값에 못 미칩니다.</li>
+      <li><b>Motion</b> 탭을 누릅니다. <b>Scenario playback</b> 카드 헤더의 <b>▸</b> 를 눌러 엽니다.</li>
+      <li><b>Num frames</b> 를 <code>19</code>, <b>dt</b> 를 <code>0.5</code> 로 둡니다. 드론의 9초 비행을 덮습니다.</li>
+      <li><b>dt</b> 아래의 <b>Sensing (ISAC)</b> 를 체크합니다.</li>
+      <li><b>Integrated pulses</b> 는 <code>4096</code> 그대로 둡니다. <b>Measurement noise</b> 와
+        <b>Tracking (EKF)</b> 를 체크합니다.</li>
+      <li><b>Simulate scenario</b> 를 누릅니다.</li>
+    </ol>
+
+    <p>이제 프레임마다 9개 TX × sensing RX 링크에서 드론의 에코를 풀고, 탐지된 링크를 융합해
+    위치를 구하고, EKF 트랙을 이어 갑니다. Sample Demo에서는 19프레임 중 18프레임에서
+    드론을 탐지하고 19프레임 모두 추적하며, 트랙 오차 중앙값은 약 0.4 m입니다. 각 필드는
+    레퍼런스의 <a href="sensing.html#6-시간에-따른-센싱-탐지와-다중-스태틱-융합">시간에 따른 센싱</a>에
+    설명되어 있습니다.</p>
+
+    <h2 id="5-다음으로">5. 다음으로</h2>
+
+    <p><b>Sensing</b> 탭에는 섹션이 세 개 더 있습니다. 각각 레퍼런스에 장이 있습니다:</p>
+
+    <ul>
+      <li><b>ISAC trade-off</b>: 통신과 sensing 사이의 빔과 슬롯 공유
+        (<a href="sensing.html#7-isac-트레이드오프-빔과-슬롯-공유">7절</a>).</li>
+      <li><b>Sensing coverage</b>: 타깃이 어디서 탐지되는지
+        (<a href="sensing.html#8-센싱-커버리지-맵">8절</a>).</li>
+      <li><b>Detector (Pd curve)</b>: 오경보 대비 탐지 확률
+        (<a href="sensing.html#9-탐지기-모델과-pdpfa-몬테카를로">9절</a>).</li>
+    </ul>
+
+    <p><b>Actions ▾ → Sensing dataset (.npz)</b> 는 머신러닝용 라벨 sensing 데이터를 내보냅니다
+    (<a href="sensing.html#10-센싱-데이터셋-내보내기">10절</a>).</p>
+
+    <h2 id="관련-문서">관련 문서</h2>
+
+    <ul>
+      <li><a href="sensing.html">sensing.md</a>: sensing 레퍼런스 전체</li>
+      <li><a href="trajectory_uav.html">trajectory_uav.md</a>: UAV 액터, 궤적, 시나리오 시계</li>
+      <li><a href="getting_started.html">getting_started.md</a>: Basic에서 처음 10분</li>
+    </ul>
+
+    <div class="pn">
+      <a href="datasets_export.html"><span class="lbl">이전</span>ML 데이터셋과 내보내기</a>
+      <a href="sensing.html"><span class="lbl">다음</span>레이더 센싱: RCS 타깃, 에코 솔브, 도플러</a>
+    </div>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap fineprint">
+    SEAM Studio · Apache License 2.0 · <a href="https://github.com/jaewoo4200/SEAM">github.com/jaewoo4200/SEAM</a> · <a href="../../en/guides/sensing_quickstart.html">English guides</a><br>
+    Developed by <b>Jaewoo Lee (이재우)</b> · Wireless Systems Laboratory (WSL), Hanyang University · BEYOND-G Global Innovation Center
+  </div>
+</footer>
+
+<script>(function(){
+  var root=document.documentElement, sw=document.querySelector('.theme-sw');
+  if(!sw)return;
+  function cur(){return localStorage.getItem('seam-theme')||'auto';}
+  function paint(m){sw.querySelectorAll('button').forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.theme===m));});}
+  function apply(m){
+    if(m==='auto'){root.removeAttribute('data-theme');try{localStorage.removeItem('seam-theme');}catch(e){}}
+    else{root.setAttribute('data-theme',m);try{localStorage.setItem('seam-theme',m);}catch(e){}}
+    paint(m);}
+  sw.addEventListener('click',function(e){var b=e.target.closest('button');if(b)apply(b.dataset.theme);});
+  paint(cur());
+})();</script>
+</body>
+</html>

@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">시뮬레이션</a>
     <a href="trajectory_uav.html">궤적 &amp; UAV</a>
     <a class="active" href="datasets_export.html">ML 데이터셋 &amp; 내보내기</a>
+    <a href="sensing_quickstart.html">10분 sensing</a>
     <a href="sensing.html">레이더 센싱 &amp; ISAC</a>
     <a href="playback_dashboard.html">멀티모달 재생</a>
+    <a href="going_further.html">더 나아가기</a>
     <a class="all" href="./">← 전체 가이드</a>
   </aside>
 
   <article>
     <div class="eyebrow">Guide 06 · SEAM Studio docs</div>
     <h1>ML 데이터셋과 내보내기</h1>
-    <p class="lead">SEAM Studio는 뷰어로 끝나지 않습니다 — 시뮬레이션한 모든 것을 파일로 꺼낼 수 있습니다: ML 모델 학습용 NumPy <code>.npz</code> 그라운드트루스 데이터셋, AODT 뷰어 호환 RFData 번들, 보이는 그대로(WYSIWYG)의 뷰포트 캡처, 차트별 CSV/PNG/SVG 내보내기까지. 이 가이드에서 각 내보내기 경로를 하나씩 살펴봅니다.</p>
+    <p class="lead"><b>수준: Basic.</b> 기본 흐름은 Basic으로 충분하고, Advanced로 표시한 절은 Advanced 수준이 필요합니다(툴바에서 <b>Advanced</b> 를 누르세요). SEAM Studio는 뷰어로 끝나지 않습니다 — 시뮬레이션한 모든 것을 파일로 꺼낼 수 있습니다: ML 모델 학습용 NumPy <code>.npz</code> 그라운드트루스 데이터셋, AODT 뷰어 호환 RFData 번들, 보이는 그대로(WYSIWYG)의 뷰포트 캡처, 차트별 CSV/PNG/SVG 내보내기까지. 이 가이드에서 각 내보내기 경로를 하나씩 살펴봅니다.</p>
 
     <div class="spectrum"></div>
 
@@ -175,7 +177,8 @@ footer{border-top:1px solid var(--line)}
       <li><b>dt</b> (s) — 백엔드가 이동 샘플에 붙이는 속도/도플러 라벨의
         유한차분(finite-difference) 시간 간격입니다.</li>
       <li><b>Num samples</b> — 풀 UE 위치 수(1–20000).
-        <b>CFR points</b> — 위치당 주파수 응답 표본 수(2–4096).
+        <b>CFR points</b> — 위치당 주파수 응답 표본 수(2–4096). 데이터셋의 필드라 Basic에서도
+        보입니다. Advanced가 필요한 것은 Channel analysis 카드의 CFR points뿐입니다.
         <b>Height</b> (m) — UE 샘플링 높이.</li>
       <li>영역을 설정합니다(<code>random</code> / <code>grid</code> 모드):
         <ul>
@@ -193,7 +196,9 @@ footer{border-top:1px solid var(--line)}
         <p><code>trajectory</code> 모드에서는 대신 <b>⌖ Pick path in viewport</b> 버튼과
         <b>Start</b> / <b>End</b> XYZ 필드가 나타납니다.</p>
       </li>
-      <li><b>Seed</b> — 랜덤 샘플링을 재현 가능하게 만듭니다. 논문에는 함께 기록하세요.</li>
+      <li><b>Seed</b> — 랜덤 샘플링을 재현 가능하게 만듭니다. 논문에는 함께 기록하세요.
+        데이터셋 자체의 시드라 Basic에서도 보입니다. Global의 솔버 Seed는 Advanced가
+        필요합니다.</li>
       <li><b>Include paths</b> — 각 샘플의 전체 레이 경로(정점 + 상호작용)를
         <code>paths.jsonl</code> 로 추가 덤프합니다. 용량이 크므로 기본은 꺼져 있습니다.</li>
       <li><b>Follow terrain</b> — 각 샘플의 높이를 그 아래 표면에 스냅한 뒤 높이
@@ -260,7 +265,7 @@ footer{border-top:1px solid var(--line)}
     <p>위 번들은 <em>뷰어</em> 계약입니다. NVIDIA AODT 자체
     <a href="https://docs.nvidia.com/aerial/aodt/">결과 스키마</a>에 맞춰 만들어진 도구에
     넘기려면, 해당 테이블들을 Parquet 으로 쓰는 두 번째 내보내기를 사용하세요.
-    UI 에서는 <b>Actions ▾ → AODT export (parquet)</b> 입니다(소스와, 필요하면 결과 id 를
+    UI 에서는(Advanced) <b>Actions ▾ → AODT export (parquet)</b> 입니다(소스와, 필요하면 결과 id 를
     고릅니다. 비우면 가장 최근 결과). API 로는 다음과 같습니다:</p>
 
     <pre><code>POST /api/projects/{project_id}/export/aodt
@@ -320,7 +325,7 @@ footer{border-top:1px solid var(--line)}
     없으면 엔드포인트가 그 명령을 담아 <b>409</b> 를, 요청한 source 종류의 결과가
     프로젝트에 없으면 <b>404</b> 를 돌려줍니다. 기록된 <code>raypaths.parquet</code> 는 SEAM 자체
     AODT 임포터(<code>POST /results/import-aodt</code>, 또는 SEAM 이 돌아가는 기기의 폴더 경로를
-    주는 <b>Actions ▾ → AODT import (parquet)</b>)로 다시 읽어들일 수 있고, 임포터는 내부
+    주는 <b>Actions ▾ → AODT import (parquet)</b>, Advanced)로 다시 읽어들일 수 있고, 임포터는 내부
     지점마다 상호작용을 하나씩 되살립니다(<code>diffuse</code> 는 <code>scattering</code> 으로).</p>
 
     <h2 id="3-채널-데이터셋npz--aodthyray-링크별-레이아웃">3. 채널 데이터셋(<code>.npz</code>) — AODT/HYRAY 링크별 레이아웃</h2>
@@ -404,7 +409,7 @@ footer{border-top:1px solid var(--line)}
 
     <blockquote>
       <p>솔버 자체도 내보내기가 유지하는 경로 수에서 멈추게 하려면 Paths 솔버 패널의
-      <b>Candidate paths / source</b> 필드(<code>max_num_paths_per_src</code>)와 함께 쓰세요.</p>
+      <b>Candidate paths / source</b> 필드(<code>max_num_paths_per_src</code>, Advanced)와 함께 쓰세요.</p>
     </blockquote>
 
     <h2 id="4-뷰포트-캡처--snapshot-과-render">4. 뷰포트 캡처 — Snapshot 과 Render</h2>
@@ -479,7 +484,7 @@ footer{border-top:1px solid var(--line)}
 
     <div class="pn">
       <a href="trajectory_uav.html"><span class="lbl">이전</span>궤적과 UAV: 이동 수신기, 재생, POV 뷰</a>
-      <a href="sensing.html"><span class="lbl">다음</span>레이더 센싱: RCS 타깃, 에코 솔브, 도플러</a>
+      <a href="sensing_quickstart.html"><span class="lbl">다음</span>10분 sensing</a>
     </div>
   </article>
 </div>

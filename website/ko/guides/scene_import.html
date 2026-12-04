@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">시뮬레이션</a>
     <a href="trajectory_uav.html">궤적 &amp; UAV</a>
     <a href="datasets_export.html">ML 데이터셋 &amp; 내보내기</a>
+    <a href="sensing_quickstart.html">10분 sensing</a>
     <a href="sensing.html">레이더 센싱 &amp; ISAC</a>
     <a href="playback_dashboard.html">멀티모달 재생</a>
+    <a href="going_further.html">더 나아가기</a>
     <a class="all" href="./">← 전체 가이드</a>
   </aside>
 
   <article>
     <div class="eyebrow">Guide 02 · SEAM Studio docs</div>
     <h1>씬 불러오기: Mitsuba XML · OpenStreetMap · 디바이스 JSON</h1>
-    <p class="lead">SEAM Studio에 지오메트리를 넣는 방법은 세 가지입니다. <b>Mitsuba/Sionna XML 씬</b>(단일 <code>.xml</code> + 메시 파일, 또는 씬 폴더 전체를 묶은 <code>.zip</code>), <b>OpenStreetMap 영역</b>(실제 건물을 3D로 돌출), 그리고 지오메트리가 아니라 무선 디바이스·UE 경로를 넣는 <b>JSON 포인트 임포트</b>입니다. 이 가이드에서 세 가지를 모두 따라 해 봅니다. 전부 Mock 백엔드만으로 동작하므로 Sionna RT가 없어도 그대로 진행할 수 있습니다.</p>
+    <p class="lead"><b>수준: Basic.</b> SEAM Studio에 지오메트리를 넣는 방법은 세 가지입니다. <b>Mitsuba/Sionna XML 씬</b>(단일 <code>.xml</code> + 메시 파일, 또는 씬 폴더 전체를 묶은 <code>.zip</code>), <b>OpenStreetMap 영역</b>(실제 건물을 3D로 돌출), 그리고 지오메트리가 아니라 무선 디바이스·UE 경로를 넣는 <b>JSON 포인트 임포트</b>입니다. 이 가이드에서 세 가지를 모두 따라 해 봅니다. 전부 Mock 백엔드만으로 동작하므로 Sionna RT가 없어도 그대로 진행할 수 있습니다.</p>
 
     <div class="spectrum"></div>
 
@@ -143,7 +145,7 @@ footer{border-top:1px solid var(--line)}
       <tbody>
         <tr><td>Mitsuba/Sionna 씬 (<code>.xml</code> + 메시, 또는 <code>.zip</code>)</td><td><b><code>Import</code></b> → <b><code>Mitsuba XML</code></b></td><td>씬이 새 프로젝트로; zip이면 텍스처 유지</td></tr>
         <tr><td>실제 주소·지역</td><td><b><code>Import</code></b> → <b><code>OpenStreetMap</code></b></td><td>기본 RF 재질이 지정된 돌출 건물들</td></tr>
-        <tr><td>JSON으로 된 TX/RX 위치·UE 경로</td><td><b><code>⤓ JSON</code></b>(Devices) / <b><code>⤓ Import JSON</code></b>(궤적)</td><td>열린 프로젝트에 디바이스/웨이포인트 추가</td></tr>
+        <tr><td>JSON으로 된 TX/RX 위치·UE 경로</td><td><b><code>⤓ JSON</code></b>(Devices) / <b><code>⤓ Import JSON…</code></b>(수신기 경로)</td><td>열린 프로젝트에 디바이스/웨이포인트 추가</td></tr>
       </tbody>
     </table>
 
@@ -279,9 +281,10 @@ footer{border-top:1px solid var(--line)}
         옆의 <b><code>⤓ JSON</code></b> 을 누르고 JSON 파일을 고르세요. 디바이스는 씬에
         업서트되고(기존 id는 제자리에서 갱신), 몇 개가 추가/갱신됐는지와 경고가
         알림으로 표시됩니다.</li>
-      <li><b>궤적 웨이포인트</b> — <b>Results</b> 모드의 궤적 경로 편집기에서
-        <b><code>⤓ Import JSON</code></b> 을 누르면 뷰포트에서 직접 그리는 대신 파일로 UE
-        경로를 불러올 수 있습니다.</li>
+      <li><b>수신기 경로</b> — <b>Results</b> 모드 <b>Motion</b> 탭의 <b>Motion</b> 카드에서
+        <b><code>⤓ Import JSON…</code></b> 을 누르면 뷰포트에서 직접 그리는 대신 파일로 수신기
+        경로를 불러올 수 있습니다. Visual 모드에서 수신기의 <b>Route</b> 섹션에도 같은
+        <b>Import JSON…</b> 버튼이 있습니다.</li>
     </ul>
 
     <p>둘 다 같은 포인트 스키마를 받습니다: <b>직교(cartesian)</b> 포인트
@@ -330,7 +333,7 @@ footer{border-top:1px solid var(--line)}
     </ul>
 
     <div class="pn">
-      <a href="getting_started.html"><span class="lbl">이전</span>시작하기: 첫 실행과 UI 둘러보기</a>
+      <a href="getting_started.html"><span class="lbl">이전</span>시작하기: 처음 10분</a>
       <a href="materials_and_ai.html"><span class="lbl">다음</span>RF 재질: 라이브러리·검증·AI 지원 지정</a>
     </div>
   </article>

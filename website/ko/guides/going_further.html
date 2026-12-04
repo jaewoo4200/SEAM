@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){try{var t=localStorage.getItem('seam-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<title>더 나아가기: 선택 설정, 저장된 config, 이론, API — SEAM Studio</title>
+<meta name="description" content="더 나아가기: 튜토리얼에서 뺀 선택 설정, 저장된 config, 이론 설명, programmatic API.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23173a8a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%232fd0c0%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e2632e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%230b111b%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20font-family%3D%22Segoe%20UI%2CArial%2Csans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%232e9bff%22%20text-anchor%3D%22middle%22%3ES%3C/text%3E%3Crect%20x%3D%2214%22%20y%3D%2250%22%20width%3D%2236%22%20height%3D%225%22%20rx%3D%222.5%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E">
+<link rel="canonical" href="https://jaewoo4200.github.io/SEAM/ko/guides/going_further.html">
+<link rel="alternate" hreflang="ko" href="https://jaewoo4200.github.io/SEAM/ko/guides/going_further.html">
+<link rel="alternate" hreflang="en" href="https://jaewoo4200.github.io/SEAM/en/guides/going_further.html">
+<meta name="theme-color" content="#0b111b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f7fc" media="(prefers-color-scheme: light)">
+<style>
+:root{
+  --bg:#0b111b; --panel:#141d2b; --line:#233246; --ink:#e2eaf4; --mut:#8a9cb0;
+  --acc:#2e9bff; --mut2:#6f8299; --link-mut:#8fb4dd; --code-acc:#7bb8f5;
+}
+:root[data-theme="light"]{ --bg:#f4f7fc; --panel:#ffffff; --line:#dde5ef; --ink:#17242f; --mut:#54677a; --acc:#1f77dd; --mut2:#54677a; --link-mut:#3a6ea5; --code-acc:#2f6595 }
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){ --bg:#f4f7fc; --panel:#ffffff; --line:#dde5ef; --ink:#17242f; --mut:#54677a; --acc:#1f77dd; --mut2:#54677a; --link-mut:#3a6ea5; --code-acc:#2f6595 }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+img{max-width:100%;display:block}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.mono{font-family:"Cascadia Code",Consolas,ui-monospace,monospace}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+/* top tab bar (flat research-site style) */
+.topbar{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar .in{max-width:1120px;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:20px;height:52px}
+.topbar .brand{font:700 15px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;color:var(--ink);letter-spacing:-.01em;white-space:nowrap}
+.topbar .brand .studio{color:var(--acc)}
+.topbar a{text-decoration:none}
+.topbar nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+.topbar nav.tabs::-webkit-scrollbar{display:none}
+.topbar nav.tabs a{color:var(--mut);font-size:13.5px;font-weight:600;padding:6px 11px;border-radius:4px;white-space:nowrap}
+.topbar nav.tabs a:hover{color:var(--ink);text-decoration:none}
+.topbar nav.tabs a.active{color:var(--acc)}
+.topbar .side{display:flex;gap:10px;align-items:center;white-space:nowrap}
+.topbar .side .lang{font-family:Consolas,monospace;font-size:12px;letter-spacing:.08em;color:var(--mut)}
+.topbar .side .lang a{color:var(--link-mut)}
+.topbar .side .lang b{color:var(--ink)}
+.topbar .side .lang span{margin:0 5px;color:var(--mut2)}
+.theme-sw{display:flex;gap:2px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px}
+.theme-sw button{font:600 11px/1 Consolas,monospace;letter-spacing:.04em;color:var(--mut);
+  background:transparent;border:0;border-radius:999px;padding:5px 9px;cursor:pointer}
+.theme-sw button[aria-pressed="true"]{background:var(--acc);color:#04101f}
+a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* docs layout */
+.docwrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:44px;padding:44px 0 72px}
+@media (max-width:860px){ .docwrap{grid-template-columns:1fr} aside.sidenav{position:static;order:2;border-top:1px solid var(--line);padding-top:20px} }
+aside.sidenav{position:sticky;top:76px;align-self:start}
+aside.sidenav .cap{font-family:Consolas,monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut2);margin:0 0 10px}
+aside.sidenav a{display:block;color:var(--mut);font-size:13.5px;padding:6px 10px;border-left:2px solid var(--line);text-decoration:none}
+aside.sidenav a:hover{color:var(--ink)}
+aside.sidenav a.active{color:var(--acc);border-left-color:var(--acc);font-weight:600}
+aside.sidenav .all{margin-top:12px;border-left:0;padding-left:10px;font-weight:600;color:var(--link-mut)}
+
+article{max-width:820px;min-width:0}
+article .eyebrow{font-family:Consolas,monospace;font-size:12px;letter-spacing:.22em;color:var(--acc);text-transform:uppercase}
+article h1{font:650 clamp(28px,4vw,40px)/1.15 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em;margin:8px 0 10px}
+article p.lead{color:var(--mut);font-size:16.5px;margin:0 0 8px}
+article .spectrum{height:3px;background:linear-gradient(90deg,#173a8a,#2e9bff,#2fd0c0,#8fd45e,#e8b93c,#e2632e);border-radius:2px;width:110px;margin:18px 0 26px}
+article h2{font:650 22px/1.3 "Segoe UI Variable Display","Segoe UI",sans-serif;margin:40px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+article h3{font:600 17px/1.35 "Segoe UI",sans-serif;margin:26px 0 8px}
+article p{margin:10px 0;color:var(--ink)}
+article p.note, article li{color:var(--ink)}
+article ul,article ol{padding-left:24px;margin:10px 0}
+article li{margin:5px 0}
+article table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0;display:block;overflow-x:auto}
+article th,article td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+article th{background:var(--panel);font-weight:600}
+article code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.92em;color:var(--code-acc);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+article pre{background:#0e1622;border:1px solid #233246;border-radius:6px;padding:16px 18px;overflow-x:auto;
+  font-family:"Cascadia Code",Consolas,monospace;font-size:13px;line-height:1.8;color:#cfe0f2;margin:14px 0}
+article pre code{background:none;border:0;padding:0;color:inherit}
+article figure.doc-shot{margin:20px 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+article figure.doc-shot img{width:100%}
+article figure.doc-shot figcaption{padding:10px 14px;font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
+article blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--acc);background:var(--panel);border-radius:0 6px 6px 0;color:var(--mut);font-size:14.5px}
+article blockquote p{color:var(--mut)}
+.pn{display:flex;justify-content:space-between;gap:14px;margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;font-weight:600}
+.pn a{max-width:48%}
+.pn .lbl{display:block;font:400 11px/1 Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut2);margin-bottom:4px}
+
+footer{border-top:1px solid var(--line)}
+.fineprint{padding:26px 0 40px;color:var(--mut2);font-size:12.5px;line-height:1.8;text-align:center}
+.fineprint a{color:var(--link-mut)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="in">
+    <a class="brand" href="../">SEAM <span class="studio">Studio</span></a>
+    <nav class="tabs" aria-label="사이트">
+      <a href="../">개요</a>
+      <a href="../#features">기능</a>
+      <a href="../#capabilities">세부 기능</a>
+      <a href="../#agent">SEAM-Agent</a>
+      <a class="active" href="./">가이드</a>
+      <a href="../#quickstart">설치</a>
+    </nav>
+    <div class="side">
+      <nav class="theme-sw" aria-label="테마"><button data-theme="auto">자동</button><button data-theme="light">라이트</button><button data-theme="dark">다크</button></nav>
+      <nav class="lang" aria-label="Language"><b>KO</b><span>·</span><a href="../../en/guides/going_further.html">EN</a></nav>
+    </div>
+  </div>
+</div>
+
+<div class="wrap docwrap">
+  <aside class="sidenav">
+    <p class="cap">사용 가이드</p>
+    <a href="getting_started.html">시작하기</a>
+    <a href="scene_import.html">씬 임포트</a>
+    <a href="materials_and_ai.html">RF 재질 &amp; AI</a>
+    <a href="simulation.html">시뮬레이션</a>
+    <a href="trajectory_uav.html">궤적 &amp; UAV</a>
+    <a href="datasets_export.html">ML 데이터셋 &amp; 내보내기</a>
+    <a href="sensing_quickstart.html">10분 sensing</a>
+    <a href="sensing.html">레이더 센싱 &amp; ISAC</a>
+    <a href="playback_dashboard.html">멀티모달 재생</a>
+    <a class="active" href="going_further.html">더 나아가기</a>
+    <a class="all" href="./">← 전체 가이드</a>
+  </aside>
+
+  <article>
+    <div class="eyebrow">Guide 10 · SEAM Studio docs</div>
+    <h1>더 나아가기: 선택 설정, 저장된 config, 이론, API</h1>
+    <p class="lead"><b>수준: Advanced.</b> <a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.ko.md">15분 튜토리얼</a>은 단계마다 한 가지 길만 갑니다. 이 가이드에는 튜토리얼에서 뺀 내용이 있습니다: 선택 AI·보정 기능, 솔버 노브와 프리셋과 저장된 config, radio map 변형, 채널 지표의 이론, 논문용 그림 내보내기, 그리고 기존 Scenario playback 카드와 UE trajectory 카드. 각 절은 이어지는 튜토리얼 단계의 이름을 땄습니다. 대부분 <b>Advanced</b> 수준이 필요합니다. 툴바에서 <b>Advanced</b> 를 누르세요. UI 버튼이 없는 엔드포인트는 README의 <a href="https://github.com/jaewoo4200/SEAM/blob/master/README.ko.md#프로그래매틱-api-ui-없는-엔드포인트">프로그래매틱 API</a> 절에 있습니다.</p>
+
+    <div class="spectrum"></div>
+
+    <h2 id="2-재질-하나-지정하기-더-나아가기">2. 재질 하나 지정하기: 더 나아가기</h2>
+
+    <p>(선택) <b>AI Assist</b> 탭에서 <em>Suggest RF materials (all unassigned)</em> 를 누르면
+    규칙 기반 제공자가 후보를 제안합니다(예: <code>window_01 → itu_glass</code>, evidence 표시).
+    각 카드에서 <b>Approve / Reject / Edit</b> 후 <b>Apply decisions (N)</b> 을 눌러야
+    비로소 적용됩니다. 아무것도 자동 적용되지 않습니다.</p>
+
+    <p><b>(선택) 자연어 규칙으로 일괄 지정하기.</b> 프림 하나씩 제안받는 대신, "창문은 유리,
+    이름에 concrete 가 들어간 벽은 itu_concrete" 같은 <b>자연어 지시 한 문장</b>을 AI Assist
+    의 규칙 입력란에 넣으면(<code>POST /api/projects/{id}/ai/generate-rules</code>) 검토 가능한
+    <b>지정 규칙</b> 목록으로 바뀝니다. 각 규칙은 <code>이름에 포함될 문자열들 → RF 재질 id</code>
+    형태이고(대소문자 무시 부분일치), 프로젝트 라이브러리에 없는 재질을 가리키는 규칙은
+    경고와 함께 버려집니다(모델이 없는 재질을 만들 수 없음). 규칙을 확인·수정한 뒤
+    <b>Apply rules (N)</b>(<code>POST …/ai/apply-rules</code>)를 누르면, 일반 제안과 <b>완전히 같은
+    검토·적용 화면</b>에 매칭된 프림들이 <code>rule_assigned</code> 근거로 올라오고, 승인하기 전까지는
+    씬이 바뀌지 않습니다. 이미 <b>reject</b> 한 프림은 그대로 유지되고 다시 제안되지 않습니다.</p>
+
+    <p><b>(선택) 검증 결과 설명 듣기.</b> <b>Validate</b> 로 나온 경고들이 무슨 뜻이고 무엇을
+    해야 하는지 헷갈리면 Validation 패널의 <b>Explain with AI</b>(<code>POST …/ai/explain-validation</code>)를 누르세요.
+    씬 검증을 돌린 뒤 각 이슈를 평문으로 풀어 설명해 줍니다(예: "프림 3개가 미지정이며,
+    28 GHz 에서 ITU 지면 재질이 대역 밖이라 <code>ground_28ghz</code> 로 바꾸세요"). 씬을 절대
+    바꾸지 않는 읽기 전용 기능이고, 각 이슈에는 UI 가 원클릭으로 보여 주는
+    <code>suggested_actions</code>(권장 조치)가 함께 붙습니다. AI 서버가 없으면 규칙 기반 제공자가
+    이슈 코드로 만든 템플릿 설명을 돌려줍니다.</p>
+
+    <p><b>(선택) 측정값 CSV 불러오기.</b> 실측 링크 데이터(수신 위치 + 측정 path gain)를
+    CSV 로 붙여넣어 <code>POST /api/projects/{id}/calibrate/measurements/import-csv</code> 로
+    불러오면 <code>MeasurementSample</code> 목록으로 파싱되고(건너뛴 행 수·경고 함께), 이후
+    <code>GET …/calibrate/measurements</code> 로 다시 조회됩니다. 이 측정값이 위의 재질 보정과
+    RF 판별의 입력이 됩니다.</p>
+
+    <p><b>(선택) RF 판별 — 측정으로 시각적으로 같은 재질 구분하기.</b> 유리처럼 눈으로는
+    똑같아 보여도 RF 관통손실이 크게(mmWave 에서 약 2.5–23.6 dB) 갈리는 재질은
+    카메라·텍스처 이름만으로 못 가립니다. 후보 재질 몇 개와 측정된 링크별 path gain 을
+    넣어 <code>POST /api/projects/{id}/calibrate/disambiguate</code> 를 호출하면, 각 후보를 해당
+    프림에 바인딩·재시뮬레이션해 측정과의 RMSE 가 가장 낮은 후보(<code>best_material_id</code>)를
+    돌려줍니다. 후보들의 RMSE 차가 0.05 dB 미만이면 그 위치에서는 구분 불가로 판단해
+    <code>best_material_id</code> 를 비우고 "indistinguishable" 경고를 반환합니다(프림에 더 가까운
+    측정을 추가하세요). 실제 재질 분리는 Sionna 백엔드에서 이뤄지며, mock 은 흐름
+    테스트용입니다.</p>
+
+    <p><b>(선택) 임팩트 평가 — 이 재질이 링크에 얼마나 중요한가.</b>
+    <code>POST /api/projects/{id}/analyze/material-impact</code> 는 같은 TX→RX 를 지정재질 씬과
+    단일 기준재질 씬(<code>baseline_material_id</code>, 기본 <code>itu_concrete</code>)에서 각각 풀어
+    위치별 <b>NMSE / 코사인 유사도 / dRSS / 용량(Mbps)</b> 을 돌려줍니다(KICS 2026). NMSE 가
+    0 dB 에 가깝고 dRSS 가 크면 그 위치는 재질을 제대로 지정하는 것이 중요하다는 뜻이고,
+    NMSE 가 매우 낮고 코사인≈1·dRSS≈0 이면 기하/LoS 가 링크를 지배해 재질 영향이 작다는
+    뜻입니다(<code>sensitive_nmse_db</code>, 기본 −60 dB 초과 위치는 material-sensitive 로 표시).</p>
+
+    <h2 id="3-경로-시뮬레이션-솔버-노브-프리셋-저장-구성">3. 경로 시뮬레이션: 솔버 노브, 프리셋, 저장 구성</h2>
+
+    <p><b>Simulation</b> 패널의 <b>Global</b> 섹션에서 <b>Backend</b>(auto/mock/sionna),
+    <b>Frequency</b>(기본 28 GHz), <b>Seed</b> 등을 조정할 수 있습니다. <b>Paths</b> 섹션에는
+    <b>Max depth</b>, <b>Samples / it (log 10)</b> 슬라이더와 메커니즘 체크박스(Line of
+    sight, Specular reflection, Diffuse reflection, Refraction, Diffraction, Edge
+    diffraction, Lit-region diffraction)가 있습니다. 레이를 지우려면 <b>Remove</b>.</p>
+
+    <p><b>정확도 프리셋(Preset).</b> 솔버 노브를 하나씩 만지는 대신, <b>Preset</b> 드롭다운에서
+    대표 배치 시나리오를 고르면 관련 노브가 한 번에 세팅됩니다: <b>28 GHz Indoor Lab</b>
+    (depth 5, 반사+굴절+산란, 격자 0.25 m), <b>28 GHz Outdoor Campus</b>(depth 3, 반사+산란,
+    2 m), <b>3.5 GHz Urban Macro</b>(depth 4, 반사+굴절+회절, 5 m), <b>60 GHz Indoor</b>(depth 4,
+    반사+굴절, 0.25 m). 프리셋은 경로 설정과 라디오맵 격자를 함께 바꾸며 백엔드·TX·RX
+    선택은 건드리지 않습니다. 노브를 손으로 바꾸면 자동으로 <b>Custom</b> 으로 전환됩니다.
+    프리셋은 출발점일 뿐 정답이 아니므로, 실측이 있으면 재질 보정으로 잔차를 줄이세요.</p>
+
+    <p><b>저장 구성(Stored configs).</b> 프로젝트에는 시뮬레이션 구성을 여러 개 저장할 수 있습니다.
+    Sample Demo에는 <b>Default 28 GHz</b>(<code>default</code>, 프로젝트를 열 때 쓰는 구성)와 <b>Sensing demo
+    (3.5 GHz)</b>(<code>sensing_fr1</code>)가 있고, 둘 다 <b>Preset</b> 드롭다운 맨 위 <em>Stored configs</em> 묶음에
+    나옵니다. 하나를 고르면 그 구성이 경로·라디오맵 설정에 그대로 들어가고, 그 뒤의 모든 솔브가
+    그 구성으로 돌며 결과에 그 구성의 id가 붙습니다(드롭다운 아래 줄에 <em>Results tagged
+    <code>sensing_fr1</code></em> 처럼 표시). 노브를 바꾸면 위와 같이 <b>Custom</b> 으로 바뀌고 그 줄에
+    <em>(edited)</em>가 붙지만, id는 그대로입니다. <code>sensing_fr1</code>이 활성이면 패널 맨 아래 버튼이
+    <b>Save to stored config "Sensing demo (3.5 GHz)"</b> 로 바뀌어 바꾼 값을 그 구성에 다시 쓰고,
+    첫 번째 구성이 활성이면 예전처럼 <b>Save as project default</b> 입니다.</p>
+
+    <h2 id="4-라디오맵-sinr-영역-정밀화-메시-라디오맵">4. 라디오맵: SINR, 영역 정밀화, 메시 라디오맵</h2>
+
+    <p><b>다중 TX SINR·서빙 셀 지도.</b> 씬에 TX 가 여러 개면 <b>Metric</b> 을 <b>SINR (multi-TX)</b>
+    (<code>sinr_db</code>) 로 두어
+    동일채널 간섭이 반영된 참 SINR(<code>S/(I+N)</code>) 지도를 그릴 수 있습니다. 이때 결과에는 각
+    셀의 <b>서빙 TX</b>(그 셀에서 가장 센 TX)가 함께 담겨(<code>serving_tx</code>), 어느 셀을 어느 기지국이
+    담당하는지 색으로 구분됩니다(단일 TX 씬에서는 SINR 이 SNR 로 되돌아갑니다).</p>
+
+    <p><b>영역 정밀화(region refinement).</b> 관심 영역만 더 촘촘히 보고 싶으면 전체 맵을 다시
+    풀 필요 없이, 그 영역의 중심·크기(<code>center_xy</code>/<code>size_xy</code>)를 지정하고 더 작은 <b>Cell
+    size</b> 로 다시 계산하면 됩니다. 계산되지 않은 셀은 값을 지어내지 않고 빈칸으로 둡니다.</p>
+
+    <p><b>메시 라디오맵(표면 커버리지).</b> 수평 평면 대신 실제 <b>벽면·바닥·도로 표면 위</b>에
+    커버리지를 칠하려면, 대상 프림을 선택하고 <b>Results</b> 패널의 <b>Mesh radio map</b> 섹션을 열어
+    <b>Run mesh radio map</b> 을 누르세요(<code>POST /api/projects/{id}/simulate/mesh-radio-map</code>). 각 삼각형 중심에
+    탐침 수신기를 면 법선 방향으로 살짝 띄워 놓고 풀며, 삼각형이 예산(<code>max_triangles</code>,
+    기본 2000)을 넘으면 k 개마다 하나씩 샘플링합니다. 3D 뷰가 파사드/바닥을 그대로
+    색으로 덮어 커버리지 사각지대를 표면 위에서 바로 확인할 수 있습니다.</p>
+
+    <h2 id="6-채널-분석-live-parameters와-이론">6. 채널 분석: Live parameters와 이론</h2>
+
+    <h3 id="live-parameters--파라미터-즉시-조정--자동-재분석">Live parameters — 파라미터 즉시 조정 → 자동 재분석</h3>
+
+    <p>Channel analysis 패널의 <b>Live parameters</b> 영역에서 다음 값을 슬라이더/입력으로 바로
+    조정할 수 있습니다: <b>Frequency (GHz)</b>, <b>Bandwidth (MHz)</b>, <b>TX power (dBm)</b>,
+    <b>Noise figure (dB)</b>, <b>SCS (kHz)</b>(부반송파 간격; 15=LTE, 30=5G FR1 기본,
+    60/120도 선택). 값을 바꾸면 <b>현재 TX↔RX 쌍이 이미 분석된 상태일 때 자동으로
+    재분석</b>되어(디바운스), Link budget·지표가 즉시 갱신됩니다. SCS 옆에는 현재
+    대역폭에서의 <b>N_RB</b>(자원블록 수 = ⌊BW/(12·SCS)⌋)가 함께 표시됩니다.
+    <b>Reset to config</b> 버튼은 이 값들을 현재 솔버 설정과 TX 디바이스 값으로 되돌립니다.</p>
+
+    <h3 id="3gpp-측정-지표-한-줄-요약">3GPP 측정 지표 (한 줄 요약)</h3>
+
+    <p>Link budget에는 RSS·SNR·SINR·경로손실과 함께 3GPP TS 38.215 스타일 측정량이 나옵니다:</p>
+
+    <ul>
+      <li><b>RSRP</b> (Reference Signal Received Power): 자원요소(RE)당 평균 수신전력 =
+        <code>RSS − 10log10(N_sc)</code>. 광대역 RSS를 점유 부반송파에 균등 분배한 값.</li>
+      <li><b>RSSI</b> (Received Signal Strength Indicator): 대역 내 총 수신전력 = 신호+간섭+잡음
+        선형 합(다중 TX 씬에서는 간섭 전력도 포함).</li>
+      <li><b>RSRQ</b> (Reference Signal Received Quality): 링크 품질 = <code>N_RB·RSRP/RSSI</code>;
+        간섭·잡음 무시 신호지배 상한은 <code>10log10(1/12) = −10.79 dB</code>(간섭이 있으면 그 아래).</li>
+    </ul>
+
+    <h3 id="다중-tx-동일채널-간섭-sinr">다중 TX 동일채널 간섭 (SINR)</h3>
+
+    <p>씬에 TX가 여러 개면 <b>서빙 TX 이외의 모든 TX가 RX에 만드는 레이트레이싱 수신전력의
+    합</b>을 동일채널 간섭 <code>I</code>로 잡습니다. 이때 Link budget의 <b>SINR = S/(I+N)</b> 은
+    잡음만 쓰는 SNR보다 낮아지고, <b>간섭 전력</b>·<b>간섭원 수(num_interferers)</b>가 함께
+    표시되며, RSSI·RSRQ·Shannon 용량도 모두 이 간섭을 반영합니다. 간섭 TX가 없으면
+    <code>SINR = SNR</code>로 되돌아갑니다. 모든 간섭 TX가 같은 자원에서 동시에 송신하는
+    <b>풀버퍼(full-buffer) 최악조건</b> 가정이며(스케줄러/부분부하 모델 없음), 서빙 셀은
+    TX 선택으로 바꿀 수 있습니다.</p>
+
+    <h3 id="논문용-그림-내보내기">논문용 그림 내보내기</h3>
+
+    <ul>
+      <li>모든 그림은 <b>흰 배경 · Times New Roman(serif) 논문 스타일</b>로 렌더됩니다.</li>
+      <li>각 차트 프레임에는 <b>PNG / SVG / CSV export</b> 버튼이 내장되어, 그림을 그대로
+        비트맵/벡터로 저장하거나 원 데이터를 CSV로 뽑을 수 있습니다.</li>
+      <li>KPI 표 전체를 <code>metric,value,unit</code> CSV로 받는 <b>Export all (CSV)</b> 버튼도 있습니다.</li>
+    </ul>
+
+    <h3 id="뷰포트-내보내기-버튼--snapshot-vs-render">뷰포트 내보내기 버튼 — Snapshot vs Render</h3>
+
+    <p>뷰포트 왼쪽 위의 카메라 버튼과 필름 버튼으로 씬 이미지를 저장합니다:</p>
+
+    <ul>
+      <li><b>Snapshot</b>(카메라 아이콘) — <b>보이는 그대로(WYSIWYG) PNG 저장.</b> 현재 화면(레이·마커·오버레이
+        포함)을 캔버스 전체 해상도로 그대로 내보냅니다. 논문/슬라이드용 스냅샷에 적합.</li>
+      <li><b>Render</b>(필름 아이콘) — <b>Mitsuba 오프라인 렌더.</b> 물리 기반 경로추적으로 (느리지만) 물리적
+        으로 셰이딩된 이미지를 별도로 렌더합니다. 화면에 보이는 실시간 뷰가 아니라
+        오프라인 렌더 결과라는 점에 유의하세요.</li>
+    </ul>
+
+    <h2 id="8-액터--시나리오-scenario-playback-카드">8. 액터 + 시나리오: Scenario playback 카드</h2>
+
+    <p>튜토리얼은 <b>Motion</b> 카드에서 시나리오를 실행합니다. Advanced에서는 그 아래의 기존
+    <b>Scenario playback</b> 카드가 <b>Receiver motion</b> 선택과 <b>Sensing (ISAC)</b> 양식을
+    더합니다(<a href="sensing_quickstart.html">10분 sensing</a>):</p>
+
+    <ol>
+      <li><b>Results</b> 모드에서 <b>Scenario playback</b> 패널을 엽니다(처음에는 접혀 있는 도킹 카드입니다.
+        헤더의 <b>▸</b> 를 누르세요).</li>
+      <li><b>Num frames</b>(예: 20)와 <b>dt</b>(s)를 설정합니다. 프레임마다 레이를 따로 추적합니다.
+        자기 경로를 가진 수신기는 같은 시계에서 그 경로를 걷습니다(<code>rx_001</code> 에 경로를 주려면
+        인스펙터의 <b>Route</b> 섹션을 쓰세요:
+        <a href="trajectory_uav.html">trajectory_uav.md 2절</a>). 경로가 시나리오보다
+        길면 패널이 <b>Fit to routes</b> 를 제안합니다. UE 궤적을 한 번 실행하고 나면(9절) 여기에
+        <b>Receiver motion</b> 셀렉트도 나타납니다. <b>Scene routes and actors (default)</b> 를 그대로
+        두거나, 그 실행을 대신 재생하려면 <em>Override with trajectory …</em> 를 고르세요.</li>
+      <li><b>Simulate scenario</b> 를 누릅니다.</li>
+      <li>재생 트랜스포트(▶ / ⏸, 프레임 슬라이더, ⟳ 반복, 속도 0.5×~4×)로 타임라인을
+        재생하며, 프레임별 <b>Link metrics</b>(RSS / SINR / 경로 수)를 확인합니다. 뷰포트 왼쪽
+        위 배너에 <code>Scenario · frame 5 / 20 · t = 0.40 s</code> 가 표시되고, 그동안 디바이스는 프레임
+        위치에 서 있으며 이동 기즈모가 없습니다. <b>Back to scene</b> 을 누르면 저장된 위치로
+        돌아옵니다.</li>
+    </ol>
+
+    <h2 id="9-궤적-라이브-레이-ue-trajectory-카드">9. 궤적 라이브 레이: UE trajectory 카드</h2>
+
+    <p>튜토리얼은 <b>Motion</b> 카드에서 UE trajectory 카드의 기본값으로 궤적을 실행합니다.
+    Advanced에서는 <b>UE trajectory</b> 카드가 저장하지 않는 직선 실행, 점 개수, 지형
+    따라가기도 다룹니다(모든 필드는 <a href="trajectory_uav.html">trajectory_uav.md</a> 3절에
+    있습니다):</p>
+
+    <ol>
+      <li><b>Results</b> 모드의 <b>UE trajectory</b> 패널에서(처음에는 접혀 있는 도킹 카드입니다. 헤더의
+        <b>▸</b> 를 누르세요) <b>Run:</b> 을 <b>Straight line start → end (not saved)</b> 로 둡니다(경로가
+        있는 수신기가 없으면 이것만 고를 수 있고, 이번 실행에서만 첫 수신기 <code>rx_001</code> 을
+        움직입니다). 그리고 이동 구간(<b>Start</b> / <b>End</b>), <b>Num points</b>, <b>dt</b>를 설정합니다.
+        start/end 는 숫자로 직접 입력하거나,
+        <b>⌖ Pick start → end in viewport</b> 를 눌러 <b>뷰포트에서 두 점을 클릭</b>해
+        지정합니다 — 첫 클릭이 start, 둘째 클릭이 end 가 되고, 씬 지오메트리를 보며
+        경로를 그리듯 찍을 수 있습니다.</li>
+      <li>픽킹하는 동안 start→end 를 잇는 <b>점선 미리보기 선(dashed preview line)</b> 이
+        뷰포트에 그려져 실제 이동 구간을 눈으로 확인할 수 있습니다.</li>
+      <li>(선택) <b>Follow terrain</b> 체크박스를 켜면 각 웨이포인트의 z 가 그 아래 지형
+        표면에 스냅된 뒤 높이 오프셋만큼 올라갑니다 — 경사 실외 지형에서 RX 높이를
+        일정하게 유지할 때 씁니다(실내 씬은 끄세요).</li>
+    </ol>
+
+    <p>(선택) <b>Live &amp; AI</b> 섹션(<b>Simulation</b> 패널 맨 아래, 접혀 있음)의 <b>Live sync</b>를 켜면 씬을
+    2초마다 폴링해 디바이스/액터 위치를 뷰어에 반영합니다.</p>
+
+    <h2 id="관련-문서">관련 문서</h2>
+
+    <ul>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.ko.md">../../TUTORIAL.md</a>: 이 절들이 이어지는 15분 튜토리얼</li>
+      <li><a href="simulation.html">simulation.md</a>: 경로, radio map, 빔포밍, 채널 분석 자세히</li>
+      <li><a href="materials_and_ai.html">materials_and_ai.md</a>: RF 재질, 검증, AI Assist</li>
+      <li><a href="trajectory_uav.html">trajectory_uav.md</a>: 수신기 경로, UE trajectory 카드, UAV 액터</li>
+      <li><a href="sensing_quickstart.html">sensing_quickstart.md</a>: 첫 sensing 실행</li>
+    </ul>
+
+    <div class="pn">
+      <a href="playback_dashboard.html"><span class="lbl">이전</span>멀티모달 재생: 실측 현실 vs 디지털 트윈</a>
+      <span></span>
+    </div>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap fineprint">
+    SEAM Studio · Apache License 2.0 · <a href="https://github.com/jaewoo4200/SEAM">github.com/jaewoo4200/SEAM</a> · <a href="../../en/guides/going_further.html">English guides</a><br>
+    Developed by <b>Jaewoo Lee (이재우)</b> · Wireless Systems Laboratory (WSL), Hanyang University · BEYOND-G Global Innovation Center
+  </div>
+</footer>
+
+<script>(function(){
+  var root=document.documentElement, sw=document.querySelector('.theme-sw');
+  if(!sw)return;
+  function cur(){return localStorage.getItem('seam-theme')||'auto';}
+  function paint(m){sw.querySelectorAll('button').forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.theme===m));});}
+  function apply(m){
+    if(m==='auto'){root.removeAttribute('data-theme');try{localStorage.removeItem('seam-theme');}catch(e){}}
+    else{root.setAttribute('data-theme',m);try{localStorage.setItem('seam-theme',m);}catch(e){}}
+    paint(m);}
+  sw.addEventListener('click',function(e){var b=e.target.closest('button');if(b)apply(b.dataset.theme);});
+  paint(cur());
+})();</script>
+</body>
+</html>

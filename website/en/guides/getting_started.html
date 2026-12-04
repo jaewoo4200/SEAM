@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>(function(){try{var t=localStorage.getItem('seam-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
-<title>Getting Started: First Launch and UI Tour — SEAM Studio</title>
-<meta name="description" content="From first launch to a full tour of the SEAM Studio window — the toolbar, the five mode tabs, the scene tree, the inspector, and the dockable panels — all on the built-in Mock backend.">
+<title>Getting started: your first 10 minutes — SEAM Studio</title>
+<meta name="description" content="Your first 10 minutes on the Starter scene in Basic: select an object, assign a material, simulate paths and a radio map, analyze a link, make the receiver move and import your own scene.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23173a8a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%232fd0c0%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e2632e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%230b111b%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20font-family%3D%22Segoe%20UI%2CArial%2Csans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%232e9bff%22%20text-anchor%3D%22middle%22%3ES%3C/text%3E%3Crect%20x%3D%2214%22%20y%3D%2250%22%20width%3D%2236%22%20height%3D%225%22%20rx%3D%222.5%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E">
 <link rel="canonical" href="https://jaewoo4200.github.io/SEAM/en/guides/getting_started.html">
 <link rel="alternate" hreflang="ko" href="https://jaewoo4200.github.io/SEAM/ko/guides/getting_started.html">
@@ -124,263 +124,264 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">Simulating</a>
     <a href="trajectory_uav.html">Trajectories &amp; UAVs</a>
     <a href="datasets_export.html">ML datasets &amp; exports</a>
+    <a href="sensing_quickstart.html">Sensing in 10 minutes</a>
     <a href="sensing.html">Radar sensing &amp; ISAC</a>
     <a href="playback_dashboard.html">Multimodal playback</a>
+    <a href="going_further.html">Going further</a>
     <a class="all" href="./">← All guides</a>
   </aside>
 
   <article>
     <div class="eyebrow">Guide 01 · SEAM Studio docs</div>
-    <h1>Getting Started: First Launch and UI Tour</h1>
-    <p class="lead">This guide takes you from a fresh install to knowing your way around the SEAM Studio window: the toolbar, the five mode tabs, the scene tree, the inspector, and the dockable panels. No GPU, no Sionna, no LLM required — everything here works with the built-in <b>Mock backend</b>. For the full installation reference see <a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.md">INSTALL.md</a>.</p>
+    <h1>Getting started: your first 10 minutes</h1>
+    <p class="lead"><b>Level: Basic.</b> Ten minutes on the <b>Starter (1 TX · 1 RX)</b> project: one transmitter, one receiver and a car. You select an object, assign an RF material, simulate paths and a radio map, analyze the link, make the receiver move and import your own scene. These are the seven steps of the <b>Getting started</b> card in the app, in the same order and words. You need no GPU, no Sionna and no LLM: everything works on the built-in mock backend.</p>
 
     <div class="spectrum"></div>
 
-    <h2 id="1-install-and-launch">1. Install and launch</h2>
+    <h2 id="before-you-start">Before you start</h2>
 
-    <p>There are two ways to run SEAM Studio. Pick one.</p>
+    <p>There are two ways to run SEAM Studio. Pick one. The full reference is
+    <a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.md">INSTALL.md</a>.</p>
 
-    <h3 id="route-a--pip-install-the-packaged-app">Route A — pip install (the packaged app)</h3>
+    <h3 id="route-a-pip-install-the-packaged-app">Route A: pip install (the packaged app)</h3>
 
     <pre><code>pip install seam-studio
 seam-studio</code></pre>
 
-    <p>The <code>seam-studio</code> command starts the server on <b>http://127.0.0.1:8000</b>
-    and opens your browser. On first run it bootstraps the <b>Sample Demo</b>
-    project into <code>~/.seam/projects</code>, so the app never starts empty. Useful
-    flags: <code>--port 9000</code>, <code>--project-root D:\twins</code>, <code>--no-browser</code>.</p>
+    <p>The <code>seam-studio</code> command starts the server on <b>http://127.0.0.1:8000</b> and
+    opens your browser. It creates the Starter project in <code>~/.seam/projects</code> (and,
+    on the first run, the Sample Demo project too). Useful flags: <code>--port 9000</code>,
+    <code>--project-root D:\twins</code>, <code>--no-browser</code>. A folder you name with
+    <code>--project-root</code> never gets the Starter.</p>
 
-    <h3 id="route-b--source-checkout-dev-servers">Route B — source checkout (dev servers)</h3>
+    <h3 id="route-b-source-checkout-dev-servers">Route B: source checkout (dev servers)</h3>
 
-    <p>Clone the repo, run the install script once
-    (<a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.md">INSTALL.md</a> walks through it), then start both servers:</p>
+    <p>Clone the repo and run the install script once
+    (<a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.md">INSTALL.md</a> walks through it). Then start both servers:</p>
 
     <pre><code># Windows
 powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 # Linux/macOS
 bash scripts/start.sh</code></pre>
 
-    <p>This runs the backend on :8000 and the Vite dev frontend on
-    <b>http://localhost:5173</b> — open the :5173 address. The rest of this guide
-    assumes the dev URL, but the packaged app looks identical.</p>
+    <p>Open <b>http://localhost:5173</b>. The packaged app looks the same.</p>
 
-    <h2 id="2-the-toolbar">2. The toolbar</h2>
+    <h2 id="what-you-see-first">What you see first</h2>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/01_visual_mode.png" alt="Visual mode with the Sample Demo project: scene tree on the left, textured 3D viewport in the middle, mode tabs and status chips in the toolbar"><figcaption>Visual mode on the Sample Demo project — scene tree, the seven devices (<code>tx_001</code>, <code>rx_001</code>, <code>tx_001_rx</code>, <code>tx_002</code> / <code>tx_002_rx</code>, <code>tx_003</code> / <code>tx_003_rx</code>), the actors <code>car_001</code> / <code>human_001</code> / <code>uav_001</code>, and the toolbar.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/19_first_run.png" alt="A new browser on the Starter project in Basic: the Getting started card with 0 / 7 at the top of the left sidebar, the scene tree with tx_001, rx_001 and car_001 below it, and the Basic | Advanced switch and the ? button in the toolbar"><figcaption>A new browser opens the Starter in Basic. The <b>Getting started</b> card shows <code>0 / 7</code>.</figcaption></figure>
 
-    <p>From left to right, the top toolbar shows:</p>
+    <p>A new browser opens the Starter project in the <b>Basic</b> level. Basic shows
+    the controls a first project needs. The <b>Getting started</b> card sits at the
+    top of the left sidebar. It lists the seven steps below and ticks each one by
+    itself when you do it. <b>Show me</b> next to a step takes you to the right place.</p>
+
+    <p>If your browser has used SEAM Studio before, it opens in <b>Advanced</b> with the
+    card closed. Then:</p>
 
     <ol>
-      <li>The <b>SEAM Studio</b> title and the <b>project select</b>. The Sample Demo
-        project loads automatically; switch projects here.</li>
-      <li><b>Rename</b> and <b>Duplicate</b> — rename the current project's display
-        name inline (Enter to save, Esc to cancel) or deep-copy the whole
-        project folder and open the copy.</li>
-      <li><b>Import</b> — bring in a new scene as a new project, either a
-        <b>Mitsuba XML</b> file (or a .zip bundle with meshes and textures) or an
-        <b>OpenStreetMap</b> rectangle fetched by coordinate.</li>
-      <li>The five <b>mode tabs</b>:
+      <li>Press <b>Basic</b> in the toolbar.</li>
+      <li>Press <b>?</b> in the toolbar. The card opens.</li>
+      <li>Choose <b>Starter (1 TX · 1 RX)</b> in the project select (top left).</li>
+    </ol>
+
+    <h2 id="the-ten-minutes">The ten minutes</h2>
+
+    <h3 id="1-look-around-and-select-an-object">1. Look around and select an object</h3>
+
+    <ol>
+      <li>Stay in <b>Visual</b>, the first mode tab in the toolbar.</li>
+      <li>Drag with the left mouse button to orbit. Drag with the right button to
+        pan. Scroll to zoom.</li>
+      <li>Click a building. The inspector on the right shows it.</li>
+      <li>Compare its two columns. <b>Visual material</b> is how the object looks.
+        <b>RF material</b> is how it behaves for radio waves.</li>
+      <li>Click the red marker on the roof. That is the transmitter <code>tx_001</code>. The
+        blue marker on the street is the receiver <code>rx_001</code>.</li>
+    </ol>
+
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/01_visual_mode.png" alt="Visual mode on the Starter: two buildings, a tree, the road with the car, the red transmitter on the roof and the blue receiver on the street"><figcaption>Visual mode on the Starter: the scene tree on the left, the 3D view in the middle, the toolbar on top.</figcaption></figure>
+
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/02_inspector.png" alt="The inspector with tx_001 selected"><figcaption>The inspector with <code>tx_001</code> selected.</figcaption></figure>
+
+    <h3 id="2-assign-an-rf-material">2. Assign an RF material</h3>
+
+    <ol>
+      <li>Press <b>RF Materials</b> in the toolbar.</li>
+      <li>Click the road. Its RF material <code>asphalt_custom</code> is only a suggestion so
+        far.</li>
+      <li>In the <b>RF material library</b> on the right, click the <code>asphalt_custom</code>
+        row.</li>
+      <li>Press <b>Assign to selection (1)</b>.</li>
+    </ol>
+
+    <p>The road's status becomes <code>user_confirmed</code>, and the project saves it. The
+    buildings and the tree of the Starter already have confirmed materials. If you
+    assign one of them a new material, the button asks once more before it
+    replaces the old one.</p>
+
+    <h3 id="3-simulate-paths">3. Simulate paths</h3>
+
+    <ol>
+      <li>Press the blue <b>Simulate paths</b> button at the right end of the toolbar.</li>
+      <li>The app switches to <b>Results</b> and opens the <b>Links</b> tab.</li>
+      <li>Rays now run from <code>tx_001</code> to <code>rx_001</code>. Cyan is line of sight, magenta a
+        reflection, orange a diffraction.</li>
+      <li>The table under the rays lists one path per row with its power and delay.
+        Click a row to see where that path bounces.</li>
+    </ol>
+
+    <p>The mock backend draws synthetic rays, which is enough to learn the app. With
+    Sionna RT installed, the same button traces real rays.</p>
+
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="Results mode on the Links tab after Simulate paths: rays from tx_001 to rx_001 and the path table"><figcaption>The Links tab after <b>Simulate paths</b>: one link, <code>tx_001</code> to <code>rx_001</code>.</figcaption></figure>
+
+    <h3 id="4-simulate-radio-map">4. Simulate radio map</h3>
+
+    <ol>
+      <li>Press the <b>Coverage</b> tab at the top of the Results column.</li>
+      <li>Press <b>Simulate radio map</b> at the top of the <b>Results</b> card.</li>
+      <li>A colored map covers the ground. The legend names the metric and its unit.</li>
+    </ol>
+
+    <p>To change the grid, open the <b>Radio map</b> section of the <b>Simulation</b> card.
+    Set <b>Cell size</b>, <b>Height</b> or <b>Metric</b>, then press <b>Simulate radio map</b>
+    again.</p>
+
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/07_radio_map.png" alt="A radio map over the Starter scene with its legend"><figcaption>A radio map on the Coverage tab.</figcaption></figure>
+
+    <h3 id="5-analyze-a-link">5. Analyze a link</h3>
+
+    <ol>
+      <li>Press the <b>Links</b> tab.</li>
+      <li>Scroll to the <b>Channel analysis</b> card and click <b>▸</b> in its header.</li>
+      <li>Click the <b>Channel analysis</b> section inside the card to open it.</li>
+      <li>Keep <b>TX</b> at <code>tx_001</code> and <b>RX</b> at <code>rx_001</code>.</li>
+      <li>Press <b>Analyze</b>.</li>
+    </ol>
+
+    <p>The card shows the <b>Link budget</b> of the link and its channel charts. The
+    <b>Metrics dashboard</b> card shows the same numbers as paper-style charts.</p>
+
+    <h3 id="6-make-the-receiver-move">6. Make the receiver move</h3>
+
+    <ol>
+      <li>Press the <b>Motion</b> tab.</li>
+      <li>The <b>Motion</b> card asks you to give the receiver a route first. Press
+        <b>Draw from here</b>.</li>
+      <li>Click two or three points on the road, east of <code>rx_001</code>.</li>
+      <li>Press Enter. The route is saved, and a dashed line shows it.</li>
+      <li>Under <b>What moves?</b>, <code>rx_001</code> and the car <code>car_001</code> are both ticked.</li>
+      <li>Press <b>Simulate scenario</b>.</li>
+      <li>Press the play button of the card. <code>rx_001</code> walks its route while the car
+        drives, and the rays follow every frame. <b>Link metrics</b> lists the link
+        of the current frame.</li>
+      <li>Press <b>Back to scene</b> in the banner at the top left of the 3D view. Every
+        device returns to its saved position.</li>
+    </ol>
+
+    <p>The <b>dt</b> field already fits the route, so one run covers the whole route.</p>
+
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/20_motion_card.png" alt="The Motion card after a scenario: What moves? with rx_001 and car_001 ticked, the transport and Link metrics"><figcaption>The <b>Motion</b> card after <b>Simulate scenario</b>.</figcaption></figure>
+
+    <h3 id="7-import-your-own-scene">7. Import your own scene</h3>
+
+    <ol>
+      <li>Press <b>Import</b> in the toolbar.</li>
+      <li>Choose <b>OpenStreetMap</b> to fetch the buildings of a real place, or
+        <b>Mitsuba XML</b> to load a scene file.</li>
+      <li>Fill in the dialog and press <b>Import</b>. <a href="scene_import.html">scene_import.md</a>
+        explains each field.</li>
+      <li>The new project opens. It has no transmitter and no receiver yet, so a
+        <b>Next steps</b> card appears above the scene tree.</li>
+      <li>In that card, press <b>+TX</b>, then <b>+RX</b>, then <b>Simulate paths</b>.</li>
+    </ol>
+
+    <p>The <b>Getting started</b> card now shows <code>7 / 7</code>.</p>
+
+    <h2 id="where-to-go-next">Where to go next</h2>
+
+    <ul>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">TUTORIAL.md</a>: a 15-minute session on the same Starter,
+        one path per step, with beamforming and an ML dataset.</li>
+      <li><a href="sensing_quickstart.html">Sensing in 10 minutes</a>: a first radar sensing run.</li>
+      <li><a href="going_further.html">Going further</a>: the optional knobs, stored configs and the
+        programmatic API.</li>
+      <li>Topic guides: <a href="simulation.html">simulation.md</a>,
+        <a href="trajectory_uav.html">trajectory_uav.md</a>, <a href="scene_import.html">scene_import.md</a>,
+        <a href="materials_and_ai.html">materials_and_ai.md</a>.</li>
+    </ul>
+
+    <h2 id="the-window-at-a-glance">The window at a glance</h2>
+
+    <h3 id="toolbar-left-to-right">Toolbar, left to right</h3>
+
+    <ol>
+      <li>The project select, then <b>Rename</b> and <b>Duplicate</b>.</li>
+      <li><b>Import</b>: a new scene as a new project.</li>
+      <li>The five mode tabs:
         <table>
           <thead>
             <tr><th>Tab</th><th>What it does</th></tr>
           </thead>
           <tbody>
-            <tr><td><b>Visual</b></td><td>3D scene navigation, picking, scene tree, inspector.</td></tr>
-            <tr><td><b>RF Materials</b></td><td>Color overlay per RF material; assign from a dropdown.</td></tr>
-            <tr><td><b>Validation</b></td><td>Scene validation warnings (unassigned materials, etc.).</td></tr>
-            <tr><td><b>AI Assist</b></td><td>AI material suggestions with review/approve workflow.</td></tr>
-            <tr><td><b>Results</b></td><td>All simulations: paths, radio map, beamforming, channel, …</td></tr>
+            <tr><td><b>Visual</b></td><td>3D navigation, picking, scene tree, inspector.</td></tr>
+            <tr><td><b>RF Materials</b></td><td>Color overlay per RF material; assign materials.</td></tr>
+            <tr><td><b>Validation</b></td><td>Scene checks (unassigned materials and more).</td></tr>
+            <tr><td><b>AI Assist</b></td><td>AI material suggestions that you review and apply.</td></tr>
+            <tr><td><b>Results</b></td><td>Every simulation: paths, radio map, beamforming, channel, motion, datasets.</td></tr>
           </tbody>
         </table>
       </li>
-      <li><b>Panels ▾</b> — lists every dockable panel with its current dock state;
-        click a row to float it. The last row, <b>Reset panel layout</b>, puts every
-        panel back (see <a href="#5-dockable-panels">section 5</a>).</li>
-      <li>The <b>Env</b> select — <code>Auto (indoor)</code>, <code>Indoor</code>, or <code>Outdoor</code>. On
-        <code>Auto</code> the app infers the environment and applies matching solver
-        presets; the inferred value shows in parentheses.</li>
-      <li>Two <b>status chips</b>:
-        <ul>
-          <li><b>Sionna</b> / <b>Mock only</b> — whether the real ray-tracing backend is
-            installed and has a working Dr.Jit backend (a CUDA GPU, or LLVM on the
-            CPU; <code>/api/health</code> says why when it does not). <code>Mock only</code> is fine for
-            learning the UI.</li>
-          <li>Provider name (e.g. <code>rule_based</code>) / <b>AI off</b> — which AI suggestion
-            provider is active. The <b>⚙</b> button next to it opens the AI settings
-            (LM Studio / Ollama endpoint and default model).</li>
-        </ul>
-      </li>
-      <li><b>Actions ▾</b> (Validate, Compile RF, Beamforming, Sensing solve, Export
-        RFData, Channel dataset (.npz), Sensing dataset (.npz), AODT export
-        (parquet), AODT import (parquet), Delete project…) and the blue
+      <li><b>Panels ▾</b>: every dockable card. Its last row, <b>Reset panel layout</b>,
+        puts every card back in the right sidebar.</li>
+      <li><b>Env</b>: <code>Auto</code>, <code>Indoor</code> or <code>Outdoor</code> solver presets.</li>
+      <li><b>Basic | Advanced</b>: the level. Basic hides research options. Advanced
+        shows every option. Your browser remembers the choice.</li>
+      <li>Two status chips: <b>Sionna</b> or <b>Mock only</b> (is real ray tracing
+        installed?), and the AI provider or <b>AI off</b>. <b>⚙</b> opens the AI settings.</li>
+      <li><b>?</b> reopens the <b>Getting started</b> card.</li>
+      <li><b>Actions ▾</b> (validate, compile, exports and more) and the blue
         <b>Simulate paths</b> button.</li>
     </ol>
 
-    <h2 id="3-visual-mode-tour">3. Visual mode tour</h2>
+    <h3 id="the-results-column">The Results column</h3>
 
-    <p>Stay on the <b>Visual</b> tab and look at the left sidebar.</p>
+    <p>Tabs sort the column by task: <b>Links</b> (paths, beamforming, channel analysis,
+    metrics), <b>Coverage</b> (radio maps), <b>Motion</b> (moving receivers and actors),
+    <b>Data</b> (ML datasets, exports, run history) and <b>All</b> (everything in one
+    column). The Advanced level adds a <b>Sensing</b> tab. A solve opens the tab of
+    its result, unless you are on <b>All</b>.</p>
+
+    <p>In Basic, a group of hidden options shows one line such as
+    <code>▸ 2 advanced options: Engine, Seed</code>. Click it to show them for this session.
+    When a hidden option differs from its preset, a chip under the card title
+    names it (<code>Advanced settings in use: …</code>). Hidden options keep their values and
+    are still sent with every run.</p>
+
+    <h3 id="dockable-cards">Dockable cards</h3>
+
+    <p>The cards below the Results card (Metrics dashboard, Channel analysis, ML
+    dataset and others) open with <b>▸</b> and close with <b>▾</b>. The buttons on the
+    right of a card header move it: <b>◧ / ◨</b> dock it left or right, and <b>⧉</b>
+    floats it over the 3D view. A floating card stays when you switch mode tabs.</p>
 
     <h3 id="scene-tree">Scene tree</h3>
 
-    <p>The tree mirrors the scene hierarchy (<code>/buildings/b01/walls</code>,
-    <code>/roads/r01/surface</code>, …). Each mesh row carries a status dot showing its
-    RF-material assignment state, the assigned material id, and an eye toggle
-    (◉/◌) to hide or show it in the viewer. Click a row to select the object;
-    Ctrl-click to multi-select.</p>
-
-    <h3 id="devices-section">Devices section</h3>
-
-    <p>The <b>Devices</b> header has four buttons:</p>
-
-    <ul>
-      <li><b>+TX</b> / <b>+RX</b> — add a transmitter or a receiver.</li>
-      <li><b>⤓ JSON</b> — import TX/RX devices from a JSON file (cartesian x/y/z or
-        geographic lat/lon; see <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/point_import.md">point_import.md</a>).</li>
-      <li><b>Clear all</b> — remove every radio device (click twice to confirm).</li>
-    </ul>
-
-    <p>The Sample Demo ships with <code>tx_001</code> ("Rooftop TX", red ▲), <code>rx_001</code>
-    ("Street RX", blue ●) and <code>tx_001_rx</code> ("TX 1 sensing RX", blue ●, at the
-    TX's position: the co-located radar receiver that sensing, ISAC and the
-    sensing coverage map use). Two more sensing sites (TRPs) on 10 m street
-    masts east of the scene form, with the rooftop TX, a triangle that covers
-    the drone's second leg (it starts outside it; see
-    <a href="sensing.html#6-sensing-over-time-detection-and-multistatic-fusion">sensing §6</a>): <code>tx_002</code>
-    ("TX 2", at (30, −30, 10) m) with <code>tx_002_rx</code> ("TX 2 sensing RX") and
-    <code>tx_003</code> ("TX 3", at (35, 35, 10) m) with <code>tx_003_rx</code> ("TX 3 sensing RX").
-    Each row has a × delete button. In the Visual and RF Materials tabs the
-    <b>Delete</b> key also removes the selected device or actor, but only while
-    the scene tree or the 3D viewport has the focus (click it first);
-    Backspace never deletes. Every removal shows a notice with an <b>Undo</b>
-    button. <b>↶ Undo</b> / <b>↷ Redo</b> (bottom left, or Ctrl+Z / Ctrl+Shift+Z,
-    Cmd on macOS) step through your scene edits only: solves and their results
-    are never undone, and the notice names what changed (for example
-    "Undo: restored rx_002"). The selection stays highlighted when you switch
-    tabs, but Delete does nothing outside Visual and RF Materials. While a route
-    preview, a UE trajectory, a scenario or a playback moves a device or actor,
-    the banner at the top left of the viewport names it (for example
-    <code>Scenario · frame 5 / 20 · t = 2.11 s</code>) and offers <b>Back to scene</b>; the
-    moving object stays selectable but has no gizmo, and Delete in the viewport
-    leaves it alone with a notice that says so. Its × in the scene tree still
-    deletes it. An undo or redo that changes a device or actor returns the
-    viewport to the static scene, so the restored marker is shown.</p>
-
-    <p>A receiver can also carry its own route: select it and use the <b>Route</b>
-    section of its inspector (<b>Draw from here</b>, <b>Pick start and end</b>,
-    <b>Import JSON…</b>). The scene tree then shows a <b>route</b> badge after it, and
-    a receiver that rides an actor shows <b>on</b> plus the actor id. See
-    <a href="trajectory_uav.html">trajectory_uav.md</a> §2 for a step-by-step example.</p>
-
-    <h3 id="actors-section">Actors section</h3>
-
-    <p>Actors are movable scatterers with their own RF geometry. The <b>Actors</b>
-    header adds them with <b>+Car</b>, <b>+Human</b>, <b>+UAV</b>, and <b>+Custom</b>.
-    The demo includes <code>car_001</code> (a sedan driving down the road), <code>human_001</code>
-    (a pedestrian) and <code>uav_001</code> ("Drone", a TR 38.901 sensing target flying
-    an L at 40 m; see <a href="sensing.html">sensing.md</a>). The sensing RX and the drone
-    arrived in v0.1.14, TX 2 and TX 3 (with their sensing RXs) and the 3.5 GHz
-    <code>sensing_fr1</code> config in v0.1.15: a Sample Demo created by an earlier
-    version keeps its original devices and actors (to get the current one,
-    create a fresh demo as the <a href="sensing.html">sensing guide</a> intro shows).</p>
-
-    <h3 id="navigating-and-picking">Navigating and picking</h3>
-
-    <ul>
-      <li><b>Left-drag</b> — orbit around the scene.</li>
-      <li><b>Right-drag</b> — pan.</li>
-      <li><b>Scroll wheel</b> — zoom.</li>
-      <li><b>Click an object</b> — select it (the inspector on the right updates).
-        Clicking a device or actor also shows an X/Y/Z translate gizmo you can
-        drag to move it. Dragging a receiver that has a route moves its whole
-        route.</li>
-    </ul>
-
-    <p>The muted <b>Scene</b> banner at the top left of the viewport means every
-    device stands at its saved position. When a preview or playback moves them,
-    the banner names it and shows <b>Back to scene</b>
-    (<a href="trajectory_uav.html">trajectory_uav.md</a> §5).</p>
-
-    <h2 id="4-the-inspector">4. The inspector</h2>
-
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/02_inspector.png" alt="Inspector with the window prim selected: name and semantic tags, visual material and RF material side by side, and the material authoring buttons"><figcaption>The inspector for <code>window_01</code> — semantic tags <code>building, window</code>, visual material <code>blue_glass_pbr</code>, RF material still unassigned.</figcaption></figure>
-
-    <p>Click the window prim (<code>/buildings/b01/window_01</code>) in the tree or the
-    viewport. The inspector shows, top to bottom:</p>
-
-    <ol>
-      <li><b>Name &amp; tags</b> — the prim's display name and its comma-separated
-        <b>Semantic tags</b> (here <code>building, window</code>). Tags drive rule-based and
-        AI material suggestions; both fields commit on Enter or blur.</li>
-      <li>Two side-by-side columns:
-        <ul>
-          <li><b>Visual material</b> — what the object <em>looks like</em>: material name/id
-            (<code>blue_glass_pbr</code>), texture, base color.</li>
-          <li><b>RF material</b> — how it <em>behaves electromagnetically</em>: material,
-            assignment status badge (the demo window starts <code>unassigned</code>),
-            sources, confidence, thickness, scattering, XPD.</li>
-        </ul>
-        <p>This split is the core idea of the app: a blue-glass texture tells you
-        nothing certain about RF penetration loss, so the two bindings are
-        authored and validated separately.</p>
-      </li>
-      <li><b>Material authoring</b> — one home for every way to fix that:
-        <ul>
-          <li>a dropdown to assign an RF material directly (saved as
-            user-confirmed),</li>
-          <li><b>Suggest with AI</b> — asks the AI provider for a proposal and jumps
-            to the AI Assist review screen,</li>
-          <li><b>Split into connected parts…</b> — break a merged mesh (e.g. a whole
-            city block exported as one blob) into per-part prims,</li>
-          <li><b>SEAM-Agent (AI material authoring)…</b> — an agent that captures
-            multi-view renders of the mesh, segments it, and proposes an RF
-            material per region with evidence.</li>
-        </ul>
-      </li>
-    </ol>
-
-    <p>Selecting a device instead shows an editable device card (position,
-    power, antenna array, orientation); selecting an actor shows pose, size,
-    RF material, attached devices, and a waypoint trajectory editor.</p>
-
-    <h2 id="5-dockable-panels">5. Dockable panels</h2>
-
-    <p>Result panels (Metrics dashboard, Channel analysis, UE trajectory,
-    Scenario playback, ML dataset) are dockable, photo-editor style. They sit
-    in the right sidebar of the Results tab, below the Simulation and Results
-    panels. On a new browser profile only the <b>Metrics dashboard</b> starts
-    expanded; the others start collapsed, so click the <b>▸</b> at the left of a
-    panel header to open it (<b>▾</b> closes it again). The browser remembers what
-    you open. Small buttons on the right of each panel header move it:</p>
-
-    <ul>
-      <li><b>◧ / ◨</b> — dock to the left / right sidebar.</li>
-      <li><b>⧉</b> — detach as a <b>floating window</b> over the viewport; drag its
-        header to move it, drag edges to resize.</li>
-    </ul>
-
-    <p>A floated panel survives mode-tab switches — float the Channel analysis
-    panel and it stays visible while you edit the scene in Visual mode. The
-    <b>Panels ▾</b> toolbar menu reaches every panel from any mode: clicking a
-    row floats it (or focuses it if already floating), and the ◧/◨ buttons
-    next to each row dock it back. If a panel ends up somewhere you cannot find,
-    pick <b>Reset panel layout</b> at the bottom of the menu: every panel docks back
-    to the right sidebar, with Metrics expanded and the others collapsed.</p>
-
-    <h2 id="where-to-go-next">Where to go next</h2>
-
-    <p>Work through the <a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">15-minute tutorial</a> — it runs the
-    whole loop from material assignment to path simulation, radio maps, and
-    ML dataset export, entirely on the Mock backend if needed.</p>
+    <p>The <b>Devices</b> header adds a transmitter or a receiver with <b>+TX</b> and
+    <b>+RX</b>. <b>⤓ JSON</b> imports devices from a file
+    (<a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/point_import.md">point_import.md</a>). <b>↶ Undo</b> and <b>↷ Redo</b> (bottom
+    left, or Ctrl+Z and Ctrl+Shift+Z) step through scene edits. Solves are never
+    undone.</p>
 
     <h2 id="related-docs">Related docs</h2>
 
     <ul>
-      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">TUTORIAL.md</a> — 15-minute first session, end to end</li>
-      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.md">INSTALL.md</a> — full installation guide (Sionna RT, local LLM)</li>
-      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/architecture.md">architecture.md</a> — how frontend, backend, and engines fit together</li>
-      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/scene_format.md">scene_format.md</a> — the <code>.seam</code> project / scene format</li>
-      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/rf_materials.md">rf_materials.md</a> — the RF material library</li>
-      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/ai_assistant.md">ai_assistant.md</a> — AI material suggestion workflow</li>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">TUTORIAL.md</a>: 15-minute first session, end to end</li>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.md">INSTALL.md</a>: full installation guide (Sionna RT, local LLM)</li>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/architecture.md">architecture.md</a>: how frontend, backend and engines fit together</li>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/scene_format.md">scene_format.md</a>: the <code>.seam</code> project and scene format</li>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/rf_materials.md">rf_materials.md</a>: the RF material library</li>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/ai_assistant.md">ai_assistant.md</a>: the AI material suggestion workflow</li>
     </ul>
 
     <div class="pn">

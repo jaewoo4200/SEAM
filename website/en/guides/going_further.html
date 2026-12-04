@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){try{var t=localStorage.getItem('seam-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<title>Going further: optional knobs, stored configs, theory and the API — SEAM Studio</title>
+<meta name="description" content="Going further: the optional knobs, stored configs, theory notes and the programmatic API that the tutorial leaves out.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20x2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23173a8a%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%232fd0c0%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e2632e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%230b111b%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20font-family%3D%22Segoe%20UI%2CArial%2Csans-serif%22%20font-size%3D%2236%22%20font-weight%3D%22700%22%20fill%3D%22%232e9bff%22%20text-anchor%3D%22middle%22%3ES%3C/text%3E%3Crect%20x%3D%2214%22%20y%3D%2250%22%20width%3D%2236%22%20height%3D%225%22%20rx%3D%222.5%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E">
+<link rel="canonical" href="https://jaewoo4200.github.io/SEAM/en/guides/going_further.html">
+<link rel="alternate" hreflang="ko" href="https://jaewoo4200.github.io/SEAM/ko/guides/going_further.html">
+<link rel="alternate" hreflang="en" href="https://jaewoo4200.github.io/SEAM/en/guides/going_further.html">
+<meta name="theme-color" content="#0b111b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f7fc" media="(prefers-color-scheme: light)">
+<style>
+:root{
+  --bg:#0b111b; --panel:#141d2b; --line:#233246; --ink:#e2eaf4; --mut:#8a9cb0;
+  --acc:#2e9bff; --mut2:#6f8299; --link-mut:#8fb4dd; --code-acc:#7bb8f5;
+}
+:root[data-theme="light"]{ --bg:#f4f7fc; --panel:#ffffff; --line:#dde5ef; --ink:#17242f; --mut:#54677a; --acc:#1f77dd; --mut2:#54677a; --link-mut:#3a6ea5; --code-acc:#2f6595 }
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){ --bg:#f4f7fc; --panel:#ffffff; --line:#dde5ef; --ink:#17242f; --mut:#54677a; --acc:#1f77dd; --mut2:#54677a; --link-mut:#3a6ea5; --code-acc:#2f6595 }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.7 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
+img{max-width:100%;display:block}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.mono{font-family:"Cascadia Code",Consolas,ui-monospace,monospace}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+/* top tab bar (flat research-site style) */
+.topbar{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar .in{max-width:1120px;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:20px;height:52px}
+.topbar .brand{font:700 15px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;color:var(--ink);letter-spacing:-.01em;white-space:nowrap}
+.topbar .brand .studio{color:var(--acc)}
+.topbar a{text-decoration:none}
+.topbar nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+.topbar nav.tabs::-webkit-scrollbar{display:none}
+.topbar nav.tabs a{color:var(--mut);font-size:13.5px;font-weight:600;padding:6px 11px;border-radius:4px;white-space:nowrap}
+.topbar nav.tabs a:hover{color:var(--ink);text-decoration:none}
+.topbar nav.tabs a.active{color:var(--acc)}
+.topbar .side{display:flex;gap:10px;align-items:center;white-space:nowrap}
+.topbar .side .lang{font-family:Consolas,monospace;font-size:12px;letter-spacing:.08em;color:var(--mut)}
+.topbar .side .lang a{color:var(--link-mut)}
+.topbar .side .lang b{color:var(--ink)}
+.topbar .side .lang span{margin:0 5px;color:var(--mut2)}
+.theme-sw{display:flex;gap:2px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px}
+.theme-sw button{font:600 11px/1 Consolas,monospace;letter-spacing:.04em;color:var(--mut);
+  background:transparent;border:0;border-radius:999px;padding:5px 9px;cursor:pointer}
+.theme-sw button[aria-pressed="true"]{background:var(--acc);color:#04101f}
+a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* docs layout */
+.docwrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:44px;padding:44px 0 72px}
+@media (max-width:860px){ .docwrap{grid-template-columns:1fr} aside.sidenav{position:static;order:2;border-top:1px solid var(--line);padding-top:20px} }
+aside.sidenav{position:sticky;top:76px;align-self:start}
+aside.sidenav .cap{font-family:Consolas,monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut2);margin:0 0 10px}
+aside.sidenav a{display:block;color:var(--mut);font-size:13.5px;padding:6px 10px;border-left:2px solid var(--line);text-decoration:none}
+aside.sidenav a:hover{color:var(--ink)}
+aside.sidenav a.active{color:var(--acc);border-left-color:var(--acc);font-weight:600}
+aside.sidenav .all{margin-top:12px;border-left:0;padding-left:10px;font-weight:600;color:var(--link-mut)}
+
+article{max-width:820px;min-width:0}
+article .eyebrow{font-family:Consolas,monospace;font-size:12px;letter-spacing:.22em;color:var(--acc);text-transform:uppercase}
+article h1{font:650 clamp(28px,4vw,40px)/1.15 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em;margin:8px 0 10px}
+article p.lead{color:var(--mut);font-size:16.5px;margin:0 0 8px}
+article .spectrum{height:3px;background:linear-gradient(90deg,#173a8a,#2e9bff,#2fd0c0,#8fd45e,#e8b93c,#e2632e);border-radius:2px;width:110px;margin:18px 0 26px}
+article h2{font:650 22px/1.3 "Segoe UI Variable Display","Segoe UI",sans-serif;margin:40px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+article h3{font:600 17px/1.35 "Segoe UI",sans-serif;margin:26px 0 8px}
+article p{margin:10px 0;color:var(--ink)}
+article p.note, article li{color:var(--ink)}
+article ul,article ol{padding-left:24px;margin:10px 0}
+article li{margin:5px 0}
+article table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0;display:block;overflow-x:auto}
+article th,article td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+article th{background:var(--panel);font-weight:600}
+article code{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.92em;color:var(--code-acc);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+article pre{background:#0e1622;border:1px solid #233246;border-radius:6px;padding:16px 18px;overflow-x:auto;
+  font-family:"Cascadia Code",Consolas,monospace;font-size:13px;line-height:1.8;color:#cfe0f2;margin:14px 0}
+article pre code{background:none;border:0;padding:0;color:inherit}
+article figure.doc-shot{margin:20px 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+article figure.doc-shot img{width:100%}
+article figure.doc-shot figcaption{padding:10px 14px;font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
+article blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--acc);background:var(--panel);border-radius:0 6px 6px 0;color:var(--mut);font-size:14.5px}
+article blockquote p{color:var(--mut)}
+.pn{display:flex;justify-content:space-between;gap:14px;margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;font-weight:600}
+.pn a{max-width:48%}
+.pn .lbl{display:block;font:400 11px/1 Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut2);margin-bottom:4px}
+
+footer{border-top:1px solid var(--line)}
+.fineprint{padding:26px 0 40px;color:var(--mut2);font-size:12.5px;line-height:1.8;text-align:center}
+.fineprint a{color:var(--link-mut)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="in">
+    <a class="brand" href="../">SEAM <span class="studio">Studio</span></a>
+    <nav class="tabs" aria-label="Site">
+      <a href="../">Overview</a>
+      <a href="../#features">Features</a>
+      <a href="../#capabilities">Capabilities</a>
+      <a href="../#agent">SEAM-Agent</a>
+      <a class="active" href="./">Guides</a>
+      <a href="../#quickstart">Quickstart</a>
+    </nav>
+    <div class="side">
+      <nav class="theme-sw" aria-label="Theme"><button data-theme="auto">Auto</button><button data-theme="light">Light</button><button data-theme="dark">Dark</button></nav>
+      <nav class="lang" aria-label="Language"><a href="../../ko/guides/going_further.html">KO</a><span>·</span><b>EN</b></nav>
+    </div>
+  </div>
+</div>
+
+<div class="wrap docwrap">
+  <aside class="sidenav">
+    <p class="cap">User guides</p>
+    <a href="getting_started.html">Getting started</a>
+    <a href="scene_import.html">Importing scenes</a>
+    <a href="materials_and_ai.html">RF materials &amp; AI</a>
+    <a href="simulation.html">Simulating</a>
+    <a href="trajectory_uav.html">Trajectories &amp; UAVs</a>
+    <a href="datasets_export.html">ML datasets &amp; exports</a>
+    <a href="sensing_quickstart.html">Sensing in 10 minutes</a>
+    <a href="sensing.html">Radar sensing &amp; ISAC</a>
+    <a href="playback_dashboard.html">Multimodal playback</a>
+    <a class="active" href="going_further.html">Going further</a>
+    <a class="all" href="./">← All guides</a>
+  </aside>
+
+  <article>
+    <div class="eyebrow">Guide 10 · SEAM Studio docs</div>
+    <h1>Going further: optional knobs, stored configs, theory and the API</h1>
+    <p class="lead"><b>Level: Advanced.</b> The <a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">15-minute tutorial</a> keeps one path per step. This guide holds what it leaves out: the optional AI and calibration features, the solver knobs, presets and stored configs, the radio-map variants, the theory behind the channel metrics, the figure export for papers, and the classic Scenario playback and UE trajectory cards. Each section is named after the tutorial step it extends. Most of it needs the <b>Advanced</b> level: press <b>Advanced</b> in the toolbar. Endpoints that have no UI button are listed in the README section <a href="https://github.com/jaewoo4200/SEAM/blob/master/README.md#programmatic-api-endpoints-without-ui-buttons">Programmatic API</a>.</p>
+
+    <div class="spectrum"></div>
+
+    <h2 id="2-assign-one-material-going-further">2. Assign one material: going further</h2>
+
+    <p>(Optional) In the <b>AI Assist</b> tab, pressing <em>Suggest RF materials (all unassigned)</em>
+    makes a rule-based provider propose candidates (e.g. <code>window_01 → itu_glass</code>, with evidence shown).
+    On each card, only after you <b>Approve / Reject / Edit</b> and then press <b>Apply decisions (N)</b>
+    does it actually apply. Nothing is auto-applied.</p>
+
+    <p><b>(Optional) Bulk-assign with a natural-language rule.</b> Instead of getting a proposal
+    one prim at a time, if you put a <b>single natural-language instruction</b> such as "windows are glass,
+    walls whose name contains concrete are itu_concrete" into the rule input of AI Assist
+    (<code>POST /api/projects/{id}/ai/generate-rules</code>), it turns into a reviewable list of
+    <b>assignment rules</b>. Each rule is of the form <code>strings to include in name → RF material id</code>
+    (case-insensitive substring match), and rules pointing to a material not in the project library
+    are discarded with a warning (the model cannot create a material that doesn't exist). After you
+    check and edit the rules, pressing <b>Apply rules (N)</b> (<code>POST …/ai/apply-rules</code>) brings the matched
+    prims into the <b>exact same review/apply screen</b> as ordinary proposals, with <code>rule_assigned</code> as the
+    rationale, and the scene does not change until you approve. Prims you already <b>rejected</b> are kept
+    as-is and are not proposed again.</p>
+
+    <p><b>(Optional) Get an explanation of validation results.</b> If you're unsure what the warnings from
+    <b>Validate</b> mean and what to do about them, press <b>Explain with AI</b> in the Validation panel (<code>POST …/ai/explain-validation</code>).
+    It runs scene validation and then explains each issue in plain language (e.g. "3 prims are unassigned,
+    and at 28 GHz the ITU ground material is out of band, so change it to <code>ground_28ghz</code>"). It is a
+    read-only feature that never changes the scene, and each issue comes with <code>suggested_actions</code>
+    (recommended actions) that the UI shows with one click. If there is no AI server, the rule-based
+    provider returns a template explanation built from the issue code.</p>
+
+    <p><b>(Optional) Import a measurement CSV.</b> Paste measured link data (receive position + measured path gain)
+    as CSV and import it via <code>POST /api/projects/{id}/calibrate/measurements/import-csv</code> to parse it into a
+    <code>MeasurementSample</code> list (with the number of skipped rows and warnings), which you can later query again
+    via <code>GET …/calibrate/measurements</code>. These measurements become the input for the material calibration
+    and RF disambiguation above.</p>
+
+    <p><b>(Optional) RF disambiguation — distinguishing visually identical materials via measurements.</b>
+    Materials that look identical to the eye, like glass, yet differ greatly in RF penetration loss
+    (about 2.5–23.6 dB at mmWave) cannot be told apart by camera/texture name alone. If you feed in
+    a few candidate materials and the measured per-link path gain and call
+    <code>POST /api/projects/{id}/calibrate/disambiguate</code>, it binds each candidate to the relevant prim,
+    re-simulates, and returns the candidate with the lowest RMSE against the measurements
+    (<code>best_material_id</code>). If the RMSE difference between candidates is less than 0.05 dB, it judges
+    that location as indistinguishable, leaves <code>best_material_id</code> empty, and returns an "indistinguishable"
+    warning (add a measurement closer to the prim). The actual material separation happens on the Sionna
+    backend; the mock is for testing the flow.</p>
+
+    <p><b>(Optional) Impact evaluation — how important is this material to the link.</b>
+    <code>POST /api/projects/{id}/analyze/material-impact</code> solves the same TX→RX in both the assigned-material
+    scene and a single baseline-material scene (<code>baseline_material_id</code>, default <code>itu_concrete</code>) and returns
+    per-location <b>NMSE / cosine similarity / dRSS / capacity (Mbps)</b> (KICS 2026). If NMSE is close to 0 dB
+    and dRSS is large, that location means getting the material right matters, whereas if NMSE is very low and
+    cosine≈1·dRSS≈0, it means the geometry/LoS dominates the link and the material effect is small
+    (locations exceeding <code>sensitive_nmse_db</code>, default −60 dB, are marked material-sensitive).</p>
+
+    <h2 id="3-path-simulation-solver-knobs-presets-and-stored-configs">3. Path simulation: solver knobs, presets and stored configs</h2>
+
+    <p>In the <b>Global</b> section of the <b>Simulation</b> panel you can adjust <b>Backend</b> (auto/mock/sionna),
+    <b>Frequency</b> (default 28 GHz), <b>Seed</b>, and so on. The <b>Paths</b> section has
+    <b>Max depth</b>, a <b>Samples / it (log 10)</b> slider, and mechanism checkboxes (Line of
+    sight, Specular reflection, Diffuse reflection, Refraction, Diffraction, Edge
+    diffraction, Lit-region diffraction). To clear the rays, use <b>Remove</b>.</p>
+
+    <p><b>Accuracy presets (Preset).</b> Instead of tweaking solver knobs one by one, picking a
+    representative deployment scenario from the <b>Preset</b> dropdown sets the relevant knobs at once:
+    <b>28 GHz Indoor Lab</b> (depth 5, reflection+refraction+scattering, 0.25 m grid), <b>28 GHz Outdoor Campus</b>
+    (depth 3, reflection+scattering, 2 m), <b>3.5 GHz Urban Macro</b> (depth 4, reflection+refraction+diffraction, 5 m),
+    <b>60 GHz Indoor</b> (depth 4, reflection+refraction, 0.25 m). A preset changes both the path settings and the
+    radio-map grid together, and does not touch the backend/TX/RX selection. If you change a knob by hand it
+    automatically switches to <b>Custom</b>. A preset is only a starting point, not the right answer, so if you have
+    measurements, reduce the residual with material calibration.</p>
+
+    <p><b>Stored configs.</b> A project can store several simulation configs; the Sample Demo has <b>Default 28 GHz</b>
+    (<code>default</code>, the one a project opens with) and <b>Sensing demo (3.5 GHz)</b> (<code>sensing_fr1</code>). They are listed at the
+    top of the <b>Preset</b> dropdown, under <em>Stored configs</em>. Picking one loads it unchanged into the Paths and Radio
+    map settings, and every solve after that runs with it and tags its result with the config's id (the line below
+    the dropdown reads <em>Results tagged <code>sensing_fr1</code></em>). Editing a knob switches the dropdown to <b>Custom</b> as above
+    and adds <em>(edited)</em> to that line; the id stays. With <code>sensing_fr1</code> active, the button at the bottom of the panel
+    reads <b>Save to stored config "Sensing demo (3.5 GHz)"</b> and writes your edits back into that config; with the
+    first config active it is <b>Save as project default</b>, as before.</p>
+
+    <h2 id="4-radio-map-sinr-region-refinement-and-the-mesh-radio-map">4. Radio map: SINR, region refinement and the mesh radio map</h2>
+
+    <p><b>Multi-TX SINR·serving-cell map.</b> If there are multiple TX in the scene, set <b>Metric</b> to
+    <b>SINR (multi-TX)</b> (<code>sinr_db</code>) to draw a true-SINR (<code>S/(I+N)</code>) map that reflects co-channel interference. In this case the result also
+    carries the <b>serving TX</b> of each cell (the strongest TX at that cell) (<code>serving_tx</code>), so you can
+    color-distinguish which cell is served by which base station (in a single-TX scene, SINR falls back to SNR).</p>
+
+    <p><b>Region refinement.</b> If you want to look at just a region of interest more finely, you don't need to
+    re-solve the whole map — specify that region's center/size (<code>center_xy</code>/<code>size_xy</code>) and recompute with a
+    smaller <b>Cell size</b>. Cells that weren't computed are left blank rather than fabricating a value.</p>
+
+    <p><b>Mesh radio map (surface coverage).</b> To paint coverage <b>onto actual wall/floor/road surfaces</b> instead
+    of a horizontal plane, select the target prims, open the <b>Mesh radio map</b> section of the
+    <b>Results</b> panel and press <b>Run mesh radio map</b>
+    (<code>POST /api/projects/{id}/simulate/mesh-radio-map</code>). It places a probe receiver at each triangle's center,
+    lifted slightly along the face normal, and solves; if the triangles exceed the budget (<code>max_triangles</code>,
+    default 2000) it samples one every k. The 3D view drapes the color directly over the facades/floors, so
+    you can spot coverage blind spots right on the surface.</p>
+
+    <h2 id="6-channel-analysis-live-parameters-and-theory">6. Channel analysis: live parameters and theory</h2>
+
+    <h3 id="live-parameters--adjust-parameters-instantly--auto-re-analysis">Live parameters — adjust parameters instantly → auto re-analysis</h3>
+
+    <p>In the <b>Live parameters</b> block of the Channel analysis panel, you can directly adjust the following
+    values via sliders/inputs: <b>Frequency (GHz)</b>, <b>Bandwidth (MHz)</b>, <b>TX power (dBm)</b>,
+    <b>Noise figure (dB)</b>, <b>SCS (kHz)</b> (subcarrier spacing; 15=LTE, 30=5G FR1 default,
+    60/120 also selectable). When you change a value, <b>if the current TX↔RX pair is already analyzed,
+    it re-analyzes automatically</b> (debounced), and the Link budget and metrics refresh immediately. Next to
+    SCS, the <b>N_RB</b> (number of resource blocks = ⌊BW/(12·SCS)⌋) at the current bandwidth is also shown.
+    The <b>Reset to config</b> button restores these values to the current solver settings and TX device values.</p>
+
+    <h3 id="3gpp-measurement-metrics-one-line-summary">3GPP measurement metrics (one-line summary)</h3>
+
+    <p>Along with RSS·SNR·SINR·path loss, the Link budget shows 3GPP TS 38.215 style measurement quantities:</p>
+
+    <ul>
+      <li><b>RSRP</b> (Reference Signal Received Power): average received power per resource element (RE) =
+        <code>RSS − 10log10(N_sc)</code>. The wideband RSS distributed evenly over the occupied subcarriers.</li>
+      <li><b>RSSI</b> (Received Signal Strength Indicator): total in-band received power = signal+interference+noise
+        linear sum (in a multi-TX scene it also includes interference power).</li>
+      <li><b>RSRQ</b> (Reference Signal Received Quality): link quality = <code>N_RB·RSRP/RSSI</code>;
+        the signal-dominated upper bound ignoring interference/noise is <code>10log10(1/12) = −10.79 dB</code> (with interference, below that).</li>
+    </ul>
+
+    <h3 id="multi-tx-co-channel-interference-sinr">Multi-TX co-channel interference (SINR)</h3>
+
+    <p>If there are multiple TX in the scene, it takes <b>the sum of the ray-traced received power that every TX
+    other than the serving TX creates at the RX</b> as co-channel interference <code>I</code>. In this case the Link budget's
+    <b>SINR = S/(I+N)</b> becomes lower than the noise-only SNR, the <b>interference power</b> and the
+    <b>number of interferers (num_interferers)</b> are also shown, and RSSI·RSRQ·Shannon capacity all reflect this
+    interference. If there is no interfering TX, it falls back to <code>SINR = SNR</code>. It assumes a
+    <b>full-buffer worst case</b> where all interfering TX transmit simultaneously on the same resources
+    (no scheduler/partial-load model), and the serving cell can be changed by TX selection.</p>
+
+    <h3 id="exporting-figures-for-papers">Exporting figures for papers</h3>
+
+    <ul>
+      <li>All figures render in a <b>white background · Times New Roman (serif) paper style</b>.</li>
+      <li>Each chart frame has built-in <b>PNG / SVG / CSV export</b> buttons, so you can save the figure directly
+        as a bitmap/vector or extract the raw data as CSV.</li>
+      <li>There is also an <b>Export all (CSV)</b> button that gets the entire KPI table as a <code>metric,value,unit</code> CSV.</li>
+    </ul>
+
+    <h3 id="viewport-export-buttons--snapshot-vs-render">Viewport export buttons — Snapshot vs Render</h3>
+
+    <p>The camera and film buttons at the top left of the viewport save scene images:</p>
+
+    <ul>
+      <li><b>Snapshot</b> (camera icon) — <b>save PNG as you see it (WYSIWYG).</b> Exports the current screen (including rays·markers·overlays)
+        at the full canvas resolution. Suitable for paper/slide snapshots.</li>
+      <li><b>Render</b> (film icon) — <b>Mitsuba offline render.</b> Renders (slowly, but) a physically shaded image separately via
+        physically based path tracing. Note that this is not the real-time view you see on screen but an
+        offline render result.</li>
+    </ul>
+
+    <h2 id="8-actors--scenario-the-scenario-playback-card">8. Actors + scenario: the Scenario playback card</h2>
+
+    <p>The tutorial runs a scenario from the <b>Motion</b> card. In Advanced, the classic
+    <b>Scenario playback</b> card below it adds the <b>Receiver motion</b> choice and the
+    <b>Sensing (ISAC)</b> form (<a href="sensing_quickstart.html">Sensing in 10 minutes</a>):</p>
+
+    <ol>
+      <li>In <b>Results</b> mode, open the <b>Scenario playback</b> panel (a dock card that starts collapsed:
+        click <b>▸</b> in its header).</li>
+      <li>Set <b>Num frames</b> (e.g. 20) and <b>dt</b> (s). Every frame traces its own rays. A receiver that
+        has its own route walks it on the same clock (give <code>rx_001</code> one in its inspector's <b>Route</b>
+        section: <a href="trajectory_uav.html">trajectory_uav.md §2</a>); when a route
+        lasts longer than the scenario, the panel offers <b>Fit to routes</b>. Once you have run a UE
+        trajectory (section 9), a <b>Receiver motion</b> select also appears here: keep <b>Scene routes
+        and actors (default)</b>, or pick <em>Override with trajectory …</em> to replay that run instead.</li>
+      <li>Press <b>Simulate scenario</b>.</li>
+      <li>With the playback transport (▶ / ⏸, frame slider, ⟳ loop, speed 0.5×–4×), play the timeline
+        and check the per-frame <b>Link metrics</b> (RSS / SINR / number of paths). The banner at the
+        top left of the viewport reads <code>Scenario · frame 5 / 20 · t = 0.40 s</code>; while it shows, the
+        devices stand at their frame poses and have no move gizmo. <b>Back to scene</b> puts them back
+        at their saved positions.</li>
+    </ol>
+
+    <h2 id="9-trajectory-live-rays-the-ue-trajectory-card">9. Trajectory live rays: the UE trajectory card</h2>
+
+    <p>The tutorial runs a trajectory from the <b>Motion</b> card, with the UE trajectory
+    card's defaults. In Advanced, the <b>UE trajectory</b> card also runs a straight line
+    that is not saved, sets the point count and follows the terrain
+    (<a href="trajectory_uav.html">trajectory_uav.md</a> §3 explains every field):</p>
+
+    <ol>
+      <li>In the <b>UE trajectory</b> panel of <b>Results</b> mode (a dock card that starts collapsed: click
+        <b>▸</b> in its header), keep <b>Run:</b> at <b>Straight line start → end (not saved)</b> (the only
+        choice while no receiver has a route; it moves <code>rx_001</code>, the first receiver, for this run
+        only) and set the movement segment (<b>Start</b> / <b>End</b>), <b>Num points</b> and <b>dt</b>.
+        You can enter start/end directly as numbers, or press
+        <b>⌖ Pick start → end in viewport</b> to specify them by <b>clicking two points in the viewport</b> —
+        the first click becomes start, the second becomes end, and you can plot the path while looking
+        at the scene geometry as if drawing it.</li>
+      <li>While picking, a <b>dashed preview line</b> connecting start→end is drawn in the viewport
+        so you can visually confirm the actual movement segment.</li>
+      <li>(Optional) Turning on the <b>Follow terrain</b> checkbox snaps each waypoint's z to the terrain
+        surface below it and then raises it by the height offset — use it to keep the RX height constant
+        on sloped outdoor terrain (turn it off for indoor scenes).</li>
+    </ol>
+
+    <p>(Optional) Turning on <b>Live sync</b> in the <b>Live &amp; AI</b> section (collapsed, at the bottom of the
+    <b>Simulation</b> panel) polls the scene every 2 seconds and reflects the device/actor positions in
+    the viewer.</p>
+
+    <h2 id="related-docs">Related docs</h2>
+
+    <ul>
+      <li><a href="https://github.com/jaewoo4200/SEAM/blob/master/TUTORIAL.md">../../TUTORIAL.md</a>: the 15-minute tutorial these sections extend</li>
+      <li><a href="simulation.html">simulation.md</a>: paths, radio maps, beamforming and channel analysis in depth</li>
+      <li><a href="materials_and_ai.html">materials_and_ai.md</a>: RF materials, validation and AI Assist</li>
+      <li><a href="trajectory_uav.html">trajectory_uav.md</a>: receiver routes, the UE trajectory card and UAV actors</li>
+      <li><a href="sensing_quickstart.html">sensing_quickstart.md</a>: a first sensing run</li>
+    </ul>
+
+    <div class="pn">
+      <a href="playback_dashboard.html"><span class="lbl">Previous</span>Multimodal playback: measured reality vs. digital twin</a>
+      <span></span>
+    </div>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap fineprint">
+    SEAM Studio · Apache License 2.0 · <a href="https://github.com/jaewoo4200/SEAM">github.com/jaewoo4200/SEAM</a> · <a href="../../ko/guides/going_further.html">한국어 가이드</a><br>
+    Developed by <b>Jaewoo Lee (이재우)</b> · Wireless Systems Laboratory (WSL), Hanyang University · BEYOND-G Global Innovation Center
+  </div>
+</footer>
+
+<script>(function(){
+  var root=document.documentElement, sw=document.querySelector('.theme-sw');
+  if(!sw)return;
+  function cur(){return localStorage.getItem('seam-theme')||'auto';}
+  function paint(m){sw.querySelectorAll('button').forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.theme===m));});}
+  function apply(m){
+    if(m==='auto'){root.removeAttribute('data-theme');try{localStorage.removeItem('seam-theme');}catch(e){}}
+    else{root.setAttribute('data-theme',m);try{localStorage.setItem('seam-theme',m);}catch(e){}}
+    paint(m);}
+  sw.addEventListener('click',function(e){var b=e.target.closest('button');if(b)apply(b.dataset.theme);});
+  paint(cur());
+})();</script>
+</body>
+</html>
