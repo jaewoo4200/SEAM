@@ -75,6 +75,7 @@ export function PanelCard({ def }: { def: PanelDef }) {
           className="dock-card-collapse"
           aria-expanded={!collapsed}
           aria-label={`${collapsed ? "Expand" : "Collapse"} ${def.title}`}
+          data-seam-target={`dock:${def.id}`}
           onClick={() => setPanelCollapsed(def.id, !collapsed)}
           title={collapsed ? "Expand" : "Collapse"}
         >
@@ -197,7 +198,7 @@ function FloatingWindow({ def }: { def: PanelDef }) {
       style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex }}
       onPointerDown={() => raisePanel(def.id)}
     >
-      <div className="fw-title" onPointerDown={begin("move")}>
+      <div className="fw-title" data-seam-target={`dock:${def.id}`} onPointerDown={begin("move")}>
         <span>{def.title}</span>
         <span className="fw-actions">
           <button title="Dock to left sidebar" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPanelDock(def.id, "left")}>

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 import { stubResponses } from "./storeNodeGlobals";
 import { useAppStore } from "../store/appStore";
-import { FIRST_RUN_STEPS, liveTicks } from "../firstRunSteps";
+import { FIRST_RUN_STEPS, liveTicks, planTab, showMePlan } from "../firstRunSteps";
 import type { LiveTickState } from "../firstRunSteps";
 import { FIRST_RUN_KEY, FIRST_RUN_STEP_IDS, decideFirstRun } from "../uiPrefs";
 import type { FirstRunState } from "../uiPrefs";
@@ -223,4 +223,74 @@ test("a user-confirmed material assignment ticks material", async () => {
   });
   assert.equal(state().error, null);
   assert.ok(state().firstRun.done.includes("material"));
+});
+
+// ------------------------------------------------------------- Show me
+
+test("showMePlan for paths opens solver:Paths on Links", () => {
+  assert.deepEqual(showMePlan("paths", "basic", "coverage", false), {
+    mode: "results",
+    tab: "links",
+    openSection: "solver:Paths",
+    target: "solver:Paths",
+  });
+  assert.deepEqual(showMePlan("radio", "basic", "links", false), {
+    mode: "results",
+    tab: "coverage",
+    openSection: "solver:Radio map",
+    target: "solver:Radio map",
+  });
+});
+
+test("planTab keeps All when the user is on All", () => {
+  assert.equal(planTab("all", "links", "basic"), "all");
+  assert.equal(planTab("all", "coverage", "advanced"), "all");
+  assert.equal(planTab("data", "links", "basic"), "links", "unlike a solve, Show me leaves Data");
+  assert.equal(planTab("links", "sensing", "basic"), "links", "a tab the level lacks keeps the current tab");
+  assert.equal(showMePlan("paths", "advanced", "all", false).tab, "all");
+});
+
+test("showMePlan for the other steps: mode, panel and target", () => {
+  assert.deepEqual(showMePlan("select", "basic", "links", false), { mode: "visual", target: "viewer" });
+  assert.deepEqual(showMePlan("material", "basic", "links", false), { mode: "rf", target: "rf:library" });
+  assert.deepEqual(showMePlan("channel", "basic", "motion", false), {
+    mode: "results",
+    tab: "links",
+    expandPanel: "channel",
+    openSection: "channel:Channel analysis",
+    target: "channel:Channel analysis",
+  });
+  assert.deepEqual(showMePlan("import", "advanced", "all", false), { importOpen: true, target: "toolbar:import" });
+});
+
+test("showMePlan for motion targets the route row when no RX has a route", () => {
+  const plan = showMePlan("motion", "basic", "links", false);
+  assert.equal(plan.mode, "results");
+  assert.equal(plan.tab, "motion");
+  assert.equal(plan.target, "motion-card:route");
+  assert.equal(showMePlan("motion", "basic", "links", true).target, "motion-card");
+  assert.equal(showMePlan("motion", "advanced", "coverage", true).target, "motion-card");
+  // Until the Motion card exists (stage 6), Show me lands on the Scenario
+  // playback card instead of on nothing.
+  assert.deepEqual(plan.fallback, { target: "dock:scenario", expandPanel: "scenario" });
+});
+
+test("showMePlan for motion in Advanced on All targets dock:scenario", () => {
+  assert.deepEqual(showMePlan("motion", "advanced", "all", true), {
+    mode: "results",
+    tab: "all",
+    expandPanel: "scenario",
+    target: "dock:scenario",
+  });
+  assert.equal(showMePlan("motion", "basic", "all", false).target, "motion-card:route", "Basic on All shows the Motion card");
+});
+
+test("every step has a Show me plan with a target", () => {
+  for (const s of FIRST_RUN_STEPS) {
+    for (const level of ["basic", "advanced"] as const) {
+      for (const tab of ["links", "all"] as const) {
+        assert.ok(showMePlan(s.id, level, tab, false).target.length > 0, `${s.id} ${level} ${tab}`);
+      }
+    }
+  }
 });

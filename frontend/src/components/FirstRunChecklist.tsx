@@ -11,10 +11,16 @@
 
 import type { CSSProperties } from "react";
 import { useAppStore } from "../store/appStore";
-import { FIRST_RUN_STEPS } from "../firstRunSteps";
+import { FIRST_RUN_STEPS, showMePlan } from "../firstRunSteps";
 import type { FirstRunStep } from "../firstRunSteps";
+import { routedReceivers } from "../utils/motionPanels";
+import { focusTarget } from "../utils/focusAfter";
+import { runShowMe } from "../utils/showMe";
 
 const GUIDES_URL = "https://jaewoo4200.github.io/SEAM/en/guides/index.html";
+
+/** Where focus goes when × unmounts the card (blueprint 1.5). */
+const HELP_SELECTOR = '[data-seam-target="toolbar:help"]';
 
 /** Undo the global button chrome for the header's glyph buttons. */
 const GLYPH_BUTTON: CSSProperties = {
@@ -58,7 +64,10 @@ export default function FirstRunChecklist() {
           aria-label="Close Getting started"
           title="Close (reopen it with ? in the toolbar)"
           style={{ ...GLYPH_BUTTON, marginLeft: "auto" }}
-          onClick={() => setDismissed(true)}
+          onClick={() => {
+            focusTarget(HELP_SELECTOR);
+            setDismissed(true);
+          }}
         >
           ×
         </button>
@@ -97,8 +106,18 @@ function StepItem({ step, done, first }: { step: FirstRunStep; done: boolean; fi
     <li className={done ? "done" : undefined}>
       <span aria-hidden="true">{done ? "✓" : "○"}</span>{" "}
       <span className="gs-title">{step.title}</span>
-      {done && <span className="sr-only"> (done)</span>}
+      {done && <span className="sr-only"> (done)</span>}{" "}
+      <button type="button" aria-label={`Show me: ${step.title}`} onClick={() => showMe(step)}>
+        Show me
+      </button>
       {first && <p className="gs-hint">{step.hint}</p>}
     </li>
   );
+}
+
+/** Read the store at click time: the plan depends on the level, the current
+ *  Results tab and whether a receiver already has a route. */
+function showMe(step: FirstRunStep): void {
+  const { uiLevel, resultsTab, scene } = useAppStore.getState();
+  runShowMe(showMePlan(step.id, uiLevel, resultsTab, routedReceivers(scene).length > 0));
 }

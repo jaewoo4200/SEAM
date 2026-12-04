@@ -433,7 +433,7 @@ export default function RFMaterialPanel() {
 
   return (
     <div className="panel">
-      <h3 className="panel-title">RF material library</h3>
+      <h3 className="panel-title" data-seam-target="rf:library">RF material library</h3>
       <div className="panel-actions">
         <button
           onClick={() => void exportLibrary()}

@@ -4,7 +4,7 @@ import { useAppStore } from "../store/appStore";
 import type { Mode } from "../store/appStore";
 import { api, ApiError } from "../api/client";
 import { PANEL_REGISTRY } from "./PanelHost";
-import LevelSwitch from "./LevelSwitch";
+import LevelSwitch, { HelpButton } from "./LevelSwitch";
 import ActionsMenu from "./ActionsMenu";
 import type { ActionItem } from "./ActionsMenu";
 import { ACTION_META } from "../utils/actionItems";
@@ -296,6 +296,7 @@ export default function Toolbar() {
       </button>
 
       <span className="toolbar-actions">
+        <HelpButton />
         <ActionsMenu disabled={disabled} items={actionItems} />
         <button
           className="primary"
@@ -1347,6 +1348,7 @@ function ImportSceneButton({
     <span className="import-scene" ref={wrapRef}>
       <button
         className="import-trigger"
+        data-seam-target="toolbar:import"
         disabled={disabled}
         title="Import a Mitsuba/Sionna scene XML as a new project"
         onClick={() => {

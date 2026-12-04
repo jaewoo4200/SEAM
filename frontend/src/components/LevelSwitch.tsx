@@ -35,3 +35,21 @@ export default function LevelSwitch() {
     </span>
   );
 }
+
+/** The toolbar's ? button (stage 4): reopens and expands the Getting started
+ *  checklist. Also the focus target when the checklist's × closes it. */
+export function HelpButton() {
+  const setFirstRunDismissed = useAppStore((s) => s.setFirstRunDismissed);
+  return (
+    <button
+      type="button"
+      className="toolbar-help"
+      data-seam-target="toolbar:help"
+      aria-label="Getting started"
+      title="Show the Getting started checklist"
+      onClick={() => setFirstRunDismissed(false)}
+    >
+      ?
+    </button>
+  );
+}

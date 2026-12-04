@@ -302,7 +302,7 @@ test("Accuracy buttons carry aria-pressed", () => {
 test("ChannelPanel section carets carry aria-expanded", () => {
   resultsState("advanced");
   // All four sections start closed (rename 5: the attribute is new, the text is not).
-  assert.equal(markup(ChannelPanel, {}).match(/<button class="solver-caret" aria-expanded="false">/g)?.length, 4);
+  assert.equal(markup(ChannelPanel, {}).match(/<button class="solver-caret" aria-expanded="false"[^>]*>/g)?.length, 4);
 });
 
 test("the Backend select explains auto and mock in its title", () => {

@@ -3435,6 +3435,7 @@ export default function Viewer3D() {
       // Delete may act only while the viewport (or the scene tree) has the
       // focus: see utils/sceneShortcuts.ts.
       data-delete-scope="viewport"
+      data-seam-target="viewer"
       tabIndex={-1}
       onPointerDownCapture={focusDeleteScope}
     >

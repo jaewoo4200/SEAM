@@ -13,7 +13,18 @@ import type { AppState } from "../store/appStore";
 import FirstRunChecklist from "../components/FirstRunChecklist";
 import { FIRST_RUN_STEPS } from "../firstRunSteps";
 import type { FirstRunStepId } from "../uiPrefs";
+import { HelpButton } from "../components/LevelSwitch";
+import ChannelPanel from "../components/ChannelPanel";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { markup } from "./renderMarkup";
+
+const SRC = process.env.npm_package_json
+  ? resolve(dirname(process.env.npm_package_json), "src")
+  : resolve(dirname(fileURLToPath(import.meta.url)), "../../../src");
+
+const source = (...parts: string[]) => readFileSync(join(SRC, ...parts), "utf8");
 
 function serveState(partial: Partial<AppState>): void {
   Object.assign(useAppStore.getInitialState(), partial);
@@ -86,4 +97,54 @@ test("RF mode renders the compact view", () => {
 test("dismissed renders nothing", () => {
   serveState({ mode: "visual", firstRun: { v: 1, dismissed: true, collapsed: false, done: [] } });
   assert.equal(markup(FirstRunChecklist, {}), "");
+});
+
+// ------------------------------------------------- Show me and the ? button
+
+test("each step has a Show me button named after it", () => {
+  const html = card(["select"]);
+  assert.equal(html.match(/>Show me<\/button>/g)?.length, 7);
+  for (const s of FIRST_RUN_STEPS) {
+    assert.ok(html.includes(`<button type="button" aria-label="Show me: ${s.title}">Show me</button>`), s.title);
+  }
+});
+
+test("the ? button reopens the checklist and is its focus target", () => {
+  const html = markup(HelpButton, {});
+  assert.equal(
+    html,
+    '<button type="button" class="toolbar-help" data-seam-target="toolbar:help" aria-label="Getting started" title="Show the Getting started checklist">?</button>',
+  );
+});
+
+test("the toolbar mounts the ? button first in its actions group and marks Import", () => {
+  const toolbar = source("components", "Toolbar.tsx");
+  assert.match(toolbar, /<span className="toolbar-actions">\s*<HelpButton \/>\s*<ActionsMenu /);
+  assert.match(toolbar, /className="import-trigger"\s*data-seam-target="toolbar:import"/);
+});
+
+test("Show me targets exist in the files the plan names", () => {
+  assert.match(source("components", "Viewer3D.tsx"), /data-seam-target="viewer"/);
+  assert.match(source("components", "RFMaterialPanel.tsx"), /<h3 className="panel-title" data-seam-target="rf:library">RF material library<\/h3>/);
+  const host = source("components", "PanelHost.tsx");
+  assert.equal(host.match(/data-seam-target=\{`dock:\$\{def\.id\}`\}/g)?.length, 2, "docked header and float title");
+});
+
+test("Channel analysis carries its target; only that section listens to Show me", () => {
+  serveState({ mode: "results", uiLevel: "advanced", resultsTab: "all" });
+  const html = markup(ChannelPanel, {});
+  assert.match(html, /<button class="solver-caret" aria-expanded="false" data-seam-target="channel:Channel analysis">/);
+  const channel = source("components", "ChannelPanel.tsx");
+  assert.equal(channel.match(/onOpenRequest\(/g)?.length, 1);
+  assert.match(
+    channel,
+    /useEffect\(\(\) => onOpenRequest\("channel:Channel analysis", \(\) => setOpen\(true\)\), \[\]\);/,
+  );
+  assert.equal(channel.match(/const \[open, setOpen\] = useState\(false\);/g)?.length, 4, "every section keeps its local state");
+});
+
+test("the close button moves focus to the ? button before it dismisses", () => {
+  const src = source("components", "FirstRunChecklist.tsx");
+  assert.match(src, /focusTarget\(HELP_SELECTOR\);\s*setDismissed\(true\);/);
+  assert.match(src, /const HELP_SELECTOR = '\[data-seam-target="toolbar:help"\]';/);
 });

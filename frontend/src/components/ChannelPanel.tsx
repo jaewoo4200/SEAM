@@ -13,6 +13,7 @@ import { LineChart } from "../charts";
 import { StaleChip } from "./ResultExplorer";
 import { PATH_COLORS } from "./common";
 import { Advanced, AdvancedChip, AdvancedLine } from "./Advanced";
+import { onOpenRequest } from "../utils/sectionOpenMemory";
 import type { Series } from "../charts";
 import type {
   CirTap,
@@ -52,7 +53,7 @@ function Section({
   return (
     <div className="solver-section">
       <div className="solver-section-head">
-        <button className="solver-caret" aria-expanded={open} onClick={onToggle}>
+        <button className="solver-caret" aria-expanded={open} data-seam-target={`channel:${title}`} onClick={onToggle}>
           <span className="caret">{open ? "▾" : "▸"}</span>
           {title}
         </button>
@@ -1005,6 +1006,9 @@ export default function ChannelPanel() {
   const updateDevice = useAppStore((s) => s.updateDevice);
 
   const [open, setOpen] = useState(false);
+  // The checklist's Show me opens this section (only this one listens); the
+  // flag stays local, so a project switch still closes it as in v0.1.19.
+  useEffect(() => onOpenRequest("channel:Channel analysis", () => setOpen(true)), []);
   const txs = useMemo(() => scene?.devices.filter((d) => d.kind === "tx") ?? [], [scene]);
   const rxs = useMemo(() => scene?.devices.filter((d) => d.kind === "rx") ?? [], [scene]);
 
