@@ -201,6 +201,17 @@ test("a scenario run with no routed receiver does not tick motion; a run with a 
   assert.ok(stored()?.done.includes("motion"));
 });
 
+test("a scenario run ticks motion when the receiver rides an actor with a trajectory", async () => {
+  arrange(scene([dev("tx_001"), dev("rx_001")], [car(["rx_001"])]));
+  await state().simulateScenario({ num_frames: 4, dt_s: 0.1, include_paths: true });
+  assert.equal(state().error, null);
+  assert.ok(state().firstRun.done.includes("motion"), "the car carried the receiver");
+
+  arrange(scene([dev("tx_001"), dev("rx_001")], [car(["tx_001"])]));
+  await state().simulateScenario({ num_frames: 4, dt_s: 0.1, include_paths: true });
+  assert.equal(state().firstRun.done.includes("motion"), false, "the car carried only the transmitter");
+});
+
 test("a failed scenario run does not tick motion", async () => {
   arrange(scene([dev("tx_001"), dev("rx_001", true)]));
   stubResponses([]);

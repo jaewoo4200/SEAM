@@ -13,6 +13,8 @@ import type { AppState, Mode } from "./store/appStore";
 import type { PanelId } from "./panelLayout";
 import { tabForTarget } from "./resultsTabs";
 import type { TaskTab } from "./resultsTabs";
+import { routedReceivers } from "./utils/motionPanels";
+import type { Scene } from "./types/api";
 
 export type { FirstRunStepId };
 
@@ -63,6 +65,17 @@ export function liveTicks(s: LiveTickState): FirstRunStepId[] {
   if (s.radioMap !== null) out.push("radio");
   if (s.channelResult !== null) out.push("channel");
   return out;
+}
+
+/** Whether a scenario run on `scene` moves a receiver, which ticks the
+ *  motion step: a receiver with its own route, or one attached to an actor
+ *  with a trajectory (a scenario moves attached devices with their actor).
+ *  Moving only the car, or a car that carries only a TX, does not count. */
+export function scenarioMovesReceiver(scene: Scene | null): boolean {
+  if (!scene) return false;
+  if (routedReceivers(scene).length > 0) return true;
+  const receivers = new Set(scene.devices.filter((d) => d.kind === "rx").map((d) => d.id));
+  return scene.actors.some((a) => a.trajectory !== null && a.attached_device_ids.some((id) => receivers.has(id)));
 }
 
 /** A second target for when the first is not on screen: the Motion card

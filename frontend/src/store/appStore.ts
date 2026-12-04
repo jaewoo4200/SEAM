@@ -104,8 +104,7 @@ import { clampRect, clearPanelLayout, loadPanelLayout, savePanelLayout } from ".
 import type { DockTarget, FloatRect, PanelLayout } from "../panelLayout";
 import { FIRST_RUN_STEP_IDS, loadUiPrefs, saveFirstRun, saveResultsTab, saveUiLevel, tabsForLevel } from "../uiPrefs";
 import type { FirstRunState, FirstRunStepId, ResultsTab, UiLevel } from "../uiPrefs";
-import { liveTicks } from "../firstRunSteps";
-import { routedReceivers } from "../utils/motionPanels";
+import { liveTicks, scenarioMovesReceiver } from "../firstRunSteps";
 import { tabAfterSolve, tabForDockedCard } from "../resultsTabs";
 import type { ResultKindForTab } from "../resultsTabs";
 
@@ -4522,8 +4521,9 @@ export const useAppStore = create<AppState>()((set, get) => {
       await run(sensing ? "Simulating scenario with sensing…" : "Simulating scenario…", async () => {
         await pendingSceneSaves;
         // Read before the POST: the run moves a receiver only when the scene
-        // it runs on has a routed RX (moving only the car does not count).
-        const movesReceiver = routedReceivers(get().scene).length > 0;
+        // it runs on has a routed RX or an RX riding an actor with a
+        // trajectory (moving only the car does not count).
+        const movesReceiver = scenarioMovesReceiver(get().scene);
         const result = await api.simulateScenario(pid, {
           config: get().pathsConfig,
           num_frames,
