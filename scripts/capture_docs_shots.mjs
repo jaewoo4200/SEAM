@@ -18,7 +18,12 @@
 // project named by --shot-project (a copy of ftc_drone_textured, the "FTC
 // Drone (textured)" project with tx_001, rx_001 and the UAV uav_001) and are
 // skipped with a warning if it does not exist; 15_osm_import needs
-// osm_test_hyu. Solves persist results into whatever projects are used — run
+// osm_test_hyu. 17_rx_route and 18_rx_route_playback give rx_001 of the
+// Sample Demo the walkthrough route of trajectory_uav.md, run it from the UE
+// trajectory panel (Scene routes) and remove the route again afterwards; seed
+// a fresh Sample Demo so the other shots show no Undo history. Every viewport
+// shot shows the viewport owner banner (Scene, RX route playback, Trajectory
+// playback). Solves persist results into whatever projects are used — run
 // the backend on a scratch project root (SEAM_PROJECT_ROOTS) with copies, not
 // real projects.
 
@@ -138,7 +143,94 @@ async function autoFrame(page, { az = 0.8, el = 0.45, pad = 1.15 } = {}) {
   await sleep(600);
 }
 
+/** Point the camera at a world-space target from `dist` metres along an
+ *  azimuth/elevation ray (Z-up), for shots that show one part of the scene. */
+async function frameAt(page, { target, dist, az = 0.8, el = 0.45 }) {
+  await page.evaluate(
+    ({ target, dist, az, el }) => {
+      const cam = window.__stwCamera;
+      const ctrl = window.__stwControls;
+      const [cx, cy, cz] = target;
+      ctrl.target.set(cx, cy, cz);
+      cam.position.set(
+        cx + Math.cos(az) * Math.cos(el) * dist,
+        cy + Math.sin(az) * Math.cos(el) * dist,
+        cz + Math.sin(el) * dist,
+      );
+      ctrl.update();
+    },
+    { target, dist, az, el },
+  );
+  await sleep(600);
+}
+
 const store = (page, code, arg) => page.evaluate(code, arg);
+
+// The receiver route of the Sample Demo walkthrough (trajectory_uav.md §2):
+// rx_001 stands on the road at (10, 0, 1.5); one point about 15 m east gives
+// a 2-point route, paced like a new route of the GUI (1.5 m/s, once).
+const DEMO_ROUTE_RX = "rx_001";
+const DEMO_ROUTE = {
+  waypoints: [
+    [10, 0, 1.5],
+    [25, 0, 1.5],
+  ],
+  dt_s: 1,
+  speed_m_s: 1.5,
+  mode: "once",
+};
+
+/** Give rx_001 the walkthrough route (one scene save, as Finish does) and
+ *  wait until the scene the store holds carries it. */
+async function ensureDemoRoute(page) {
+  await store(
+    page,
+    async ({ id, route }) => {
+      const st = window.__stwStore.getState();
+      const d = st.scene.devices.find((x) => x.id === id);
+      const same = d?.route && JSON.stringify(d.route.waypoints) === JSON.stringify(route.waypoints);
+      if (!same) await st.setDeviceRoute(id, route);
+    },
+    { id: DEMO_ROUTE_RX, route: DEMO_ROUTE },
+  );
+  await page.waitForFunction(
+    (id) => Boolean(window.__stwStore.getState().scene?.devices.find((x) => x.id === id)?.route),
+    { timeout: 30_000 },
+    DEMO_ROUTE_RX,
+  );
+}
+
+/** Remove the walkthrough route again so later shots and reruns see the
+ *  Sample Demo as seeded. */
+async function removeDemoRoute(page) {
+  await store(
+    page,
+    async (id) => {
+      const st = window.__stwStore.getState();
+      st.backToScene();
+      if (st.scene?.devices.find((x) => x.id === id)?.route) await st.setDeviceRoute(id, null);
+      window.__stwStore.getState().dismissNotice?.();
+    },
+    DEMO_ROUTE_RX,
+  );
+}
+
+/** Scroll an inspector section (a Collapsible header button whose title
+ *  starts with `title`) to the top of its panel, opening it if closed. */
+async function scrollToInspectorSection(page, title) {
+  const found = await page.evaluate((t) => {
+    const btn = [...document.querySelectorAll("button[aria-expanded]")].find((b) =>
+      (b.textContent ?? "").replace(/[▸▾]/g, "").trim().startsWith(t),
+    );
+    if (!btn) return false;
+    if (btn.getAttribute("aria-expanded") !== "true") btn.click();
+    btn.scrollIntoView({ block: "start" });
+    return true;
+  }, title);
+  if (!found) console.warn(`  [scrollToInspectorSection] no section titled "${title}"`);
+  await sleep(300);
+  return found;
+}
 
 /** Clear lingering toasts so they don't pollute the shot. An error toast is
  *  always cleared and logged (it usually means the shot is wrong); the notice
@@ -546,6 +638,82 @@ const SHOTS = [
     async after(page) {
       await page.keyboard.press("Escape");
       await sleep(300);
+    },
+  },
+  // ---- sample_demo: receiver route (trajectory_uav.md §2) --------------------
+  // Last, so the route edits (and the Undo button their history brings) stay
+  // out of the other Sample Demo shots.
+  {
+    name: "17_rx_route",
+    async run(page) {
+      await openProject(page, "sample_demo");
+      await store(page, () => {
+        const st = window.__stwStore.getState();
+        st.setMode("visual");
+        st.backToScene();
+        // Rays of the earlier solves would hide the dashed route.
+        window.__stwStore.setState({ showPaths: false, showRadioMap: false, showBeamforming: false });
+      });
+      await ensureDemoRoute(page);
+      // Selecting the receiver shows its card with the Route section (open by
+      // default); the viewport draws the route dashed in the receiver's color.
+      await store(page, (id) => window.__stwStore.getState().selectDevice(id), DEMO_ROUTE_RX);
+      await sleep(1200); // POV inset first frames
+      await scrollToInspectorSection(page, "Route");
+      await frameAt(page, { target: [17.5, 0, 1.5], dist: 120, az: -1.75, el: 0.75 });
+      await freezeMainCanvas(page); // POV inset mounted → hand-render the main pass
+    },
+    async after(page) {
+      await unfreezeMainCanvas(page);
+    },
+  },
+  {
+    name: "18_rx_route_playback",
+    async run(page) {
+      await openProject(page, "sample_demo");
+      await ensureDemoRoute(page);
+      await store(page, () => {
+        const st = window.__stwStore.getState();
+        st.clearSelection();
+        st.setMode("results");
+        // Float the UE trajectory card over the right side so its Run: select,
+        // the scene-route row and the playback strip are in the shot.
+        st.setPanelDock("trajectory", "float");
+        st.setPanelFloatRect("trajectory", { x: 1000, y: 90, w: 590, h: 880 });
+        st.raisePanel("trajectory");
+      });
+      await expandPanel(page, "trajectory");
+      await sleep(800);
+      // The panel's own button: Run: defaults to "Scene routes (1 receiver)"
+      // while a receiver has a route, so this solves along rx_001's route.
+      const clicked = await page.evaluate(() => {
+        const btn = [...document.querySelectorAll("button")].find((b) =>
+          (b.textContent ?? "").trim().startsWith("Simulate trajectory"),
+        );
+        if (!btn || btn.disabled) return false;
+        btn.click();
+        return true;
+      });
+      if (!clicked) throw new Error("Simulate trajectory button not found or disabled");
+      await page.waitForFunction(
+        (id) => {
+          const st = window.__stwStore.getState();
+          return !st.busy && (st.trajectory?.samples ?? []).some((s) => (s.ue_id ?? id) === id);
+        },
+        { timeout: 600_000, polling: 1000 },
+        DEMO_ROUTE_RX,
+      );
+      await store(page, () => {
+        const st = window.__stwStore.getState();
+        window.__stwStore.setState({ showPaths: true, showRadioMap: false, showBeamforming: false });
+        st.setTrajFrame(2); // "step 3 / 8" as in the guide
+      });
+      await sleep(900);
+      await frameAt(page, { target: [26, 0, 4], dist: 100, az: -1.75, el: 0.7 });
+    },
+    async after(page) {
+      await restorePanel(page, "trajectory");
+      await removeDemoRoute(page);
     },
   },
 ];
