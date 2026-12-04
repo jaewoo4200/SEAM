@@ -182,7 +182,9 @@ footer{border-top:1px solid var(--line)}
         <code>2 points · 15.0 m · one pass 10.0 s · once</code>, the waypoint table, and the
         pace fields. The scene tree shows a <b>route</b> badge after <code>rx_001</code> (its
         tooltip gives points, length and mode), and the viewport draws the route as
-        a dashed line in the receiver's color.</li>
+        a dashed line in the receiver's color.
+        <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/17_rx_route.png" alt="rx_001 selected in Visual mode: the dashed route along the road, the route badge in the scene tree, and the inspector&#x27;s Route section with the summary, the waypoint table, the pace fields and the Preview row"><figcaption><code>rx_001</code> with its 2-point route: the dashed line along the road, the <b>route</b> badge in the scene tree, and the <b>Route</b> section with the summary, the waypoint table (<b>start</b>, <b>2</b>), <b>Speed (m/s)</b>, <b>Mode</b>, <b>Preview</b> and <b>Remove route</b>.</figcaption></figure>
+      </li>
       <li><b>Preview it (no solve).</b> In the <b>Preview</b> row of the Route section,
         press <b>▶</b>. The <code>rx_001</code> marker moves along the dashed line in real time,
         and the banner reads <code>Route preview · rx_001 · t = 3.2 / 10.0 s</code>
@@ -197,7 +199,9 @@ footer{border-top:1px solid var(--line)}
         says how far apart the steps are in time. Press <b>Simulate trajectory</b>,
         then <b>▶</b> in the playback strip. <code>rx_001</code>'s own marker moves along its
         route with each step's rays, and the banner reads
-        <code>RX route playback · rx_001 · step 3 / 8</code> <em>(Results › UE trajectory)</em>.</li>
+        <code>RX route playback · rx_001 · step 3 / 8</code> <em>(Results › UE trajectory)</em>.
+        <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/18_rx_route_playback.png" alt="RX route playback in Results mode: the banner RX route playback · rx_001 · step 3 / 8 with Back to scene, the rays of that step ending at rx_001 on the road, and the UE trajectory panel with Run: Scene routes (1 receiver), the rx_001 row and the playback strip"><figcaption>Step 3 of 8 of the run along <code>rx_001</code>'s route: the banner names the clock, <code>rx_001</code>'s own marker carries the step's rays, and the <b>UE trajectory</b> panel (floated here) shows <b>Run:</b> <b>Scene routes (1 receiver)</b>, the route row and the playback strip.</figcaption></figure>
+      </li>
       <li><b>Run a scenario with the car.</b> Open the <b>Scenario playback</b> panel. Its
         hint says <em>Receivers with a route move along it on the scenario clock.</em> With
         the defaults (<b>Num frames</b> 20, <b>dt</b> 0.1 s) the scenario covers 1.9 s,
@@ -359,7 +363,7 @@ footer{border-top:1px solid var(--line)}
     device-marker visibility — a real 0.6 m drone would be sub-pixel at campus
     scale — while the RF projection keeps the true <code>size_m</code> box.</p>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/12_uav_trajectory.png" alt="UAV actor selected: translation gizmo, yellow waypoint line over the campus, POV inset uav_001 → TX tx_001, and the inspector with POSE &amp; SIZE, ATTACHED DEVICES, and TRAJECTORY waypoint rows"><figcaption>A selected <code>uav_001</code>: gizmo + yellow flight path in the viewport, the live POV inset (uav_001 → TX tx_001), and the actor inspector with the attach controls and the waypoint table. (Captured before receiver routes: the attach controls now read <b>Choose receiver…</b> / <b>Move onto actor</b>.)</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/12_uav_trajectory.png" alt="UAV actor selected: translation gizmo, yellow waypoint line over the campus, POV inset uav_001 → TX tx_001, and the inspector with POSE &amp; SIZE, ATTACHED DEVICES, and TRAJECTORY waypoint rows"><figcaption>A selected <code>uav_001</code>: gizmo + yellow flight path in the viewport, the live POV inset (uav_001 → TX tx_001), and the actor inspector with the attach controls (<b>Choose receiver…</b> / <b>Move onto actor</b>, <b>Attach in place (keeps its position)</b>) and the waypoint table.</figcaption></figure>
 
     <h3 id="attached-devices--how-an-actor-becomes-an-rf-endpoint">Attached devices — how an actor becomes an RF endpoint</h3>
 
@@ -529,7 +533,7 @@ footer{border-top:1px solid var(--line)}
     and a speed select (0.5×–4×). Multi-UE runs add per-UE scrub bars and a
     <b>KPI UE</b> selector.</p>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/13_trajectory_playback.png" alt="Playback engaged mid-flight: magenta per-frame rays converging on the moving rx_001 marker while the static TX and scene stay intact"><figcaption>Playback engaged mid-flight — the per-frame rays converge on <code>rx_001</code> as it moves; the TX and the scene stay in place. (Captured before receiver routes: the banner at the top left is not shown yet.)</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/13_trajectory_playback.png" alt="Playback engaged mid-flight: magenta per-frame rays converging on the moving rx_001 marker while the static TX and scene stay intact"><figcaption>Playback engaged mid-flight — the per-frame rays converge on <code>rx_001</code> as it moves; the TX and the scene stay in place. The banner at the top left reads <code>Trajectory playback · rx_001 · step 4 / 8</code> (Results › UE trajectory): this is an older stored run of the project, not a run of saved routes.</figcaption></figure>
 
     <h2 id="6-the-entity-pov-inset">6. The entity POV inset</h2>
 

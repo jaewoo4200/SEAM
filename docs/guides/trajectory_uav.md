@@ -55,6 +55,10 @@ car `car_001` drives along that road). Each step names the exact button.
    pace fields. The scene tree shows a **route** badge after `rx_001` (its
    tooltip gives points, length and mode), and the viewport draws the route as
    a dashed line in the receiver's color.
+
+   ![rx_001 selected in Visual mode: the dashed route along the road, the route badge in the scene tree, and the inspector's Route section with the summary, the waypoint table, the pace fields and the Preview row](../images/17_rx_route.png)
+   *`rx_001` with its 2-point route: the dashed line along the road, the **route** badge in the scene tree, and the **Route** section with the summary, the waypoint table (**start**, **2**), **Speed (m/s)**, **Mode**, **Preview** and **Remove route**.*
+
 4. **Preview it (no solve).** In the **Preview** row of the Route section,
    press **▶**. The `rx_001` marker moves along the dashed line in real time,
    and the banner reads `Route preview · rx_001 · t = 3.2 / 10.0 s`
@@ -70,6 +74,10 @@ car `car_001` drives along that road). Each step names the exact button.
    then **▶** in the playback strip. `rx_001`'s own marker moves along its
    route with each step's rays, and the banner reads
    `RX route playback · rx_001 · step 3 / 8` *(Results › UE trajectory)*.
+
+   ![RX route playback in Results mode: the banner RX route playback · rx_001 · step 3 / 8 with Back to scene, the rays of that step ending at rx_001 on the road, and the UE trajectory panel with Run: Scene routes (1 receiver), the rx_001 row and the playback strip](../images/18_rx_route_playback.png)
+   *Step 3 of 8 of the run along `rx_001`'s route: the banner names the clock, `rx_001`'s own marker carries the step's rays, and the **UE trajectory** panel (floated here) shows **Run:** **Scene routes (1 receiver)**, the route row and the playback strip.*
+
 6. **Run a scenario with the car.** Open the **Scenario playback** panel. Its
    hint says *Receivers with a route move along it on the scenario clock.* With
    the defaults (**Num frames** 20, **dt** 0.1 s) the scenario covers 1.9 s,
@@ -229,7 +237,7 @@ device-marker visibility — a real 0.6 m drone would be sub-pixel at campus
 scale — while the RF projection keeps the true `size_m` box.
 
 ![UAV actor selected: translation gizmo, yellow waypoint line over the campus, POV inset uav_001 → TX tx_001, and the inspector with POSE & SIZE, ATTACHED DEVICES, and TRAJECTORY waypoint rows](../images/12_uav_trajectory.png)
-*A selected `uav_001`: gizmo + yellow flight path in the viewport, the live POV inset (uav_001 → TX tx_001), and the actor inspector with the attach controls and the waypoint table. (Captured before receiver routes: the attach controls now read **Choose receiver…** / **Move onto actor**.)*
+*A selected `uav_001`: gizmo + yellow flight path in the viewport, the live POV inset (uav_001 → TX tx_001), and the actor inspector with the attach controls (**Choose receiver…** / **Move onto actor**, **Attach in place (keeps its position)**) and the waypoint table.*
 
 ### Attached devices — how an actor becomes an RF endpoint
 
@@ -393,7 +401,7 @@ and a speed select (0.5×–4×). Multi-UE runs add per-UE scrub bars and a
 **KPI UE** selector.
 
 ![Playback engaged mid-flight: magenta per-frame rays converging on the moving rx_001 marker while the static TX and scene stay intact](../images/13_trajectory_playback.png)
-*Playback engaged mid-flight — the per-frame rays converge on `rx_001` as it moves; the TX and the scene stay in place. (Captured before receiver routes: the banner at the top left is not shown yet.)*
+*Playback engaged mid-flight — the per-frame rays converge on `rx_001` as it moves; the TX and the scene stay in place. The banner at the top left reads `Trajectory playback · rx_001 · step 4 / 8` (Results › UE trajectory): this is an older stored run of the project, not a run of saved routes.*
 
 ---
 

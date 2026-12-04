@@ -49,6 +49,10 @@ Sample Demo를 씁니다(`rx_001` "Street RX" 는 도로 위에 서 있고, 자�
    Route 섹션에는 `2 points · 15.0 m · one pass 10.0 s · once` 같은 요약, 웨이포인트
    표, 진행 속도 칸이 보입니다. 씬 트리에서는 `rx_001` 뒤에 **route** 배지가
    붙고(툴팁에 점 수, 길이, 모드), 뷰포트는 경로를 수신기 색의 점선으로 그립니다.
+
+   ![Visual 모드에서 선택한 rx_001: 도로를 따라 그린 점선 경로, 씬 트리의 route 배지, 요약·웨이포인트 표·진행 속도 칸·Preview 줄이 있는 인스펙터의 Route 섹션](../images/17_rx_route.png)
+   *점 2개짜리 경로를 가진 `rx_001` — 도로를 따라 그린 점선, 씬 트리의 **route** 배지, 그리고 요약, 웨이포인트 표(**start**, **2**), **Speed (m/s)**, **Mode**, **Preview**, **Remove route** 가 있는 **Route** 섹션.*
+
 4. **미리 봅니다(솔브 없음).** Route 섹션의 **Preview** 줄에서 **▶** 를 누릅니다.
    `rx_001` 마커가 점선을 따라 실제 시간으로 움직이고, 배너에
    `Route preview · rx_001 · t = 3.2 / 10.0 s` *(Inspector › Route)* 와 **Back to
@@ -64,6 +68,10 @@ Sample Demo를 씁니다(`rx_001` "Street RX" 는 도로 위에 서 있고, 자�
    마커가 스텝마다 레이와 함께 경로를 따라 움직이고, 배너에
    `RX route playback · rx_001 · step 3 / 8` *(Results › UE trajectory)* 가
    표시됩니다.
+
+   ![Results 모드의 RX route playback: Back to scene 이 있는 배너 RX route playback · rx_001 · step 3 / 8, 도로 위 rx_001 에서 끝나는 그 스텝의 레이, 그리고 Run: Scene routes (1 receiver)·rx_001 행·재생 줄이 있는 UE trajectory 패널](../images/18_rx_route_playback.png)
+   *`rx_001` 의 경로를 따라 돈 실행의 8스텝 중 3번째 — 배너가 시계를 알려 주고, `rx_001` 자신의 마커가 그 스텝의 레이를 받으며, **UE trajectory** 패널(여기서는 띄워 둠)에 **Run:** **Scene routes (1 receiver)**, 경로 행, 재생 줄이 보입니다.*
+
 6. **자동차와 함께 시나리오를 돌립니다.** **Scenario playback** 패널을 엽니다.
    힌트에 *Receivers with a route move along it on the scenario clock.* 이라고
    적혀 있습니다. 기본값(**Num frames** 20, **dt** 0.1 s)으로는 시나리오가 1.9 s만
@@ -214,7 +222,7 @@ UAV는 절차적 쿼드로터 모델(동체, 로터 암 4개, 스키드, 짐벌 
 보이지 않기 때문입니다. RF 프로젝션은 실제 `size_m` 박스를 그대로 씁니다.
 
 ![UAV 액터 선택 화면: 이동 기즈모, 캠퍼스 위의 노란 웨이포인트 선, uav_001 → TX tx_001 POV 인셋, 그리고 POSE & SIZE·ATTACHED DEVICES·TRAJECTORY 웨이포인트 행이 있는 인스펙터](../images/12_uav_trajectory.png)
-*선택된 `uav_001` — 뷰포트의 기즈모와 노란 비행 경로, 라이브 POV 인셋(uav_001 → TX tx_001), 부착 컨트롤과 웨이포인트 표가 있는 액터 인스펙터. (수신기 경로 이전에 찍은 화면입니다. 지금의 부착 컨트롤은 **Choose receiver…** / **Move onto actor** 입니다.)*
+*선택된 `uav_001` — 뷰포트의 기즈모와 노란 비행 경로, 라이브 POV 인셋(uav_001 → TX tx_001), 부착 컨트롤(**Choose receiver…** / **Move onto actor**, **Attach in place (keeps its position)**)과 웨이포인트 표가 있는 액터 인스펙터.*
 
 ### 부착 디바이스 — 액터가 RF 엔드포인트가 되는 법
 
@@ -368,7 +376,7 @@ scrub`, `· rx_009 is no longer in the scene`, 그리고 경로가 있는 수신
 추가됩니다.
 
 ![재생이 활성화된 비행 중간 장면: 마젠타 프레임별 레이가 움직이는 rx_001 마커로 수렴하고, 정적 TX와 씬은 그대로 유지](../images/13_trajectory_playback.png)
-*비행 중간에 재생이 활성화된 모습 — 프레임별 레이가 움직이는 `rx_001` 로 수렴하고, TX와 씬은 그대로 있습니다. (수신기 경로 이전에 찍은 화면이라 왼쪽 위 배너가 아직 없습니다.)*
+*비행 중간에 재생이 활성화된 모습 — 프레임별 레이가 움직이는 `rx_001` 로 수렴하고, TX와 씬은 그대로 있습니다. 왼쪽 위 배너에는 `Trajectory playback · rx_001 · step 4 / 8` (Results › UE trajectory) 가 보입니다. 저장된 경로를 돈 실행이 아니라 이 프로젝트에 저장돼 있던 이전 실행이기 때문입니다.*
 
 ---
 
