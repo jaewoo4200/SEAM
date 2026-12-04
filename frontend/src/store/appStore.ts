@@ -102,8 +102,10 @@ import { CONFIG_PRESETS } from "../configPresets";
 import type { ConfigPresetId } from "../configPresets";
 import { clampRect, clearPanelLayout, loadPanelLayout, savePanelLayout } from "../panelLayout";
 import type { DockTarget, FloatRect, PanelLayout } from "../panelLayout";
-import { loadUiPrefs, saveResultsTab, saveUiLevel, tabsForLevel } from "../uiPrefs";
-import type { ResultsTab, UiLevel } from "../uiPrefs";
+import { FIRST_RUN_STEP_IDS, loadUiPrefs, saveFirstRun, saveResultsTab, saveUiLevel, tabsForLevel } from "../uiPrefs";
+import type { FirstRunState, FirstRunStepId, ResultsTab, UiLevel } from "../uiPrefs";
+import { liveTicks } from "../firstRunSteps";
+import { routedReceivers } from "../utils/motionPanels";
 import { tabAfterSolve, tabForDockedCard } from "../resultsTabs";
 import type { ResultKindForTab } from "../resultsTabs";
 
@@ -517,6 +519,15 @@ export interface AppState {
    *  persisted, not reset per project. */
   revealed: Record<string, true>;
   toggleReveal: (groupId: string) => void;
+
+  // --- first-run checklist (per viewer, localStorage only) ---
+  firstRun: FirstRunState;
+  /** Hide (true) or reopen (false) the Getting started card; reopening also
+   *  expands it (the toolbar ? button). */
+  setFirstRunDismissed: (dismissed: boolean) => void;
+  setFirstRunCollapsed: (collapsed: boolean) => void;
+  /** Mark a step done (once) and save. */
+  noteFirstRun: (id: FirstRunStepId) => void;
 
   // --- live sync + AI screenshot groundwork ---
   liveMode: boolean;
@@ -1841,6 +1852,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     uiLevel: initialUiPrefs.uiLevel,
     resultsTab: initialUiPrefs.resultsTab,
     revealed: {},
+    firstRun: initialUiPrefs.firstRun,
 
     liveMode: false,
     lastViewportShot: null,
@@ -2448,6 +2460,30 @@ export const useAppStore = create<AppState>()((set, get) => {
       } else {
         set({ revealed: { ...current, [groupId]: true } });
       }
+    },
+
+    // ------------------------------------------- first-run checklist
+
+    setFirstRunDismissed: (dismissed) => {
+      const next: FirstRunState = dismissed
+        ? { ...get().firstRun, dismissed: true }
+        : { ...get().firstRun, dismissed: false, collapsed: false };
+      set({ firstRun: next });
+      saveFirstRun(next);
+    },
+
+    setFirstRunCollapsed: (collapsed) => {
+      const next: FirstRunState = { ...get().firstRun, collapsed };
+      set({ firstRun: next });
+      saveFirstRun(next);
+    },
+
+    noteFirstRun: (id) => {
+      const current = get().firstRun;
+      if (current.done.includes(id)) return;
+      const next: FirstRunState = { ...current, done: [...current.done, id] };
+      set({ firstRun: next });
+      saveFirstRun(next);
     },
 
     selectPrim: (primId, additive = false) => {
@@ -3151,6 +3187,9 @@ export const useAppStore = create<AppState>()((set, get) => {
       await run("Assigning RF material…", async () => {
         const resp = await api.assign(pid, req);
         await refetchSceneInner();
+        if (req.assignment_status === "user_confirmed" && resp.updated_prim_ids.length > 0) {
+          get().noteFirstRun("material");
+        }
         const parts = [`Assigned ${req.rf_material_id} to ${resp.updated_prim_ids.length} prim(s)`];
         if (resp.skipped_prim_ids.length > 0) parts.push(`${resp.skipped_prim_ids.length} skipped`);
         if (resp.warnings.length > 0) parts.push(...resp.warnings);
@@ -3316,6 +3355,10 @@ export const useAppStore = create<AppState>()((set, get) => {
           model: suggestions.model,
         });
         await refetchSceneInner();
+        // Approve / edit decisions are written as user_confirmed (api/ai.py).
+        if (list.some((d) => d.action !== "reject") && resp.updated_prim_ids.length > 0) {
+          get().noteFirstRun("material");
+        }
         set({
           suggestions: null,
           decisions: {},
@@ -4442,6 +4485,9 @@ export const useAppStore = create<AppState>()((set, get) => {
           include_paths: true,
         });
         if (get().projectId !== pid) return;
+        // Every trajectory run moves a receiver (the UE, or the receiver an
+        // actor carries): the checklist's motion step is done.
+        get().noteFirstRun("motion");
         set({
           ...motionLayers("trajectory"),
           trajectory: result,
@@ -4475,6 +4521,9 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (!pid) return;
       await run(sensing ? "Simulating scenario with sensing…" : "Simulating scenario…", async () => {
         await pendingSceneSaves;
+        // Read before the POST: the run moves a receiver only when the scene
+        // it runs on has a routed RX (moving only the car does not count).
+        const movesReceiver = routedReceivers(get().scene).length > 0;
         const result = await api.simulateScenario(pid, {
           config: get().pathsConfig,
           num_frames,
@@ -4485,6 +4534,7 @@ export const useAppStore = create<AppState>()((set, get) => {
           ...(sensing ? { sensing } : {}),
         });
         if (get().projectId !== pid) return;
+        if (movesReceiver) get().noteFirstRun("motion");
         const summary = scenarioSensingSummary(result);
         set({
           scenario: result,
@@ -4666,6 +4716,16 @@ export const useAppStore = create<AppState>()((set, get) => {
       }
     },
   };
+});
+
+// First-run checklist: steps that store state shows as done (a selection, a
+// paths / radio-map / channel result) are latched into firstRun.done on every
+// state change, so they stay ticked after the state goes away.
+useAppStore.subscribe((s) => {
+  if (s.firstRun.done.length >= FIRST_RUN_STEP_IDS.length) return;
+  for (const id of liveTicks(s)) {
+    if (!useAppStore.getState().firstRun.done.includes(id)) useAppStore.getState().noteFirstRun(id);
+  }
 });
 
 if (import.meta.env.DEV) {

@@ -73,6 +73,7 @@ export default function Toolbar() {
   const projectId = useAppStore((s) => s.projectId);
   const openProject = useAppStore((s) => s.openProject);
   const init = useAppStore((s) => s.init);
+  const noteFirstRun = useAppStore((s) => s.noteFirstRun);
   const mode = useAppStore((s) => s.mode);
   const setMode = useAppStore((s) => s.setMode);
   const scene = useAppStore((s) => s.scene);
@@ -207,6 +208,7 @@ export default function Toolbar() {
         onImported={async (newId, warnings) => {
           await init();
           await openProject(newId);
+          noteFirstRun("import");
           // Surface non-fatal import warnings (skipped meshes, remapped
           // materials) that were previously buried in provenance.json.
           if (warnings.length > 0) {

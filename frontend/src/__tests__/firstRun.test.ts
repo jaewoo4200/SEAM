@@ -1,0 +1,226 @@
+/**
+ * UI overhaul stage 4: the first-run checklist's steps, how they tick and how
+ * the checklist state is kept (blueprint 1.1 FirstRunState, stage 4).
+ */
+
+import "./storeNodeGlobals";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { stubResponses } from "./storeNodeGlobals";
+import { useAppStore } from "../store/appStore";
+import { FIRST_RUN_STEPS, liveTicks } from "../firstRunSteps";
+import type { LiveTickState } from "../firstRunSteps";
+import { FIRST_RUN_KEY, FIRST_RUN_STEP_IDS, decideFirstRun } from "../uiPrefs";
+import type { FirstRunState } from "../uiPrefs";
+import type { Device, Scene } from "../types/api";
+
+const state = () => useAppStore.getState();
+
+function resetFirstRun(partial: Partial<FirstRunState> = {}): void {
+  useAppStore.setState({ firstRun: { v: 1, dismissed: false, collapsed: false, done: [], ...partial } });
+  localStorage.removeItem(FIRST_RUN_KEY);
+}
+
+function stored(): FirstRunState | null {
+  const raw = localStorage.getItem(FIRST_RUN_KEY);
+  return raw === null ? null : (JSON.parse(raw) as FirstRunState);
+}
+
+test("steps are the seven titles in order", () => {
+  assert.deepEqual(
+    FIRST_RUN_STEPS.map((s) => s.title),
+    [
+      "Look around and select an object",
+      "Assign an RF material",
+      "Simulate paths",
+      "Simulate radio map",
+      "Analyze a link",
+      "Make the receiver move",
+      "Import your own scene",
+    ],
+  );
+  assert.deepEqual(
+    FIRST_RUN_STEPS.map((s) => s.id),
+    [...FIRST_RUN_STEP_IDS],
+    "the ids are the stored ids of uiPrefs, in order",
+  );
+});
+
+test("every step has a hint", () => {
+  const hints = Object.fromEntries(FIRST_RUN_STEPS.map((s) => [s.id, s.hint]));
+  assert.deepEqual(hints, {
+    select: "Drag to orbit, scroll to zoom, click a building or a device.",
+    material: "Click a surface, pick a material row, press Assign to selection.",
+    paths: "Press Simulate paths in the toolbar.",
+    radio: "Press Simulate radio map in the Coverage tab.",
+    channel: "Press Analyze in Channel analysis.",
+    motion: "Draw a route for the receiver, then Simulate scenario.",
+    import: "Import an OpenStreetMap area or a Mitsuba XML file.",
+  });
+});
+
+test("liveTicks maps store state to steps", () => {
+  const empty: LiveTickState = {
+    selection: [],
+    selectedDeviceId: null,
+    selectedActorId: null,
+    pathResults: null,
+    radioMap: null,
+    channelResult: null,
+  };
+  assert.deepEqual(liveTicks(empty), []);
+  assert.deepEqual(liveTicks({ ...empty, selection: ["prim_1"] }), ["select"]);
+  assert.deepEqual(liveTicks({ ...empty, selectedDeviceId: "rx_001" }), ["select"]);
+  assert.deepEqual(liveTicks({ ...empty, selectedActorId: "car_001" }), ["select"]);
+  const all = {
+    ...empty,
+    pathResults: {},
+    radioMap: {},
+    channelResult: {},
+  } as unknown as LiveTickState;
+  assert.deepEqual(liveTicks(all), ["paths", "radio", "channel"]);
+});
+
+test("noteFirstRun latches once and persists", () => {
+  resetFirstRun();
+  state().noteFirstRun("import");
+  state().noteFirstRun("import");
+  assert.deepEqual(state().firstRun.done, ["import"]);
+  assert.deepEqual(stored()?.done, ["import"]);
+});
+
+test("the store latches live ticks into done on a state change", () => {
+  resetFirstRun();
+  useAppStore.setState({ selectedDeviceId: "rx_001" });
+  assert.deepEqual(state().firstRun.done, ["select"]);
+  assert.deepEqual(stored()?.done, ["select"]);
+  useAppStore.setState({ selectedDeviceId: null });
+  assert.deepEqual(state().firstRun.done, ["select"], "a latched step stays done");
+});
+
+test("dismiss and collapse are saved; reopening expands the card", () => {
+  resetFirstRun();
+  state().setFirstRunCollapsed(true);
+  assert.equal(stored()?.collapsed, true);
+  state().setFirstRunDismissed(true);
+  assert.equal(state().firstRun.dismissed, true);
+  assert.equal(stored()?.dismissed, true);
+  state().setFirstRunDismissed(false);
+  assert.deepEqual(
+    { dismissed: state().firstRun.dismissed, collapsed: state().firstRun.collapsed },
+    { dismissed: false, collapsed: false },
+  );
+  assert.equal(stored()?.collapsed, false);
+});
+
+test("a dismissed card stays dismissed after reload decisions", () => {
+  resetFirstRun();
+  state().noteFirstRun("paths");
+  state().setFirstRunDismissed(true);
+  const raw = localStorage.getItem(FIRST_RUN_KEY);
+  // A later load reads the stored state, even on a profile that looks fresh.
+  assert.deepEqual(decideFirstRun(raw, true), { v: 1, dismissed: true, collapsed: false, done: ["paths"] });
+  assert.deepEqual(decideFirstRun(raw, false), { v: 1, dismissed: true, collapsed: false, done: ["paths"] });
+});
+
+// ---------------------------------------------------- event-ticked steps
+
+function dev(id: string, routed = false): Device {
+  return {
+    id,
+    name: id,
+    kind: id.startsWith("tx") ? "tx" : "rx",
+    position: [0, 0, 1.5],
+    orientation_deg: [0, 0, 0],
+    power_dbm: 30,
+    antenna: { pattern: "iso", polarization: "cross", num_rows: 1, num_cols: 1 },
+    color: "#2e9bff",
+    ...(routed
+      ? { route: { waypoints: [[0, 0, 1.5], [10, 0, 1.5]], dt_s: 1, speed_m_s: 1.5, mode: "once" } }
+      : {}),
+  } as Device;
+}
+
+function scene(devices: Device[]): Scene {
+  return {
+    scene_id: "s",
+    prims: [],
+    actors: [],
+    devices,
+    simulation_configs: [],
+    result_sets: [],
+  } as unknown as Scene;
+}
+
+const SCENARIO = {
+  result_id: "scenario_1",
+  kind: "scenario",
+  backend: "mock",
+  warnings: [],
+  metadata: {},
+  frames: [{ t_s: 0, paths: [] }],
+};
+
+function arrange(s: Scene) {
+  useAppStore.setState({ projectId: "p", busy: null, error: null, scene: s, mode: "visual" });
+  resetFirstRun();
+  return stubResponses([
+    { method: "POST", match: "/projects/p/simulate/scenario", body: SCENARIO },
+    { method: "GET", match: /\/projects\/p\/scene\/history$/, body: { depth: 0, redo_depth: 0 } },
+    { method: "GET", match: /\/projects\/p\/scene$/, body: () => useAppStore.getState().scene },
+  ]);
+}
+
+test("a scenario run with no routed receiver does not tick motion; a run with a routed receiver does", async () => {
+  const seen = arrange(scene([dev("tx_001"), dev("rx_001")]));
+  await state().simulateScenario({ num_frames: 4, dt_s: 0.1, include_paths: true });
+  assert.ok(seen.some((r) => r.method === "POST" && r.url.endsWith("/simulate/scenario")), "the run was sent");
+  assert.equal(state().error, null);
+  assert.equal(state().firstRun.done.includes("motion"), false, "only the car moved");
+
+  arrange(scene([dev("tx_001"), dev("rx_001", true)]));
+  await state().simulateScenario({ num_frames: 4, dt_s: 0.1, include_paths: true });
+  assert.equal(state().error, null);
+  assert.ok(state().firstRun.done.includes("motion"));
+  assert.ok(stored()?.done.includes("motion"));
+});
+
+test("a failed scenario run does not tick motion", async () => {
+  arrange(scene([dev("tx_001"), dev("rx_001", true)]));
+  stubResponses([]);
+  await state().simulateScenario({ num_frames: 4, dt_s: 0.1, include_paths: true });
+  assert.notEqual(state().error, null);
+  assert.equal(state().firstRun.done.includes("motion"), false);
+});
+
+test("a user-confirmed material assignment ticks material", async () => {
+  useAppStore.setState({
+    projectId: "p",
+    busy: null,
+    error: null,
+    scene: scene([dev("tx_001")]),
+    autoPaths: false,
+    autoBeamforming: false,
+    autoChannel: false,
+    autoRadioMap: false,
+  });
+  resetFirstRun();
+  stubResponses([
+    {
+      method: "POST",
+      match: "/projects/p/rf/assign",
+      body: { updated_prim_ids: ["prim_1"], skipped_prim_ids: [], warnings: [] },
+    },
+    { method: "GET", match: /\/projects\/p\/scene\/history$/, body: { depth: 0, redo_depth: 0 } },
+    { method: "GET", match: /\/projects\/p\/scene$/, body: () => useAppStore.getState().scene },
+  ]);
+  await state().assignMaterial({
+    prim_ids: ["prim_1"],
+    rf_material_id: "itu_concrete",
+    assignment_status: "user_confirmed",
+    sources: ["user"],
+  });
+  assert.equal(state().error, null);
+  assert.ok(state().firstRun.done.includes("material"));
+});

@@ -4,6 +4,7 @@ import { usePanelSize } from "./usePanelSize";
 import type { PanelSide } from "./usePanelSize";
 import Toolbar from "./components/Toolbar";
 import SceneTree from "./components/SceneTree";
+import FirstRunChecklist from "./components/FirstRunChecklist";
 import Viewer3D from "./components/Viewer3D";
 import InspectorPanel from "./components/InspectorPanel";
 import RFMaterialPanel from "./components/RFMaterialPanel";
@@ -198,6 +199,8 @@ export default function App() {
           }}
         >
           <aside className="sidebar left">
+            {/* Getting started checklist (fresh profiles; reopened with ?). */}
+            <FirstRunChecklist />
             <SceneTree />
             {/* Dockable cards moved to the left sidebar live below the tree
                 and stay visible across mode-tab switches. */}
