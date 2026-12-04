@@ -26,6 +26,7 @@ import {
   defaultUeHeightM,
   drawTarget,
   drawableReceivers,
+  dtDisplay,
   motionCardShown,
   motionDt,
   motionRows,
@@ -337,6 +338,15 @@ test("two routed receivers ticked without actors name the receiver count", () =>
     "A scenario moves every receiver with a route and every actor with a trajectory together. " +
       "Tick all of them, or tick only receivers to move them without the actors.",
   );
+});
+
+test("dtDisplay shows a fitted dt with at most 3 decimals (the request keeps the full value)", () => {
+  assert.equal(dtDisplay(20 / 19), "1.053");
+  assert.equal(dtDisplay(2), "2");
+  assert.equal(dtDisplay(0.1), "0.1");
+  assert.equal(dtDisplay(20 / 7), "2.857");
+  assert.equal(dtDisplay(0.0123456), "0.0123", "a small step keeps 3 significant digits");
+  assert.equal(dtDisplay(123.45678), "123.457");
 });
 
 test("the dt default follows fitDtToMotion until edited", () => {

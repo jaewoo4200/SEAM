@@ -172,6 +172,14 @@ export function motionDt(edited: number | null, scene: Scene | null, numFrames: 
   return fitDtToMotion(scene, numFrames) ?? SCENARIO_DEFAULT_DT_S;
 }
 
+/** How the dt field shows a value it did not get from typing (the fitted
+ *  default, Fit to routes): at most 3 decimals, at least 3 significant
+ *  digits for a step under 0.1 s. Display only: the request sends the full
+ *  value, like the Scenario card after Fit to routes. */
+export function dtDisplay(v: number): string {
+  return String(Number(Math.abs(v) >= 0.1 ? v.toFixed(3) : v.toPrecision(3)));
+}
+
 /** The UE trajectory card's UE height default: the first receiver's height,
  *  rounded to cm, else 1.5 m. */
 export function defaultUeHeightM(scene: Scene | null): number {

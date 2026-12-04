@@ -126,6 +126,14 @@ test("Basic renders the Motion card with What moves? rows and checkboxes", () =>
   assert.doesNotMatch(html, /This card runs without/, "the classic-choices note is for when the classic cards show");
 });
 
+test("the default dt field shows the fitted step rounded, not 16 digits", () => {
+  // rx_001's route takes 20 s; 20 frames -> 20 / 19 s per frame.
+  on("basic", "motion");
+  const html = markup(MotionCard, {});
+  assert.match(html, /<input min="0.001" step="0.05" type="number" value="1.053"\/>/);
+  assert.doesNotMatch(html, /1\.05263/);
+});
+
 test("with no routed receiver the route row comes first with the lead line", () => {
   on("basic", "motion", { scene: starter(false) });
   const html = markup(MotionCard, {});

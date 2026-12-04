@@ -112,18 +112,24 @@ export function NumericInput({
   onChange,
   onBlur,
   clamp,
+  display,
   ...rest
 }: {
   value: number;
   onChange: (v: number) => void;
   onBlur?: () => void;
   clamp?: (v: number) => number;
+  /** How a value that did not come from typing is shown (default String).
+   *  Leaving the field with that text untouched commits nothing. */
+  display?: (v: number) => string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "onBlur" | "type">) {
+  const show = display ?? String;
   // The raw text; a partial "-" reads back as "" and stays "" here, so React
   // leaves the browser's own "-" alone.
-  const [text, setText] = useState(String(value));
+  const [text, setText] = useState(show(value));
   useEffect(() => {
-    setText((t) => (t.trim() !== "" && Number(t) === value ? t : String(value)));
+    setText((t) => (t.trim() !== "" && Number(t) === value ? t : show(value)));
+    // `show` is a display rule, not an input: only a new value re-shows.
   }, [value]);
   return (
     <input
@@ -137,6 +143,11 @@ export function NumericInput({
         if (t.trim() !== "" && Number.isFinite(v) && (!clamp || clamp(v) === v)) onChange(v);
       }}
       onBlur={() => {
+        // A displayed (rounded) value the user did not edit stays as it is.
+        if (display && text === display(value)) {
+          onBlur?.();
+          return;
+        }
         const v = Number(text);
         const committed =
           clamp && text.trim() !== "" && Number.isFinite(v) ? clamp(v) : value;

@@ -23,6 +23,7 @@ import {
   defaultUeHeightM,
   drawTarget,
   drawableReceivers,
+  dtDisplay,
   motionCardShown,
   motionDt,
   motionRows,
@@ -159,6 +160,7 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
                 min={0.001}
                 step={0.05}
                 value={dt}
+                display={dtDisplay}
                 disabled={disabled}
                 onChange={setDtEdited}
                 clamp={(v) => clampNum(v, 0.001, 1e6, 0.1)}
