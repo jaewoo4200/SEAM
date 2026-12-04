@@ -128,42 +128,44 @@ export default function MotionPathEditor({
                   />
                 );
               })}
-              <button
-                className="tree-del"
-                data-row={`${i}:up`}
-                disabled={disabled || c.up.disabled}
-                title={c.up.title}
-                onClick={() => onCommit(routeSwapRows(route, i, i - 1))}
-              >
-                ↑
-              </button>
-              <button
-                className="tree-del"
-                data-row={`${i}:down`}
-                disabled={disabled || c.down.disabled}
-                title={c.down.title}
-                onClick={() => onCommit(routeSwapRows(route, i, i + 1))}
-              >
-                ↓
-              </button>
-              <button
-                className="tree-del"
-                data-row={`${i}:insert`}
-                disabled={disabled || c.insert.disabled}
-                title={c.insert.title}
-                onClick={() => onCommit(insertAfter(route, i))}
-              >
-                +
-              </button>
-              <button
-                className="tree-del"
-                data-row={`${i}:remove`}
-                disabled={disabled || c.remove.disabled}
-                title={c.remove.title}
-                onClick={() => onCommit(routeRemoveRow(route, i))}
-              >
-                ×
-              </button>
+              <span className="route-row-buttons">
+                <button
+                  className="tree-del"
+                  data-row={`${i}:up`}
+                  disabled={disabled || c.up.disabled}
+                  title={c.up.title}
+                  onClick={() => onCommit(routeSwapRows(route, i, i - 1))}
+                >
+                  ↑
+                </button>
+                <button
+                  className="tree-del"
+                  data-row={`${i}:down`}
+                  disabled={disabled || c.down.disabled}
+                  title={c.down.title}
+                  onClick={() => onCommit(routeSwapRows(route, i, i + 1))}
+                >
+                  ↓
+                </button>
+                <button
+                  className="tree-del"
+                  data-row={`${i}:insert`}
+                  disabled={disabled || c.insert.disabled}
+                  title={c.insert.title}
+                  onClick={() => onCommit(insertAfter(route, i))}
+                >
+                  +
+                </button>
+                <button
+                  className="tree-del"
+                  data-row={`${i}:remove`}
+                  disabled={disabled || c.remove.disabled}
+                  title={c.remove.title}
+                  onClick={() => onCommit(routeRemoveRow(route, i))}
+                >
+                  ×
+                </button>
+              </span>
               {warning && (
                 <span className="hint" style={{ color: "#f59e0b" }} title={warning}>
                   ⚠ {warning}

@@ -2102,6 +2102,53 @@ h4 {
   margin-left: 2px;
 }
 
+/* A receiver's Route section (DeviceRouteSection + MotionPathEditor). The
+   row label column fits "start" and two-digit rows; the X/Y/Z inputs share
+   the width left by the row buttons, which move under their row as one group
+   when the inspector is too narrow for both; a row warning gets its own
+   line. The pace and height fields stack label over field (as in the device
+   editor), two per line, one per line in a narrow inspector. */
+.route-section .actor-wp-idx {
+  width: 5ch;
+  white-space: nowrap;
+}
+.route-section .actor-waypoint-row {
+  flex-wrap: wrap;
+}
+.route-section .actor-waypoint-row input {
+  flex: 1 1 0;
+  min-width: 42px;
+  padding: 3px 4px;
+}
+.route-section .route-row-buttons {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.route-section .route-row-buttons .tree-del {
+  margin-left: 0;
+  padding: 2px 6px;
+}
+.route-section .actor-waypoint-row > .hint {
+  flex-basis: 100%;
+}
+.route-section .field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+  gap: 6px 10px;
+}
+.route-section .field-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.route-section .field-grid input,
+.route-section .field-grid select {
+  width: 100%;
+}
+
 /* --------------------------------------------------- channel analysis */
 
 .channel-panel .solver-section {

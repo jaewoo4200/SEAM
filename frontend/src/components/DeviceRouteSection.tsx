@@ -73,7 +73,7 @@ export function RouteSectionView(p: RouteSectionProps) {
 
   if (!route) {
     return (
-      <div>
+      <div className="route-section">
         <p className="hint">{FIXED_TEXT}</p>
         <div className="panel-actions">
           <button
@@ -110,7 +110,7 @@ export function RouteSectionView(p: RouteSectionProps) {
   const playing = p.preview?.playing ?? false;
   const t = p.preview?.timeS ?? 0;
   return (
-    <div>
+    <div className="route-section">
       <p className="hint mono">{routeSummary(route)}</p>
       <MotionPathEditor
         key={p.device.id}
