@@ -192,7 +192,7 @@ test("the component source wires the timing line, the run label and the blocked 
   // trajectory variant is pinned in motionCard.test.ts. Here: Basic copy of
   // the timing line exists in the component source.
   const src = readFileSync(join(SRC, "components", "MotionCard.tsx"), "utf8");
-  assert.match(src, /motionTimingLine\(uiLevel\)/);
+  assert.match(src, /motionTimingLine\(classicShown \? "advanced" : uiLevel\)/);
   assert.match(src, /runButtonLabel\(plan\)/);
   assert.match(src, /blockedHint\(plan\.reason\)/);
 });
@@ -210,6 +210,13 @@ test("receivers only in Advanced: the timing line names the UE trajectory card",
   on("advanced", "motion");
   const html = markup(MotionCard, { initialUnchecked: ["car_001"] });
   assert.ok(html.includes('<p class="hint">8 points along each route (change it in the UE trajectory card).</p>'));
+});
+
+test("receivers only in Basic with the classic cards revealed: the timing line names the UE trajectory card", () => {
+  on("basic", "motion", { revealed: { "motion:classic": true } });
+  const html = markup(MotionCard, { initialUnchecked: ["car_001"] });
+  assert.ok(html.includes('<p class="hint">8 points along each route (change it in the UE trajectory card).</p>'));
+  assert.doesNotMatch(html, /more options: Advanced/);
 });
 
 test("mixed (rx_001 unticked, car ticked): a disabled run button and the mixed hint", () => {

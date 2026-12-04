@@ -182,7 +182,7 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
           )}
         </>
       )}
-      {plan.kind === "trajectory" && <p className="hint">{motionTimingLine(uiLevel)}</p>}
+      {plan.kind === "trajectory" && <p className="hint">{motionTimingLine(classicShown ? "advanced" : uiLevel)}</p>}
       {!(plan.kind === "blocked" && plan.reason === "nothing") && (
         <div className="panel-actions">
           <button
