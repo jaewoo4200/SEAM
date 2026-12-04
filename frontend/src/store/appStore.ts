@@ -2724,7 +2724,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
           radioMap: result,
           ...resultsMode("radio_map"),
           // Empty because the scene has no transmitter: an error (rename 8).
-          ...radioMapSolveMessage(result),
+          ...radioMapSolveMessage(result, get().scene?.devices ?? []),
         });
         stampResult("radio_map");
         await refetchSceneInner();

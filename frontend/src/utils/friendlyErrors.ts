@@ -58,6 +58,10 @@ export function friendlyMessage(raw: string): string {
 export const NO_MATCHING_DEVICES_WARNING = "scene has no matching tx/rx devices; no paths computed";
 /** Backend warning of a mock radio map on a scene without a transmitter. */
 export const EMPTY_RADIO_MAP_WARNING = "no transmitters in scene; radio map is empty";
+/** Start of the Sionna backend's graceful-degradation warning for the same
+ *  case (sionna_backend.py wraps "scene has no transmitters; cannot compute a
+ *  radio map" into "sionna radio map failed: …; see logs"). */
+export const SIONNA_EMPTY_RADIO_MAP_PREFIX = "sionna radio map failed: scene has no transmitters";
 
 /** Rename 6. */
 export const NO_PATHS_NEEDS_TX_RX =
@@ -80,8 +84,15 @@ export function pathsSolveMessage(result: PathResultSet, devices: readonly Devic
   return { notice: `Simulated ${result.paths.length} path(s) via ${result.backend} backend` };
 }
 
-/** Message of a manual radio-map solve. */
-export function radioMapSolveMessage(result: RadioMapResultSet): SolveMessage {
-  if ((result.warnings ?? []).includes(EMPTY_RADIO_MAP_WARNING)) return { error: EMPTY_RADIO_MAP_NO_TX };
+/** Message of a manual radio-map solve. The error applies only when the
+ *  result carries the mock or Sionna no-transmitter warning and the scene has
+ *  no tx; when it has one (the config's tx_ids select none) the v0.1.19 notice
+ *  is kept. */
+export function radioMapSolveMessage(result: RadioMapResultSet, devices: readonly Device[]): SolveMessage {
+  const noTx = !devices.some((d) => d.kind === "tx");
+  const empty = (result.warnings ?? []).some(
+    (w) => w === EMPTY_RADIO_MAP_WARNING || w.startsWith(SIONNA_EMPTY_RADIO_MAP_PREFIX),
+  );
+  if (empty && noTx) return { error: EMPTY_RADIO_MAP_NO_TX };
   return { notice: `Radio map computed via ${result.backend} backend` };
 }

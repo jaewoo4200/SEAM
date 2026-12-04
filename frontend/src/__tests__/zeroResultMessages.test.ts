@@ -131,3 +131,22 @@ test("radio map without the warning: the v0.1.19 notice", async () => {
   assert.equal(state().error, null);
   assert.equal(state().notice, "Radio map computed via mock backend");
 });
+
+// Review fix U-5F: the Sionna backend (the `auto` default when installed)
+// wraps its "no transmitters" error into a graceful-degradation warning.
+const SIONNA_EMPTY_MAP =
+  "sionna radio map failed: scene has no transmitters; cannot compute a radio map; see logs";
+
+test("radio map with the Sionna no-transmitter warning on a scene without tx: the rename-8 text", async () => {
+  arrange([RX], paths(0, []), radioMap([SIONNA_EMPTY_MAP]));
+  await state().simulateRadioMap();
+  assert.equal(state().error, EMPTY_RADIO_MAP_NO_TX);
+  assert.equal(state().notice, null);
+});
+
+test("radio map with the empty warning on a scene that has a tx (tx_ids select none): the v0.1.19 notice", async () => {
+  arrange([TX, RX], paths(0, []), radioMap([EMPTY_RADIO_MAP_WARNING]));
+  await state().simulateRadioMap();
+  assert.equal(state().error, null);
+  assert.equal(state().notice, "Radio map computed via mock backend");
+});
