@@ -68,10 +68,13 @@ export function tabForTarget(target: TaskTab, current: ResultsTab, level: UiLeve
   return tabsForLevel(level).includes(target) ? target : current;
 }
 
-/** The tab after a user-started solve of `kind`. All and Data stay (A/B
+/** The tab after a user-started solve of `kind`. A result whose home tab the
+ *  level does not offer (a sensing result in Basic) selects All from any tab,
+ *  so its card is shown (blueprint 8.2 D1). Otherwise All and Data stay (A/B
  *  compare and Run history read every solve, so the pin A -> re-solve -> B
- *  loop stays put); otherwise the kind's tab when the level offers it. */
+ *  loop stays put), and any other tab moves to the kind's tab. */
 export function tabAfterSolve(kind: ResultKindForTab, current: ResultsTab, level: UiLevel): ResultsTab {
+  if (!tabsForLevel(level).includes(KIND_TAB[kind])) return "all";
   if (current === "data") return "data";
   return tabForTarget(KIND_TAB[kind], current, level);
 }

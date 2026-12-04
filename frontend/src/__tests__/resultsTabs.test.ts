@@ -60,7 +60,9 @@ test("tabAfterSolve keeps all", () => {
 test("tabAfterSolve keeps data", () => {
   for (const kind of Object.keys(KIND_TAB) as ResultKindForTab[]) {
     assert.equal(tabAfterSolve(kind, "data", "advanced"), "data");
-    assert.equal(tabAfterSolve(kind, "data", "basic"), "data");
+    // Basic has no Sensing tab: a sensing result selects All even from Data (D1).
+    const basicExpected = KIND_TAB[kind] === "sensing" ? "all" : "data";
+    assert.equal(tabAfterSolve(kind, "data", "basic"), basicExpected);
   }
 });
 
@@ -85,12 +87,16 @@ test("tabAfterSolve maps every kind", () => {
   }
 });
 
-test("tabAfterSolve leaves the tab when the target is not allowed", () => {
-  // Basic has no Sensing tab: a sensing solve from Coverage stays on Coverage.
-  assert.equal(tabAfterSolve("sensing", "coverage", "basic"), "coverage");
-  assert.equal(tabAfterSolve("isac", "links", "basic"), "links");
-  assert.equal(tabAfterSolve("sensing_coverage", "motion", "basic"), "motion");
-  assert.equal(tabAfterSolve("isac", "links", "advanced"), "sensing");
+test("a sensing result in Basic selects All from any tab (D1); Advanced selects Sensing", () => {
+  // Basic has no Sensing tab, so the result's card shows only on All.
+  for (const kind of ["sensing", "isac", "sensing_coverage"] as const) {
+    for (const tab of ["links", "coverage", "motion", "data", "all"] as const) {
+      assert.equal(tabAfterSolve(kind, tab, "basic"), "all", `${kind} from ${tab}`);
+    }
+    assert.equal(tabAfterSolve(kind, "links", "advanced"), "sensing");
+    assert.equal(tabAfterSolve(kind, "all", "advanced"), "all");
+    assert.equal(tabAfterSolve(kind, "data", "advanced"), "data");
+  }
 });
 
 test("tabForDockedCard selects the home tab, keeps all", () => {
