@@ -111,7 +111,8 @@ cat <<'EOF'
  Next steps:
    1. Start both servers:   bash scripts/start.sh
    2. Open the app:         http://localhost:5173
-      (the Sample Demo project loads automatically)
+      (the Starter opens automatically on a new browser)
 
- Walkthrough: TUTORIAL.md    Install details/troubleshooting: INSTALL.md
+ First 10 minutes: docs/guides/getting_started.md    Walkthrough: TUTORIAL.md
+ Install details/troubleshooting: INSTALL.md
 EOF

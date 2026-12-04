@@ -84,13 +84,15 @@ seam-env/bin/pip install seam-studio
 seam-env/bin/seam-studio             # http://127.0.0.1:8000 서빙 + 브라우저 오픈
 ```
 
-첫 실행 시 `~/.seam/projects/`를 만들고 **Sample Demo** 프로젝트를 생성한 뒤
-브라우저를 엽니다. 유용한 플래그: `--port N`, `--project-root DIR`,
+첫 실행 시 `~/.seam/projects/`를 만들고 **Sample Demo** 프로젝트를 생성하며, 시작할
+때마다 **Starter (1 TX · 1 RX)** 프로젝트가 없으면 추가한 뒤 브라우저를 엽니다. 새
+브라우저에서는 Starter가 자동으로 열립니다. `--project-root` 로 지정한 폴더에는 Starter가
+생기지 않습니다. 유용한 플래그: `--port N`, `--project-root DIR`,
 `--no-browser`.
 
 소스 체크아웃 경로(아래 경로 B)와의 차이:
 
-- 사전 생성 데모는 Sample Demo뿐 — Lab Room / FTC Outdoor 예제는 리포
+- 사전 생성 데모는 Sample Demo와 Starter뿐 — Lab Room / FTC Outdoor 예제는 리포
   체크아웃에만 들어 있습니다.
 - 모든 것이 리포 대신 `~/.seam/`에 앵커됩니다: 프로젝트는
   `~/.seam/projects/`, (선택) 멀티 엔진 레지스트리는 `~/.seam/engines.json`
@@ -268,7 +270,8 @@ npm run dev
 
 브라우저에서 **http://localhost:5173** 을 엽니다. Vite 개발 서버가 `/api` 요청을
 `http://127.0.0.1:8000`으로 프록시하므로 CORS 설정이 필요 없습니다.
-**Sample Demo** 프로젝트가 자동으로 로드됩니다.
+새 브라우저에서는 **Starter (1 TX · 1 RX)** 프로젝트가 자동으로 열립니다(SEAM Studio를
+써 본 브라우저는 마지막 프로젝트를 다시 엽니다).
 
 백엔드 상태는 http://127.0.0.1:8000/api/health 에서 확인할 수 있습니다(Sionna·AI
 제공자 가용성 포함).

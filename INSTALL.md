@@ -88,12 +88,14 @@ seam-env/bin/seam-studio             # serves + opens http://127.0.0.1:8000
 ```
 
 The first run creates `~/.seam/projects/` and seeds the **Sample Demo**
-project, then opens the browser. Useful flags: `--port N`, `--project-root DIR`,
+project, and every start adds the **Starter (1 TX · 1 RX)** project when it is
+missing; then it opens the browser. The Starter opens automatically on a new
+browser. A folder named with `--project-root` never gets the Starter. Useful flags: `--port N`, `--project-root DIR`,
 `--no-browser`.
 
 Differences vs the source-checkout route (Route B below):
 
-- Only the generated Sample Demo is preseeded — the Lab Room / FTC Outdoor
+- Only the generated Sample Demo and Starter are preseeded — the Lab Room / FTC Outdoor
   examples ship with the repo checkout, not the wheel.
 - Everything anchors to `~/.seam/` instead of the repo: projects in
   `~/.seam/projects/`, the optional multi-engine registry at
@@ -275,7 +277,8 @@ npm run dev
 
 Open **http://localhost:5173** in your browser. The Vite dev server proxies `/api` requests
 to `http://127.0.0.1:8000`, so no CORS configuration is needed.
-The **Sample Demo** project loads automatically.
+The **Starter (1 TX · 1 RX)** project opens automatically on a new browser (a browser
+that used SEAM Studio before reopens its last project).
 
 You can check the backend status at http://127.0.0.1:8000/api/health (including Sionna·AI
 provider availability).

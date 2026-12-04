@@ -2,7 +2,7 @@
 
 > **English** · [한국어](trajectory_uav.ko.md)
 
-A static TX→RX solve tells you one snapshot; a **trajectory** tells you how the
+**Level: Basic.** Basic for the main path; sections marked Advanced need the Advanced level (press **Advanced** in the toolbar). A static TX→RX solve tells you one snapshot; a **trajectory** tells you how the
 link evolves as a receiver flies, drives, or walks through the scene. This
 guide covers a receiver's own route (saved in the scene), the UE trajectory
 run that solves along it, UAV actors with attached antennas, the banner that
@@ -17,7 +17,7 @@ installation required.
 | Approach | Where | What moves |
 |---|---|---|
 | **Receiver route** | **Visual** mode → select an RX → inspector **Route** section | The receiver itself. Its route is saved in the scene; a scenario moves it along the route, and a UE trajectory run solves along it. |
-| **UE trajectory run** | **Results** mode → **UE trajectory** panel | Runs the saved routes (**Scene routes**) or one receiver along a straight line that is not saved; one solve per step, with rays. |
+| **UE trajectory run** | **Results** mode → **Motion** tab: the **Motion** card, or the **UE trajectory** card (Advanced) | Runs the saved routes (**Scene routes (N receivers)** in the UE trajectory card) or, in Advanced, one receiver along a straight line that is not saved; one solve per step, with rays. |
 | **Actor flight path** | Select an actor → inspector **Trajectory** section | The actor (e.g. a UAV) follows its own waypoints; a receiver attached to it rides along. |
 
 A receiver follows its own route **or** rides an actor, never both. One rule
@@ -65,31 +65,31 @@ car `car_001` drives along that road). Each step names the exact button.
    *(Inspector › Route)* with a **Back to scene** button. Drag the slider to
    scrub. A preview moves the marker only: it draws no rays. **⏸** pauses it;
    **Back to scene** ends it and puts the marker back at the start.
-5. **Play it with rays.** Switch to **Results** mode and open the **UE
-   trajectory** panel (a dock card that starts collapsed: click **▸** in its
-   header). **Run:** is set to **Scene routes (1 receiver)**, and the row
-   `rx_001 · 2 points · 15.0 m · 1.5 m/s · once` has its checkbox ticked
-   (*Include in this run*). Below it, *Time step … s (from the routes' pace)*
-   says how far apart the steps are in time. Press **Simulate trajectory**,
-   then **▶** in the playback strip. `rx_001`'s own marker moves along its
-   route with each step's rays, and the banner reads
-   `RX route playback · rx_001 · step 3 / 8` *(Results › UE trajectory)*.
-
-   ![RX route playback in Results mode: the banner RX route playback · rx_001 · step 3 / 8 with Back to scene, the rays of that step ending at rx_001 on the road, and the UE trajectory panel with Run: Scene routes (1 receiver), the rx_001 row and the playback strip](../images/18_rx_route_playback.png)
-   *Step 3 of 8 of the run along `rx_001`'s route: the banner names the clock, `rx_001`'s own marker carries the step's rays, and the **UE trajectory** panel (floated here) shows **Run:** **Scene routes (1 receiver)**, the route row and the playback strip.*
-
-6. **Run a scenario with the car.** Open the **Scenario playback** panel. Its
-   hint says *Receivers with a route move along it on the scenario clock.* With
-   the defaults (**Num frames** 20, **dt** 0.1 s) the scenario covers 1.9 s,
-   so the panel warns `Scenario covers 1.9 s; rx_001's route takes 10.0 s (one
-   pass).` Press **Fit to routes**: it sets **dt** so that the last frame
-   reaches the end of the longest route. Press **Simulate scenario**, then
-   **▶**. `rx_001` walks its route while `car_001` drives the road, and the
-   banner reads `Scenario · frame 5 / 20 · t = 2.11 s`
-   *(Results › Scenario playback)*. Click `rx_001`: it is selected, but it has
-   no move gizmo, and a second banner line says
+5. **Play it with rays.** Switch to **Results** mode and press the **Motion**
+   tab. The **Motion** card lists, under **What moves?**, the row
+   `rx_001 · 2 points · 15.0 m · 1.5 m/s · once` and one row per actor with a
+   trajectory (`car_001`, `human_001` and `uav_001` on the Sample Demo), all
+   ticked. Untick the actor rows so that only `rx_001` stays ticked: the button
+   now reads **Simulate trajectory**. Press it, then the card's play button.
+   `rx_001`'s own marker moves along its route with each step's rays, and the
+   banner reads `RX route playback · rx_001 · step 3 / 8` *(Results › Motion)*.
+   The run uses 8 points along the route; the UE trajectory card (section 3,
+   Advanced) sets the point count and more.
+6. **Run a scenario with the car.** Tick every row again. The button reads
+   **Simulate scenario**. **Num frames** is 20, and **dt** already fits the
+   routes, so the last frame reaches the end of `rx_001`'s route. If you
+   change **dt** and the scenario gets shorter than a route, the card says so,
+   and **Fit to routes** sets **dt** back. Press **Simulate scenario**, then
+   the play button. `rx_001` walks its route while `car_001` drives the road,
+   and the banner reads `Scenario · frame 5 / 20 · t = 2.11 s`
+   *(Results › Motion)*. Click `rx_001`: it is selected, but it has no move
+   gizmo, and a second banner line says
    *rx_001 moves with the Scenario. Back to scene to move or delete it here.*
    Press **Back to scene** to see every device at its saved position again.
+
+   ![The Motion card after a scenario on the Motion tab: What moves? with the routed rx_001 and the actors ticked, the transport and Link metrics](../images/20_motion_card.png)
+   *The **Motion** card after **Simulate scenario**: the rows of **What moves?**, the transport and **Link metrics**.*
+
 7. **Remove the route.** Back in **Visual** mode with `rx_001` selected, press
    **Remove route** in the Route section. The notice reads
    *Removed the route of rx_001; it is fixed at its position. Undo restores
@@ -161,6 +161,15 @@ velocity gives Doppler on the Sionna backend).
 ---
 
 ## 3. The UE trajectory panel
+
+**Level: Advanced.** The classic **UE trajectory** card, and the **Scenario
+playback** card of the next subsection, show in Advanced, below the Motion card
+on the **Motion** tab. Basic keeps them behind the `▸ 2 advanced cards` line of
+the Motion card. They send the same requests as the Motion card, with more
+choices.
+
+![RX route playback in Results mode: the banner RX route playback · rx_001 · step 3 / 8 with Back to scene, the rays of that step ending at rx_001 on the road, and the UE trajectory panel with Run: Scene routes (1 receiver), the rx_001 row and the playback strip](../images/18_rx_route_playback.png)
+*Step 3 of 8 of the run along `rx_001`'s route: the banner names the clock, `rx_001`'s own marker carries the step's rays, and the **UE trajectory** panel (floated here) shows **Run:** **Scene routes (1 receiver)**, the route row and the playback strip.*
 
 **Run:** chooses what a run moves:
 
@@ -279,7 +288,8 @@ Below the table: **+ Waypoint** appends the actor's position, **⌖ Pick
 waypoint** appends a clicked point from the viewport, and **Record current
 pos** captures the pose you just dragged to. **dt** (s), **Speed** (m/s)
 and **Mode** (`once` / `loop` / `pingpong`) control the animation, which
-plays in **Results → Scenario playback** (`Simulate scenario` animates every
+plays in a scenario: the **Motion** card on the **Motion** tab, or the
+**Scenario playback** card in Advanced (`Simulate scenario` animates every
 actor along its own waypoints).
 
 **Pacing: dt or Speed.** By default the path is paced by **dt**: every
@@ -328,8 +338,9 @@ above the actor (the same point a scenario puts it), and one pass takes the
 actor's own time (its dt per waypoint, or length / speed). Without an attached
 RX the tooltip tells you to attach one (*Attached devices → Move onto
 actor*); a path whose waypoints all coincide disables it (*This flight path
-has no length.*). Results land in the **UE trajectory** panel like any other
-run, and the banner calls the playback **Trajectory playback**.
+has no length.*). Results land in the **UE trajectory** card (Advanced) like any other
+run; the Motion card's transport plays them at both levels. The banner calls
+the playback **Trajectory playback**.
 
 ---
 
@@ -347,6 +358,10 @@ the devices right now, and where that is controlled:
 | `Trajectory playback · rx_005 · step 3 / 8` | another stored run plays (an actor's ⚡ flight, older results) | *(Results › UE trajectory)* |
 | `Scenario · frame 5 / 20 · t = 2.11 s` | a scenario plays | *(Results › Scenario playback)* |
 | `GT vs DT playback · rx_001 · frame 5 / 40` | a measurement playback plays | *(Results › GT vs DT playback)* |
+
+In Basic the trajectory and scenario rows read *(Results › Motion)*: Basic
+keeps the UE trajectory and Scenario playback cards behind the Motion card's
+advanced line.
 
 Every banner except `Scene` has a **Back to scene** button: it stops the
 playback or preview and puts every device back at its saved position. Extra
@@ -377,7 +392,8 @@ The viewer follows these rules:
   returns to the scene with the notice *Saved rx_001. Back to the scene: the
   Scenario was moving rx_001.* Other edits (power, antenna) keep the view.
 - **Running a trajectory engages playback.** A fresh **Simulate trajectory**
-  (or ⚡ from an actor) turns the **UE trajectory** overlay toggle on and
+  (or ⚡ from an actor) turns the **UE trajectory** overlay toggle on (the
+  toggle of the **Show:** row, at both levels; not the Advanced card) and
   shows that step's rays at the receiver. Scrubbing the slider or pressing ▶
   moves the receiver and re-draws the per-frame rays.
 - **Pressing `Simulate paths` fully disengages playback.** The viewer
@@ -396,7 +412,7 @@ The viewer follows these rules:
   name) with **Open Results** and **Back to scene**.
 
 A trajectory result adds a playback transport under the **UE trajectory**
-panel: **▶ / ⏸**, a frame slider with a `frame/total` counter, **⟳** repeat,
+card (Advanced; the Motion card has a simpler one): **▶ / ⏸**, a frame slider with a `frame/total` counter, **⟳** repeat,
 and a speed select (0.5×–4×). Multi-UE runs add per-UE scrub bars and a
 **KPI UE** selector.
 

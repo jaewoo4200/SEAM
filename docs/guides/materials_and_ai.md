@@ -2,7 +2,7 @@
 
 > **English** · [한국어](materials_and_ai.ko.md)
 
-A textured scene that *looks* finished is not RF-ready. This guide walks
+**Level: Basic.** A textured scene that *looks* finished is not RF-ready. This guide walks
 through the three modes that turn visual geometry into a simulatable digital
 twin: the **RF Materials** library, **Validation**, and **AI Assist**.
 Everything here works with the Mock backend alone — no GPU or Sionna RT
@@ -180,7 +180,7 @@ press **Generate rules**. The LLM drafts editable rules — comma-separated
 name-match terms → material — which you can tweak or delete before pressing
 **Apply rules (N)**. Applying only *suggests*: the matched prims populate
 the same review cards above, and nothing is committed until **Apply
-decisions**.
+decisions (N)**.
 
 ### SEAM-Agent batch for large textured scenes
 

@@ -2,7 +2,7 @@
 
 > [English](simulation.md) · **한국어**
 
-SEAM Studio의 모든 계산은 **Results** 모드에서 이뤄집니다: 레이 경로,
+**수준: Basic.** 기본 흐름은 Basic으로 충분하고, Advanced로 표시한 절은 Advanced 수준이 필요합니다(툴바에서 **Advanced** 를 누르세요). SEAM Studio의 모든 계산은 **Results** 모드에서 이뤄집니다: 레이 경로,
 커버리지 라디오맵, MIMO 빔포밍, 링크별 채널 분석. 이 가이드는 각 솔버와
 핵심 노브, 결과를 읽는 법을 차례로 안내합니다. Sionna RT가 설치되어 있지
 않아도 전 과정이 **Mock 백엔드**로 동작하므로 GPU 없이 그대로 따라 할 수
@@ -22,7 +22,10 @@ analysis**, **Metrics dashboard**, **UE trajectory**, **Scenario playback**,
 프로필에서는 Metrics dashboard만 펼쳐진 채로 시작하므로, 나머지는 카드 헤더의
 **▸**를 눌러 여세요. 어느 모드에서든 툴바의 **Panels ▾** 메뉴에서 플로팅하거나
 좌/우 사이드바로 옮길 수 있고, 메뉴 마지막 행인 **Reset panel layout**은 모두
-원래 자리로 되돌립니다.
+원래 자리로 되돌립니다. 열 위의 작업 탭(**Links**, **Coverage**, **Motion**,
+**Data**, **All**)은 한 번에 한 작업만 보여 줍니다. Basic은 **Live & AI**와 기존
+**UE trajectory**, **Scenario playback** 카드를 `▸ … advanced …` 줄 뒤에 숨깁니다.
+보려면 Advanced로 전환하세요.
 
 **Global** 섹션은 모든 솔버(경로/라디오맵/빔포밍/채널)가 공유하는 설정입니다:
 
@@ -30,15 +33,15 @@ analysis**, **Metrics dashboard**, **UE trajectory**, **Scenario playback**,
 |---|---|
 | **Preset** | 대표 시나리오 설정을 Paths와 Radio map에 한 번에 적용: `28 GHz Indoor Lab`, `28 GHz Outdoor Campus`, `3.5 GHz Urban Macro`, `60 GHz Indoor`, `28 GHz UAV A2G`. 노브를 손으로 바꾸면 `Custom`으로 전환됩니다. 씬에 시뮬레이션 구성이 둘 이상 저장되어 있으면(Sample Demo의 `Default 28 GHz`와 `Sensing demo (3.5 GHz)`) 맨 위 **Stored configs** 묶음에 나옵니다. 하나를 고르면 그 구성이 그대로 Paths와 Radio map에 들어가고, 이후 모든 솔브의 결과 `simulation_config_id`에 그 id가 붙습니다(드롭다운 아래 *Results tagged …* 줄. 노브를 바꾸면 *(edited)*가 붙지만 id는 그대로). 프로젝트를 열면 첫 번째 저장 구성 위에 환경 프리셋의 솔버·격자 필드를 덮어 시작하므로, 첫 구성이 그 프리셋과 다른 프로젝트에서는 열자마자 *(edited)*가 붙습니다. 그 구성을 고르면 그대로 불러옵니다. 패널 아래 **Save as project default**는 Paths 구성을 그것을 불러온 저장 구성에 다시 씁니다. 두 번째 이후 저장 구성이 활성일 때는 버튼이 **Save to stored config "…"**로 바뀌고 그 구성의 id와 이름을 유지하며, 첫 번째 구성이 활성이면 예전처럼 프로젝트 기본 구성에 저장합니다. |
 | **Backend** | `auto` / `mock` / `sionna`. `auto`는 Sionna RT가 설치되어 있고 Dr.Jit 백엔드가 동작하면(CUDA GPU, 또는 CPU의 LLVM. [INSTALL](../../INSTALL.ko.md#실제-sionna-rt-엔진-자동-설치됨) 참고) 사용하고, 아니면 mock 솔버로 대체하며 그 이유를 결과 경고에 적습니다. |
-| **Engine** | 등록된 Sionna RT 버전이 둘 이상일 때만 표시 — paths 솔브를 돌릴 버전을 고릅니다(예: `Sionna RT 1.2.2`). [../engines.ko.md](../engines.ko.md) 참고. |
+| **Engine** | Advanced 전용. 등록된 Sionna RT 버전이 둘 이상일 때만 표시 — paths 솔브를 돌릴 버전을 고릅니다(예: `Sionna RT 1.2.2`). [../engines.ko.md](../engines.ko.md) 참고. |
 | **Frequency** (GHz) | 반송파 주파수(기본 28 GHz). |
 | **Bandwidth** (MHz) | 잡음·CFR·용량 계산에 쓰는 채널 대역폭. |
 | **Noise figure** (dB) | SNR/SINR용 수신기 잡음지수. |
-| **Seed** | 난수 시드 — 시드가 같으면 레이도 같습니다. |
+| **Seed** | Advanced 전용. 난수 시드 — 시드가 같으면 레이도 같습니다. |
 
 **Beamforming array** 설정은 별도의 **Beamforming** 섹션(4절)에 있습니다.
 **Live sync**(2초마다 씬을 폴링해 뷰어의 디바이스·액터 위치를 갱신)와 **Attach
-viewport to AI**는 **Live & AI** 섹션에 있습니다.
+viewport to AI**는 **Live & AI** 섹션(Advanced)에 있습니다.
 
 **디바이스 안테나.** TX와 RX는 디바이스 인스펙터에서 저마다 안테나(패턴, 편파, 배열
 크기)를 갖지만, Sionna RT에는 씬 단위 TX 배열과 RX 배열이 하나씩뿐입니다. 그래서
@@ -79,8 +82,8 @@ Sionna의 경로·센싱·시나리오 솔브는 처음 선택한 TX(RX)의 안�
 | **Balanced** | 10^6 | 3 |
 | **High** | 5×10^6 | 5 |
 
-**Max depth**(0–12)나 **Samples / it (log 10)**(10^4–10^7) 슬라이더를
-직접 움직이면 **Custom**으로 표시됩니다. 그 아래 메커니즘 체크박스
+이 절의 나머지는 Advanced가 필요합니다. **Max depth**(0–12)나
+**Samples / it (log 10)**(10^4–10^7) 슬라이더를 직접 움직이면 **Custom**으로 표시됩니다. 그 아래 메커니즘 체크박스
 (**Line of sight**, **Specular reflection**, **Diffuse reflection**,
 **Refraction**, **Diffraction**, **Edge diffraction**,
 **Lit-region diffraction**)로 솔버가 추적할 상호작용을 고릅니다.
@@ -93,7 +96,8 @@ Sionna의 경로·센싱·시나리오 솔브는 처음 선택한 TX(RX)의 안�
 
 Results 패널의 **Show:** 줄에서 오버레이를 각각 켜고 끕니다 — **Rays**,
 **Radio map**, **Beamforming**, **UE trajectory**, **Scenario**,
-**Playback**, **Beam lobe**, **Sensing**. 토글은 해당 결과가 생기기 전까지
+**Playback**, **Beam lobe**, **Sensing**. Basic에서는 결과가 있는 토글만 보이고,
+Advanced에서는 여덟 개가 모두 보입니다. 토글은 해당 결과가 생기기 전까지
 회색으로 비활성입니다(Playback은 `sensor_data/` 재생 팩이 있는 프로젝트,
 Beam lobe는 코드북 스윕 빔포밍 실행이 있어야 켜집니다).
 뷰어 컨트롤로 그려지는 경로를 거를 수 있습니다: **Strongest N**(또는
@@ -127,7 +131,8 @@ shown in Results* 라고 알려 줍니다([trajectory_uav.ko.md](trajectory_uav.
    **RSS**(dBm), 또는 **SINR**(dB).
 3. 옵션: **Cell size**(m), **Height**(m), **Metric** — `Path gain (dB)`,
    `RSS (dBm)`, `SINR (multi-TX)`. 섹션에는 별도의 **Accuracy** /
-   **Max depth** / **Samples** / 메커니즘 노브도 있습니다.
+   **Max depth** / **Samples** / 메커니즘 노브도 있습니다(**Accuracy** 외에는
+   Advanced).
 4. **Remove**로 오버레이를 지웁니다. **Auto update**(섹션 헤더에 있어서
    섹션이 접혀 있어도 쓸 수 있습니다)는 씬 편집 시 재계산하고, **every** 셀렉트(10 s / 30 s / 1 min / 5 min)는 라이브
    센싱 씬을 위해 고정 주기로 다시 풉니다.
@@ -175,9 +180,9 @@ shown in Results* 라고 알려 줍니다([trajectory_uav.ko.md](trajectory_uav.
 프로필에서는 접혀 있으니 헤더의 **▸**를 누른 뒤 안쪽의 **Channel analysis** 섹션을
 펼치세요. **Panels ▾**에서 열고, 3D 뷰와 나란히 보고 싶으면 플로팅하세요.
 
-1. **TX**와 **RX** 디바이스를 고르고 **CFR points**(대역 내 주파수 표본
-   수, 기본 128)를 설정합니다.
-2. 필요하면 **Live parameters**를 조정합니다: **Frequency (GHz)**,
+1. **TX**와 **RX** 디바이스를 고릅니다. Advanced에서는 **CFR points**(대역 내
+   주파수 표본 수, 기본 128)도 설정합니다.
+2. Advanced에서는 필요하면 **Live parameters**를 조정합니다: **Frequency (GHz)**,
    **Bandwidth (MHz)**, **TX power (dBm)**, **Noise figure (dB)**,
    **SCS (kHz)**(15/30/60/120). SCS 옆에는 파생값 **N_RB**(자원블록 수 =
    ⌊BW/(12·SCS)⌋)가 실시간으로 갱신되고, **Reset to config**는 값을 현재
@@ -207,7 +212,7 @@ shown in Results* 라고 알려 줍니다([trajectory_uav.ko.md](trajectory_uav.
 다시 실행합니다(먼저 수동 **Analyze**가 한 번 필요). **Clear**는 결과를
 지웁니다.
 
-접혀 있는 세 개의 확장 섹션도 있습니다: **Channel sweep**(설정 필드
+접혀 있는 세 개의 확장 섹션(Advanced)도 있습니다: **Channel sweep**(설정 필드
 하나를 스윕하며 링크 지표를 차트로 — **Run sweep**), **Doppler-time
 spectrogram**(**Compute spectrogram** — 시변 채널의 STFT 히트맵),
 **Flight-log validation**(**Validate** — 경로를 따라 실측 vs 예측

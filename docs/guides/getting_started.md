@@ -1,35 +1,38 @@
-# Getting Started: First Launch and UI Tour
+# Getting started: your first 10 minutes
 
 > **English** · [한국어](getting_started.ko.md)
 
-This guide takes you from a fresh install to knowing your way around the
-SEAM Studio window: the toolbar, the five mode tabs, the scene tree, the
-inspector, and the dockable panels. No GPU, no Sionna, no LLM required —
-everything here works with the built-in **Mock backend**. For the full
-installation reference see [INSTALL.md](../../INSTALL.md).
+**Level: Basic.** Ten minutes on the **Starter (1 TX · 1 RX)** project: one
+transmitter, one receiver and a car. You select an object, assign an RF
+material, simulate paths and a radio map, analyze the link, make the receiver
+move and import your own scene. These are the seven steps of the
+**Getting started** card in the app, in the same order and words. You need no
+GPU, no Sionna and no LLM: everything works on the built-in mock backend.
 
 ---
 
-## 1. Install and launch
+## Before you start
 
-There are two ways to run SEAM Studio. Pick one.
+There are two ways to run SEAM Studio. Pick one. The full reference is
+[INSTALL.md](../../INSTALL.md).
 
-### Route A — pip install (the packaged app)
+### Route A: pip install (the packaged app)
 
 ```bash
 pip install seam-studio
 seam-studio
 ```
 
-The `seam-studio` command starts the server on **http://127.0.0.1:8000**
-and opens your browser. On first run it bootstraps the **Sample Demo**
-project into `~/.seam/projects`, so the app never starts empty. Useful
-flags: `--port 9000`, `--project-root D:\twins`, `--no-browser`.
+The `seam-studio` command starts the server on **http://127.0.0.1:8000** and
+opens your browser. It creates the Starter project in `~/.seam/projects` (and,
+on the first run, the Sample Demo project too). Useful flags: `--port 9000`,
+`--project-root D:\twins`, `--no-browser`. A folder you name with
+`--project-root` never gets the Starter.
 
-### Route B — source checkout (dev servers)
+### Route B: source checkout (dev servers)
 
-Clone the repo, run the install script once
-([INSTALL.md](../../INSTALL.md) walks through it), then start both servers:
+Clone the repo and run the install script once
+([INSTALL.md](../../INSTALL.md) walks through it). Then start both servers:
 
 ```bash
 # Windows
@@ -38,213 +41,212 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 bash scripts/start.sh
 ```
 
-This runs the backend on :8000 and the Vite dev frontend on
-**http://localhost:5173** — open the :5173 address. The rest of this guide
-assumes the dev URL, but the packaged app looks identical.
+Open **http://localhost:5173**. The packaged app looks the same.
 
 ---
 
-## 2. The toolbar
+## What you see first
 
-![Visual mode with the Sample Demo project: scene tree on the left, textured 3D viewport in the middle, mode tabs and status chips in the toolbar](../images/01_visual_mode.png)
-*Visual mode on the Sample Demo project — scene tree, the seven devices (`tx_001`, `rx_001`, `tx_001_rx`, `tx_002` / `tx_002_rx`, `tx_003` / `tx_003_rx`), the actors `car_001` / `human_001` / `uav_001`, and the toolbar.*
+![A new browser on the Starter project in Basic: the Getting started card with 0 / 7 at the top of the left sidebar, the scene tree with tx_001, rx_001 and car_001 below it, and the Basic | Advanced switch and the ? button in the toolbar](../images/19_first_run.png)
+*A new browser opens the Starter in Basic. The **Getting started** card shows `0 / 7`.*
 
-From left to right, the top toolbar shows:
+A new browser opens the Starter project in the **Basic** level. Basic shows
+the controls a first project needs. The **Getting started** card sits at the
+top of the left sidebar. It lists the seven steps below and ticks each one by
+itself when you do it. **Show me** next to a step takes you to the right place.
 
-1. The **SEAM Studio** title and the **project select**. The Sample Demo
-   project loads automatically; switch projects here.
-2. **Rename** and **Duplicate** — rename the current project's display
-   name inline (Enter to save, Esc to cancel) or deep-copy the whole
-   project folder and open the copy.
-3. **Import** — bring in a new scene as a new project, either a
-   **Mitsuba XML** file (or a .zip bundle with meshes and textures) or an
-   **OpenStreetMap** rectangle fetched by coordinate.
-4. The five **mode tabs**:
+If your browser has used SEAM Studio before, it opens in **Advanced** with the
+card closed. Then:
 
-   | Tab | What it does |
-   |---|---|
-   | **Visual** | 3D scene navigation, picking, scene tree, inspector. |
-   | **RF Materials** | Color overlay per RF material; assign from a dropdown. |
-   | **Validation** | Scene validation warnings (unassigned materials, etc.). |
-   | **AI Assist** | AI material suggestions with review/approve workflow. |
-   | **Results** | All simulations: paths, radio map, beamforming, channel, … |
-
-5. **Panels ▾** — lists every dockable panel with its current dock state;
-   click a row to float it. The last row, **Reset panel layout**, puts every
-   panel back (see [section 5](#5-dockable-panels)).
-6. The **Env** select — `Auto (indoor)`, `Indoor`, or `Outdoor`. On
-   `Auto` the app infers the environment and applies matching solver
-   presets; the inferred value shows in parentheses.
-7. Two **status chips**:
-   - **Sionna** / **Mock only** — whether the real ray-tracing backend is
-     installed and has a working Dr.Jit backend (a CUDA GPU, or LLVM on the
-     CPU; `/api/health` says why when it does not). `Mock only` is fine for
-     learning the UI.
-   - Provider name (e.g. `rule_based`) / **AI off** — which AI suggestion
-     provider is active. The **⚙** button next to it opens the AI settings
-     (LM Studio / Ollama endpoint and default model).
-8. **Actions ▾** (Validate, Compile RF, Beamforming, Sensing solve, Export
-   RFData, Channel dataset (.npz), Sensing dataset (.npz), AODT export
-   (parquet), AODT import (parquet), Delete project…) and the blue
-   **Simulate paths** button.
+1. Press **Basic** in the toolbar.
+2. Press **?** in the toolbar. The card opens.
+3. Choose **Starter (1 TX · 1 RX)** in the project select (top left).
 
 ---
 
-## 3. Visual mode tour
+## The ten minutes
 
-Stay on the **Visual** tab and look at the left sidebar.
+### 1. Look around and select an object
 
-### Scene tree
+1. Stay in **Visual**, the first mode tab in the toolbar.
+2. Drag with the left mouse button to orbit. Drag with the right button to
+   pan. Scroll to zoom.
+3. Click a building. The inspector on the right shows it.
+4. Compare its two columns. **Visual material** is how the object looks.
+   **RF material** is how it behaves for radio waves.
+5. Click the red marker on the roof. That is the transmitter `tx_001`. The
+   blue marker on the street is the receiver `rx_001`.
 
-The tree mirrors the scene hierarchy (`/buildings/b01/walls`,
-`/roads/r01/surface`, …). Each mesh row carries a status dot showing its
-RF-material assignment state, the assigned material id, and an eye toggle
-(◉/◌) to hide or show it in the viewer. Click a row to select the object;
-Ctrl-click to multi-select.
+![Visual mode on the Starter: two buildings, a tree, the road with the car, the red transmitter on the roof and the blue receiver on the street](../images/01_visual_mode.png)
+*Visual mode on the Starter: the scene tree on the left, the 3D view in the middle, the toolbar on top.*
 
-### Devices section
+![The inspector with tx_001 selected](../images/02_inspector.png)
+*The inspector with `tx_001` selected.*
 
-The **Devices** header has four buttons:
+### 2. Assign an RF material
 
-- **+TX** / **+RX** — add a transmitter or a receiver.
-- **⤓ JSON** — import TX/RX devices from a JSON file (cartesian x/y/z or
-  geographic lat/lon; see [point_import.md](../point_import.md)).
-- **Clear all** — remove every radio device (click twice to confirm).
+1. Press **RF Materials** in the toolbar.
+2. Click the road. Its RF material `asphalt_custom` is only a suggestion so
+   far.
+3. In the **RF material library** on the right, click the `asphalt_custom`
+   row.
+4. Press **Assign to selection (1)**.
 
-The Sample Demo ships with `tx_001` ("Rooftop TX", red ▲), `rx_001`
-("Street RX", blue ●) and `tx_001_rx` ("TX 1 sensing RX", blue ●, at the
-TX's position: the co-located radar receiver that sensing, ISAC and the
-sensing coverage map use). Two more sensing sites (TRPs) on 10 m street
-masts east of the scene form, with the rooftop TX, a triangle that covers
-the drone's second leg (it starts outside it; see
-[sensing §6](sensing.md#6-sensing-over-time-detection-and-multistatic-fusion)): `tx_002`
-("TX 2", at (30, −30, 10) m) with `tx_002_rx` ("TX 2 sensing RX") and
-`tx_003` ("TX 3", at (35, 35, 10) m) with `tx_003_rx` ("TX 3 sensing RX").
-Each row has a × delete button. In the Visual and RF Materials tabs the
-**Delete** key also removes the selected device or actor, but only while
-the scene tree or the 3D viewport has the focus (click it first);
-Backspace never deletes. Every removal shows a notice with an **Undo**
-button. **↶ Undo** / **↷ Redo** (bottom left, or Ctrl+Z / Ctrl+Shift+Z,
-Cmd on macOS) step through your scene edits only: solves and their results
-are never undone, and the notice names what changed (for example
-"Undo: restored rx_002"). The selection stays highlighted when you switch
-tabs, but Delete does nothing outside Visual and RF Materials. While a route
-preview, a UE trajectory, a scenario or a playback moves a device or actor,
-the banner at the top left of the viewport names it (for example
-`Scenario · frame 5 / 20 · t = 2.11 s`) and offers **Back to scene**; the
-moving object stays selectable but has no gizmo, and Delete in the viewport
-leaves it alone with a notice that says so. Its × in the scene tree still
-deletes it. An undo or redo that changes a device or actor returns the
-viewport to the static scene, so the restored marker is shown.
+The road's status becomes `user_confirmed`, and the project saves it. The
+buildings and the tree of the Starter already have confirmed materials. If you
+assign one of them a new material, the button asks once more before it
+replaces the old one.
 
-A receiver can also carry its own route: select it and use the **Route**
-section of its inspector (**Draw from here**, **Pick start and end**,
-**Import JSON…**). The scene tree then shows a **route** badge after it, and
-a receiver that rides an actor shows **on** plus the actor id. See
-[trajectory_uav.md](trajectory_uav.md) §2 for a step-by-step example.
+### 3. Simulate paths
 
-### Actors section
+1. Press the blue **Simulate paths** button at the right end of the toolbar.
+2. The app switches to **Results** and opens the **Links** tab.
+3. Rays now run from `tx_001` to `rx_001`. Cyan is line of sight, magenta a
+   reflection, orange a diffraction.
+4. The table under the rays lists one path per row with its power and delay.
+   Click a row to see where that path bounces.
 
-Actors are movable scatterers with their own RF geometry. The **Actors**
-header adds them with **+Car**, **+Human**, **+UAV**, and **+Custom**.
-The demo includes `car_001` (a sedan driving down the road), `human_001`
-(a pedestrian) and `uav_001` ("Drone", a TR 38.901 sensing target flying
-an L at 40 m; see [sensing.md](sensing.md)). The sensing RX and the drone
-arrived in v0.1.14, TX 2 and TX 3 (with their sensing RXs) and the 3.5 GHz
-`sensing_fr1` config in v0.1.15: a Sample Demo created by an earlier
-version keeps its original devices and actors (to get the current one,
-create a fresh demo as the [sensing guide](sensing.md) intro shows).
+The mock backend draws synthetic rays, which is enough to learn the app. With
+Sionna RT installed, the same button traces real rays.
 
-### Navigating and picking
+![Results mode on the Links tab after Simulate paths: rays from tx_001 to rx_001 and the path table](../images/06_paths.png)
+*The Links tab after **Simulate paths**: one link, `tx_001` to `rx_001`.*
 
-- **Left-drag** — orbit around the scene.
-- **Right-drag** — pan.
-- **Scroll wheel** — zoom.
-- **Click an object** — select it (the inspector on the right updates).
-  Clicking a device or actor also shows an X/Y/Z translate gizmo you can
-  drag to move it. Dragging a receiver that has a route moves its whole
-  route.
+### 4. Simulate radio map
 
-The muted **Scene** banner at the top left of the viewport means every
-device stands at its saved position. When a preview or playback moves them,
-the banner names it and shows **Back to scene**
-([trajectory_uav.md](trajectory_uav.md) §5).
+1. Press the **Coverage** tab at the top of the Results column.
+2. Press **Simulate radio map** at the top of the **Results** card.
+3. A colored map covers the ground. The legend names the metric and its unit.
 
----
+To change the grid, open the **Radio map** section of the **Simulation** card.
+Set **Cell size**, **Height** or **Metric**, then press **Simulate radio map**
+again.
 
-## 4. The inspector
+![A radio map over the Starter scene with its legend](../images/07_radio_map.png)
+*A radio map on the Coverage tab.*
 
-![Inspector with the window prim selected: name and semantic tags, visual material and RF material side by side, and the material authoring buttons](../images/02_inspector.png)
-*The inspector for `window_01` — semantic tags `building, window`, visual material `blue_glass_pbr`, RF material still unassigned.*
+### 5. Analyze a link
 
-Click the window prim (`/buildings/b01/window_01`) in the tree or the
-viewport. The inspector shows, top to bottom:
+1. Press the **Links** tab.
+2. Scroll to the **Channel analysis** card and click **▸** in its header.
+3. Click the **Channel analysis** section inside the card to open it.
+4. Keep **TX** at `tx_001` and **RX** at `rx_001`.
+5. Press **Analyze**.
 
-1. **Name & tags** — the prim's display name and its comma-separated
-   **Semantic tags** (here `building, window`). Tags drive rule-based and
-   AI material suggestions; both fields commit on Enter or blur.
-2. Two side-by-side columns:
-   - **Visual material** — what the object *looks like*: material name/id
-     (`blue_glass_pbr`), texture, base color.
-   - **RF material** — how it *behaves electromagnetically*: material,
-     assignment status badge (the demo window starts `unassigned`),
-     sources, confidence, thickness, scattering, XPD.
+The card shows the **Link budget** of the link and its channel charts. The
+**Metrics dashboard** card shows the same numbers as paper-style charts.
 
-   This split is the core idea of the app: a blue-glass texture tells you
-   nothing certain about RF penetration loss, so the two bindings are
-   authored and validated separately.
-3. **Material authoring** — one home for every way to fix that:
-   - a dropdown to assign an RF material directly (saved as
-     user-confirmed),
-   - **Suggest with AI** — asks the AI provider for a proposal and jumps
-     to the AI Assist review screen,
-   - **Split into connected parts…** — break a merged mesh (e.g. a whole
-     city block exported as one blob) into per-part prims,
-   - **SEAM-Agent (AI material authoring)…** — an agent that captures
-     multi-view renders of the mesh, segments it, and proposes an RF
-     material per region with evidence.
+### 6. Make the receiver move
 
-Selecting a device instead shows an editable device card (position,
-power, antenna array, orientation); selecting an actor shows pose, size,
-RF material, attached devices, and a waypoint trajectory editor.
+1. Press the **Motion** tab.
+2. The **Motion** card asks you to give the receiver a route first. Press
+   **Draw from here**.
+3. Click two or three points on the road, east of `rx_001`.
+4. Press Enter. The route is saved, and a dashed line shows it.
+5. Under **What moves?**, `rx_001` and the car `car_001` are both ticked.
+6. Press **Simulate scenario**.
+7. Press the play button of the card. `rx_001` walks its route while the car
+   drives, and the rays follow every frame. **Link metrics** lists the link
+   of the current frame.
+8. Press **Back to scene** in the banner at the top left of the 3D view. Every
+   device returns to its saved position.
 
----
+The **dt** field already fits the route, so one run covers the whole route.
 
-## 5. Dockable panels
+![The Motion card after a scenario: What moves? with rx_001 and car_001 ticked, the transport and Link metrics](../images/20_motion_card.png)
+*The **Motion** card after **Simulate scenario**.*
 
-Result panels (Metrics dashboard, Channel analysis, UE trajectory,
-Scenario playback, ML dataset) are dockable, photo-editor style. They sit
-in the right sidebar of the Results tab, below the Simulation and Results
-panels. On a new browser profile only the **Metrics dashboard** starts
-expanded; the others start collapsed, so click the **▸** at the left of a
-panel header to open it (**▾** closes it again). The browser remembers what
-you open. Small buttons on the right of each panel header move it:
+### 7. Import your own scene
 
-- **◧ / ◨** — dock to the left / right sidebar.
-- **⧉** — detach as a **floating window** over the viewport; drag its
-  header to move it, drag edges to resize.
+1. Press **Import** in the toolbar.
+2. Choose **OpenStreetMap** to fetch the buildings of a real place, or
+   **Mitsuba XML** to load a scene file.
+3. Fill in the dialog and press **Import**. [scene_import.md](scene_import.md)
+   explains each field.
+4. The new project opens. It has no transmitter and no receiver yet, so a
+   **Next steps** card appears above the scene tree.
+5. In that card, press **+TX**, then **+RX**, then **Simulate paths**.
 
-A floated panel survives mode-tab switches — float the Channel analysis
-panel and it stays visible while you edit the scene in Visual mode. The
-**Panels ▾** toolbar menu reaches every panel from any mode: clicking a
-row floats it (or focuses it if already floating), and the ◧/◨ buttons
-next to each row dock it back. If a panel ends up somewhere you cannot find,
-pick **Reset panel layout** at the bottom of the menu: every panel docks back
-to the right sidebar, with Metrics expanded and the others collapsed.
+The **Getting started** card now shows `7 / 7`.
 
 ---
 
 ## Where to go next
 
-Work through the [15-minute tutorial](../../TUTORIAL.md) — it runs the
-whole loop from material assignment to path simulation, radio maps, and
-ML dataset export, entirely on the Mock backend if needed.
+- [TUTORIAL.md](../../TUTORIAL.md): a 15-minute session on the same Starter,
+  one path per step, with beamforming and an ML dataset.
+- [Sensing in 10 minutes](sensing_quickstart.md): a first radar sensing run.
+- [Going further](going_further.md): the optional knobs, stored configs and the
+  programmatic API.
+- Topic guides: [simulation.md](simulation.md),
+  [trajectory_uav.md](trajectory_uav.md), [scene_import.md](scene_import.md),
+  [materials_and_ai.md](materials_and_ai.md).
+
+---
+
+## The window at a glance
+
+### Toolbar, left to right
+
+1. The project select, then **Rename** and **Duplicate**.
+2. **Import**: a new scene as a new project.
+3. The five mode tabs:
+
+   | Tab | What it does |
+   |---|---|
+   | **Visual** | 3D navigation, picking, scene tree, inspector. |
+   | **RF Materials** | Color overlay per RF material; assign materials. |
+   | **Validation** | Scene checks (unassigned materials and more). |
+   | **AI Assist** | AI material suggestions that you review and apply. |
+   | **Results** | Every simulation: paths, radio map, beamforming, channel, motion, datasets. |
+
+4. **Panels ▾**: every dockable card. Its last row, **Reset panel layout**,
+   puts every card back in the right sidebar.
+5. **Env**: `Auto`, `Indoor` or `Outdoor` solver presets.
+6. **Basic | Advanced**: the level. Basic hides research options. Advanced
+   shows every option. Your browser remembers the choice.
+7. Two status chips: **Sionna** or **Mock only** (is real ray tracing
+   installed?), and the AI provider or **AI off**. **⚙** opens the AI settings.
+8. **?** reopens the **Getting started** card.
+9. **Actions ▾** (validate, compile, exports and more) and the blue
+   **Simulate paths** button.
+
+### The Results column
+
+Tabs sort the column by task: **Links** (paths, beamforming, channel analysis,
+metrics), **Coverage** (radio maps), **Motion** (moving receivers and actors),
+**Data** (ML datasets, exports, run history) and **All** (everything in one
+column). The Advanced level adds a **Sensing** tab. A solve opens the tab of
+its result, unless you are on **All**.
+
+In Basic, a group of hidden options shows one line such as
+`▸ 2 advanced options: Engine, Seed`. Click it to show them for this session.
+When a hidden option differs from its preset, a chip under the card title
+names it (`Advanced settings in use: …`). Hidden options keep their values and
+are still sent with every run.
+
+### Dockable cards
+
+The cards below the Results card (Metrics dashboard, Channel analysis, ML
+dataset and others) open with **▸** and close with **▾**. The buttons on the
+right of a card header move it: **◧ / ◨** dock it left or right, and **⧉**
+floats it over the 3D view. A floating card stays when you switch mode tabs.
+
+### Scene tree
+
+The **Devices** header adds a transmitter or a receiver with **+TX** and
+**+RX**. **⤓ JSON** imports devices from a file
+([point_import.md](../point_import.md)). **↶ Undo** and **↷ Redo** (bottom
+left, or Ctrl+Z and Ctrl+Shift+Z) step through scene edits. Solves are never
+undone.
+
+---
 
 ## Related docs
 
-- [TUTORIAL.md](../../TUTORIAL.md) — 15-minute first session, end to end
-- [INSTALL.md](../../INSTALL.md) — full installation guide (Sionna RT, local LLM)
-- [architecture.md](../architecture.md) — how frontend, backend, and engines fit together
-- [scene_format.md](../scene_format.md) — the `.seam` project / scene format
-- [rf_materials.md](../rf_materials.md) — the RF material library
-- [ai_assistant.md](../ai_assistant.md) — AI material suggestion workflow
+- [TUTORIAL.md](../../TUTORIAL.md): 15-minute first session, end to end
+- [INSTALL.md](../../INSTALL.md): full installation guide (Sionna RT, local LLM)
+- [architecture.md](../architecture.md): how frontend, backend and engines fit together
+- [scene_format.md](../scene_format.md): the `.seam` project and scene format
+- [rf_materials.md](../rf_materials.md): the RF material library
+- [ai_assistant.md](../ai_assistant.md): the AI material suggestion workflow

@@ -9,6 +9,101 @@ described in the GitHub release notes.
 
 ## [Unreleased]
 
+A beginner-first screen on top of the v0.1.19 one (feedback: "the UI is too
+cluttered for a beginner"). The full screen stays as the Advanced level, so
+existing workflows do not change. No request body, solver default or stored
+project changes; the only backend addition is the Starter template.
+
+### Added
+
+- **Basic and Advanced levels.** A **Basic | Advanced** switch in the
+  toolbar. Basic shows the controls a first project needs and hides research
+  options (Engine, Seed, Max depth, Samples, mechanisms, candidate and kept
+  path counts, Live & AI, the radio-map period, the Channel analysis live
+  parameters, sweeps and spectrograms, the ISAC and sensing sections, the
+  scenario sensing form, sensing and AODT actions) behind one
+  "▸ N advanced options" line per group; a click shows the group for the
+  session. A chip under the Simulation title ("Advanced settings in use: …")
+  names a hidden option that differs from its preset. Hidden options keep
+  their values and are still sent with every run. Advanced is the v0.1.19
+  screen. The level is kept per browser, never in a project.
+- **Task tabs in Results:** Links, Coverage, Motion, Sensing (Advanced
+  only), Data and All. All is the v0.1.19 single column; Advanced starts on
+  All, Basic on Links. A solve opens the tab of its result unless you are on
+  All or Data. Every tab stays mounted; floated and left-docked cards ignore
+  the tabs.
+- **Getting started checklist.** A new browser shows a card at the top of
+  the left sidebar with seven steps (select an object, assign an RF
+  material, Simulate paths, Simulate radio map, analyze a link, make the
+  receiver move, import your own scene). Steps tick themselves; **Show me**
+  switches to the right mode, tab and section. × closes it, **?** in the
+  toolbar reopens it.
+- **Starter (1 TX · 1 RX) project** (`POST /api/projects` with
+  `"template": "starter"`): the Sample Demo's geometry with `tx_001`,
+  `rx_001`, the car `car_001` and the `default` config, and an RF material on
+  every mesh prim, so the first Sionna solve sees both buildings and the
+  tree. `seam-studio` and a source checkout create it in the default project
+  folder when it is missing; a folder named with `--project-root` or
+  `SEAM_PROJECT_ROOTS` never gets it. A new browser opens it first. The
+  Sample Demo is unchanged.
+- **Next steps card** (Basic): when the open scene has no transmitter or no
+  receiver, for example right after an import, a card above the scene tree
+  says what is missing and offers **+TX**, **+RX** and **Simulate paths**.
+- **Sensing sites** (Basic): the scene tree groups receivers that stand at a
+  transmitter (the Sample Demo's `*_rx` sensing receivers) under one
+  collapsed row.
+- **Motion card** on the Motion tab (both levels): **What moves?** lists the
+  routed receivers and the actors with a trajectory, one button runs a
+  scenario (everything ticked) or a trajectory (only receivers ticked), and a
+  transport plays the result. It sends the same requests as the classic
+  cards. Basic keeps the classic **UE trajectory** and **Scenario playback**
+  cards behind a line; Advanced shows them below the Motion card and alone
+  on All.
+- **Guides:** `getting_started` is now "First 10 minutes" on the Starter in
+  Basic, with the checklist's seven steps as its sections. TUTORIAL starts on
+  the Starter, takes one path per step and adds up to 15 minutes; its
+  optional paragraphs moved to the new **Going further** guide. A new
+  **Sensing in 10 minutes** guide leads into the sensing reference. Every
+  guide states the level it needs.
+- **CI checks the guides' UI labels:** `scripts/check_guide_labels.mjs`
+  fails when a bold label in a guide does not exist in `frontend/src`, and
+  warns when a Basic guide names a control that Basic hides.
+
+### Changed
+
+- **Beginner-readable errors** (both levels): backend messages such as
+  `scene has no transmitter` show as a sentence that says what to do, with
+  the raw text in brackets. A paths solve on a scene without a TX or an RX,
+  and a radio map on a scene without a TX, now end in an error that stays
+  instead of a success notice.
+- Hints and the viewport banner name the Motion tab in Basic, where the
+  classic cards are hidden. In Advanced the actor inspector hint now reads
+  "Animates in Results › UE trajectory." (it named the Scenario playback
+  card, but the shortcut runs a trajectory) and the empty Metrics hint names
+  the UE trajectory card (there is no "Trajectory panel").
+- The Backend select explains auto and mock in its tooltip. The beamforming
+  array selects have accessible names, the Accuracy buttons report their
+  pressed state, and the Channel analysis section headers report
+  expanded/collapsed.
+- `scripts/build_website_guides.py` refreshes a re-captured screenshot on the
+  website (it copied only missing ones) and lists the two new guides.
+
+### Upgrading
+
+Your browser keeps the full screen (Advanced, All tab). The new Basic level,
+tabs and Getting started card are one click away: **Basic | Advanced** and
+**?** in the toolbar. A browser that never opened SEAM Studio on this
+address (a new port, cleared site data) starts in Basic; switch once with
+**Basic | Advanced**. When you start without `--project-root`, a Starter
+project is created in your default project folder if it is missing (deleting
+it brings it back on the next start); an explicit `--project-root` or
+`SEAM_PROJECT_ROOTS` folder never gets it. Nothing else on disk changes.
+Scripts that drive the app in a browser: automated browsers
+(`navigator.webdriver`) keep the Advanced screen; to pin it explicitly, set
+`stw.uiLevel.v1` to `"advanced"` and `stw.firstRun.v1` to
+`{"v":1,"dismissed":true,"collapsed":false,"done":[]}` in localStorage
+before the app loads.
+
 ## [0.1.19] - 2026-12-04
 
 ### Added

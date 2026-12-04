@@ -2,7 +2,7 @@
 
 > [English](trajectory_uav.md) · **한국어**
 
-정적 TX→RX 솔브가 한 순간의 스냅샷이라면, **궤적(trajectory)** 은 수신기가
+**수준: Basic.** 기본 흐름은 Basic으로 충분하고, Advanced로 표시한 절은 Advanced 수준이 필요합니다(툴바에서 **Advanced** 를 누르세요). 정적 TX→RX 솔브가 한 순간의 스냅샷이라면, **궤적(trajectory)** 은 수신기가
 씬을 날거나 달리거나 걸어가는 동안 링크가 어떻게 변하는지를 보여줍니다. 이
 가이드에서는 수신기 자신의 경로(씬에 저장됨), 그 경로를 따라 솔브하는 UE 궤적
 실행, 안테나를 부착한 UAV 액터, 뷰포트에서 무엇이 디바이스를 움직이는지 알려
@@ -16,7 +16,7 @@
 | 방식 | 위치 | 무엇이 움직이나 |
 |---|---|---|
 | **수신기 경로** | **Visual** 모드 → RX 선택 → 인스펙터 **Route** 섹션 | 수신기 자체. 경로는 씬에 저장되고, 시나리오는 수신기를 그 경로를 따라 움직이며, UE 궤적 실행은 그 경로를 따라 솔브합니다. |
-| **UE 궤적 실행** | **Results** 모드 → **UE trajectory** 패널 | 저장된 경로들(**Scene routes**)을 실행하거나, 저장하지 않는 직선을 따라 수신기 하나를 움직입니다. 스텝마다 한 번씩 솔브하고 레이도 함께 나옵니다. |
+| **UE 궤적 실행** | **Results** 모드 → **Motion** 탭: **Motion** 카드, 또는 **UE trajectory** 카드(Advanced) | 저장된 경로들(UE trajectory 카드의 **Scene routes (N receivers)**)을 실행하거나, Advanced에서는 저장하지 않는 직선을 따라 수신기 하나를 움직입니다. 스텝마다 한 번씩 솔브하고 레이도 함께 나옵니다. |
 | **액터 비행 경로** | 액터 선택 → 인스펙터 **Trajectory** 섹션 | 액터(예: UAV)가 자신의 웨이포인트를 따라가고, 액터에 부착된 수신기가 함께 이동합니다. |
 
 수신기는 자신의 경로를 따르거나 액터에 타거나 둘 중 하나이며, 둘 다일 수는
@@ -59,31 +59,29 @@ Sample Demo를 씁니다(`rx_001` "Street RX" 는 도로 위에 서 있고, 자�
    scene** 버튼이 표시됩니다. 슬라이더를 끌어 원하는 시점으로 옮길 수 있습니다.
    미리보기는 마커만 움직이고 레이는 그리지 않습니다. **⏸** 는 잠시 멈추고,
    **Back to scene** 은 미리보기를 끝내고 마커를 시작점으로 되돌립니다.
-5. **레이와 함께 재생합니다.** **Results** 모드로 바꾸고 **UE trajectory** 패널을
-   엽니다(접힌 채 시작하는 도크 카드이므로 헤더의 **▸** 를 누르세요). **Run:** 은
-   **Scene routes (1 receiver)** 로 선택돼 있고, `rx_001 · 2 points · 15.0 m ·
-   1.5 m/s · once` 행의 체크박스(*Include in this run*)가 켜져 있습니다. 그 아래
-   *Time step … s (from the routes' pace)* 가 스텝 사이의 시간 간격을 알려 줍니다.
-   **Simulate trajectory** 를 누른 뒤 재생 줄의 **▶** 를 누릅니다. `rx_001` 자신의
-   마커가 스텝마다 레이와 함께 경로를 따라 움직이고, 배너에
-   `RX route playback · rx_001 · step 3 / 8` *(Results › UE trajectory)* 가
-   표시됩니다.
-
-   ![Results 모드의 RX route playback: Back to scene 이 있는 배너 RX route playback · rx_001 · step 3 / 8, 도로 위 rx_001 에서 끝나는 그 스텝의 레이, 그리고 Run: Scene routes (1 receiver)·rx_001 행·재생 줄이 있는 UE trajectory 패널](../images/18_rx_route_playback.png)
-   *`rx_001` 의 경로를 따라 돈 실행의 8스텝 중 3번째 — 배너가 시계를 알려 주고, `rx_001` 자신의 마커가 그 스텝의 레이를 받으며, **UE trajectory** 패널(여기서는 띄워 둠)에 **Run:** **Scene routes (1 receiver)**, 경로 행, 재생 줄이 보입니다.*
-
-6. **자동차와 함께 시나리오를 돌립니다.** **Scenario playback** 패널을 엽니다.
-   힌트에 *Receivers with a route move along it on the scenario clock.* 이라고
-   적혀 있습니다. 기본값(**Num frames** 20, **dt** 0.1 s)으로는 시나리오가 1.9 s만
-   다루므로, 패널이 `Scenario covers 1.9 s; rx_001's route takes 10.0 s (one
-   pass).` 라고 경고합니다. **Fit to routes** 를 누르면 마지막 프레임이 가장 긴
-   경로의 끝에 닿도록 **dt** 가 맞춰집니다. **Simulate scenario** 를 누른 뒤
-   **▶** 를 누릅니다. `car_001` 이 도로를 달리는 동안 `rx_001` 이 자신의 경로를
-   걷고, 배너에 `Scenario · frame 5 / 20 · t = 2.11 s`
-   *(Results › Scenario playback)* 가 표시됩니다. `rx_001` 을 클릭하면 선택은
-   되지만 이동 기즈모는 나타나지 않고, 배너 둘째 줄에
+5. **레이와 함께 재생합니다.** **Results** 모드로 바꾸고 **Motion** 탭을 누릅니다.
+   **Motion** 카드의 **What moves?** 아래에 `rx_001 · 2 points · 15.0 m · 1.5 m/s ·
+   once` 행과, 궤적이 있는 액터마다 한 행(Sample Demo에서는 `car_001`, `human_001`,
+   `uav_001`)이 모두 체크된 채 나옵니다. 액터 행의 체크를 꺼서 `rx_001` 만 남기면
+   버튼이 **Simulate trajectory** 로 바뀝니다. 누른 뒤 카드의 재생 버튼을 누릅니다.
+   `rx_001` 자신의 마커가 스텝마다 레이와 함께 경로를 따라 움직이고, 배너에
+   `RX route playback · rx_001 · step 3 / 8` *(Results › Motion)* 가 표시됩니다.
+   경로를 따라 8개 점으로 실행합니다. 점 개수 등은 UE trajectory 카드(3절,
+   Advanced)에서 정합니다.
+6. **자동차와 함께 시나리오를 돌립니다.** 모든 행을 다시 체크합니다. 버튼이
+   **Simulate scenario** 로 바뀝니다. **Num frames** 는 20이고 **dt** 는 이미 경로에
+   맞춰져 있어서, 마지막 프레임이 `rx_001` 경로의 끝에 닿습니다. **dt** 를 바꿔
+   시나리오가 경로보다 짧아지면 카드가 알려 주고, **Fit to routes** 가 **dt** 를 다시
+   맞춥니다. **Simulate scenario** 를 누른 뒤 재생 버튼을 누릅니다. `car_001` 이
+   도로를 달리는 동안 `rx_001` 이 자신의 경로를 걷고, 배너에
+   `Scenario · frame 5 / 20 · t = 2.11 s` *(Results › Motion)* 가 표시됩니다.
+   `rx_001` 을 클릭하면 선택은 되지만 이동 기즈모는 나타나지 않고, 배너 둘째 줄에
    *rx_001 moves with the Scenario. Back to scene to move or delete it here.* 가
    표시됩니다. **Back to scene** 을 누르면 모든 디바이스가 저장된 위치로 돌아옵니다.
+
+   ![Motion 탭에서 시나리오를 돌린 뒤의 Motion 카드: 경로가 있는 rx_001과 액터들이 체크된 What moves?, 트랜스포트, Link metrics](../images/20_motion_card.png)
+   *시나리오를 실행한 뒤의 **Motion** 카드: **What moves?** 의 행들, 트랜스포트, **Link metrics**.*
+
 7. **경로를 지웁니다.** **Visual** 모드에서 `rx_001` 을 선택한 채 Route 섹션의
    **Remove route** 를 누릅니다. 알림에 *Removed the route of rx_001; it is fixed
    at its position. Undo restores the route.* 가 뜨고, **route** 배지와 점선이
@@ -151,6 +149,14 @@ Remove route to make the receiver fixed.*). 행 이름을 클릭하면 점선 �
 ---
 
 ## 3. UE trajectory 패널
+
+**수준: Advanced.** 기존 **UE trajectory** 카드와 다음 소절의 **Scenario playback**
+카드는 Advanced에서 **Motion** 탭의 Motion 카드 아래에 보입니다. Basic에서는 Motion
+카드의 `▸ 2 advanced cards` 줄 뒤에 숨어 있습니다. Motion 카드와 같은 요청을 보내고,
+선택지가 더 많습니다.
+
+![Results 모드의 RX route playback: Back to scene 이 있는 배너 RX route playback · rx_001 · step 3 / 8, 도로 위 rx_001 에서 끝나는 그 스텝의 레이, 그리고 Run: Scene routes (1 receiver)·rx_001 행·재생 줄이 있는 UE trajectory 패널](../images/18_rx_route_playback.png)
+*`rx_001` 의 경로를 따라 돈 실행의 8스텝 중 3번째 — 배너가 시계를 알려 주고, `rx_001` 자신의 마커가 그 스텝의 레이를 받으며, **UE trajectory** 패널(여기서는 띄워 둠)에 **Run:** **Scene routes (1 receiver)**, 경로 행, 재생 줄이 보입니다.*
 
 **Run:** 은 실행에서 무엇을 움직일지 고릅니다:
 
@@ -261,8 +267,8 @@ own route.*).
 표 아래의 **+ Waypoint** 는 액터의 현재 위치를 추가하고, **⌖ Pick
 waypoint** 는 뷰포트에서 클릭한 점을 추가하며, **Record current pos** 는 방금
 드래그해 놓은 포즈를 기록합니다. **dt**(s), **Speed**(m/s), **Mode**(`once` /
-`loop` / `pingpong`)가 애니메이션을 제어하고, 재생은 **Results → Scenario
-playback** 에서 합니다(`Simulate scenario` 가 모든 액터를 각자의 웨이포인트를
+`loop` / `pingpong`)가 애니메이션을 제어하고, 재생은 시나리오에서 합니다: **Motion** 탭의
+**Motion** 카드, 또는 Advanced의 **Scenario playback** 카드(`Simulate scenario` 가 모든 액터를 각자의 웨이포인트를
 따라 움직입니다).
 
 **진행 방식: dt 또는 Speed.** 기본값은 **dt** 진행입니다. 구간이 길든 짧든
@@ -307,7 +313,8 @@ v0.1.14 이전에는 이런 프레임이 두 구간의 평균(10 m/s로 90° 꺾
 dt, 또는 길이 / 속력)이 걸립니다. 부착된 RX가 없으면 툴팁이 먼저 RX를 부착하라고
 알려 주고(*Attached devices → Move onto actor*), 웨이포인트가 모두 한 점에 겹치면
 버튼이 비활성화됩니다(*This flight path has no length.*). 결과는 다른 실행처럼
-**UE trajectory** 패널에 나타나고, 배너는 이 재생을 **Trajectory playback** 이라고
+**UE trajectory** 카드(Advanced)에 나타나고, Motion 카드의 트랜스포트는 두 수준 모두에서
+재생합니다. 배너는 이 재생을 **Trajectory playback** 이라고
 부릅니다.
 
 ---
@@ -326,6 +333,10 @@ dt, 또는 길이 / 속력)이 걸립니다. 부착된 RX가 없으면 툴팁이
 | `Trajectory playback · rx_005 · step 3 / 8` | 그 밖의 저장된 실행(액터의 ⚡ 비행, 이전 결과)을 재생할 때 | *(Results › UE trajectory)* |
 | `Scenario · frame 5 / 20 · t = 2.11 s` | 시나리오를 재생할 때 | *(Results › Scenario playback)* |
 | `GT vs DT playback · rx_001 · frame 5 / 40` | 측정 재생 중 | *(Results › GT vs DT playback)* |
+
+Basic에서는 궤적과 시나리오 행이 *(Results › Motion)* 으로 표시됩니다. Basic은 UE
+trajectory 카드와 Scenario playback 카드를 Motion 카드의 advanced 줄 뒤에 숨기기
+때문입니다.
 
 `Scene` 을 뺀 모든 배너에는 **Back to scene** 버튼이 있습니다. 재생이나
 미리보기를 멈추고 모든 디바이스를 저장된 위치로 되돌립니다. 카운터 뒤에 붙는
@@ -353,8 +364,8 @@ scrub`, `· rx_009 is no longer in the scene`, 그리고 경로가 있는 수신
   *Saved rx_001. Back to the scene: the Scenario was moving rx_001.* 알림이
   뜹니다. 다른 편집(전력, 안테나)은 보기를 그대로 둡니다.
 - **궤적을 실행하면 재생이 활성화(engage)됩니다.** 새로 **Simulate trajectory**
-  를 누르면(액터의 ⚡ 버튼도 동일) **UE trajectory** 오버레이 토글이 켜지고, 그
-  스텝의 레이가 수신기에 그려집니다. 슬라이더를 스크럽하거나 ▶ 를 누르면 수신기가
+  를 누르면(액터의 ⚡ 버튼도 동일) **UE trajectory** 오버레이 토글(Advanced 카드가 아니라
+  **Show:** 줄의 토글, 두 수준 모두)이 켜지고, 그 스텝의 레이가 수신기에 그려집니다. 슬라이더를 스크럽하거나 ▶ 를 누르면 수신기가
   움직이며 프레임별 레이가 다시 그려집니다.
 - **`Simulate paths` 를 누르면 재생이 완전히 해제(disengage)됩니다.** 뷰어가 새
   정적 경로 결과로 전환되면서 **UE trajectory** 토글이 꺼지고, 재생이 멈추고,
@@ -370,7 +381,8 @@ scrub`, `· rx_009 is no longer in the scene`, 그리고 경로가 있는 수신
   칩이 *Scenario is shown in Results*(또는 실행 이름)와 함께 **Open Results** 와
   **Back to scene** 을 보여 줍니다.
 
-궤적 결과가 생기면 **UE trajectory** 패널 아래에 재생 트랜스포트가 붙습니다:
+궤적 결과가 생기면 **UE trajectory** 카드(Advanced. Motion 카드에는 더 간단한 것이 있음)
+아래에 재생 트랜스포트가 붙습니다:
 **▶ / ⏸**, `현재/전체` 카운터가 달린 프레임 슬라이더, **⟳** 반복, 속도
 셀렉트(0.5×–4×). 다중 UE 실행에서는 UE별 스크럽 바와 **KPI UE** 셀렉터가
 추가됩니다.
