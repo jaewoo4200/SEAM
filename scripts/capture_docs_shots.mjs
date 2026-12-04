@@ -12,16 +12,32 @@
 //                                       [--engine mock|sionna]
 //
 // The Sample Demo shots run on the project "sample_demo" (seed it with
-// POST /api/projects {"name": "Sample Demo", "template": "demo"}); the solves
-// use its stored config (backend "auto") unless --engine overrides it.
+// POST /api/projects {"name": "Sample Demo", "template": "demo"}); the
+// first-run shots (19, 01, 02, 06, 07, 20) run on the Starter (seed it with
+// POST /api/projects {"name": "Starter (1 TX · 1 RX)", "template": "starter"};
+// a backend started with explicit project roots does not create it, and the
+// body must be UTF-8: curl from Git Bash sends the middle dot in the console
+// code page and gets HTTP 400, node fetch does not). The solves use each
+// project's stored config (backend "auto") unless --engine overrides it.
+//
+// View state: before the app loads, the page seeds stw.uiLevel.v1 =
+// "advanced", stw.resultsTab.v1 = "all" and a dismissed checklist, so every
+// shot starts from the full (Advanced, All) screen whatever the browser
+// decides. A SHOTS entry may set `project` (default sample_demo), `level`
+// ("basic" | "advanced", default advanced), `tab` (Results tab, default all;
+// "links" in Basic when the entry names none) and `firstRun: "fresh"` (the
+// Getting started card at 0 / 7, shown just before the capture and dismissed
+// again afterwards). The loop opens the project and applies them before `run`.
 // Shots that need a textured drone-scan project (UAV/trajectory/POV) run on the
 // project named by --shot-project (a copy of ftc_drone_textured, the "FTC
 // Drone (textured)" project with tx_001, rx_001 and the UAV uav_001) and are
 // skipped with a warning if it does not exist; 15_osm_import needs
 // osm_test_hyu. 17_rx_route and 18_rx_route_playback give rx_001 of the
 // Sample Demo the walkthrough route of trajectory_uav.md, run it from the UE
-// trajectory panel (Scene routes) and remove the route again afterwards; seed
-// a fresh Sample Demo so the other shots show no Undo history. Every viewport
+// trajectory panel (Scene routes) and remove the route again afterwards;
+// 20_motion_card gives rx_001 of the Starter the same route and runs a
+// scenario from the Motion card. Seed a fresh Sample Demo and Starter so the
+// other shots show no Undo history. Every viewport
 // shot shows the viewport owner banner (Scene, RX route playback, Trajectory
 // playback). Solves persist results into whatever projects are used — run
 // the backend on a scratch project root (SEAM_PROJECT_ROOTS) with copies, not
@@ -48,6 +64,12 @@ const SHOT_PROJECT = opt("shot-project", "vfy_shot");
 // Solver backend for the solves the shots trigger ("mock" | "sionna"); empty
 // keeps each project's stored config (the default "auto").
 const ENGINE = opt("engine", "");
+// The Starter project (template "starter") keeps the id "starter".
+const STARTER = "starter";
+// The default project of a SHOTS entry that names none.
+const DEFAULT_PROJECT = "sample_demo";
+const FIRST_RUN_DISMISSED = { v: 1, dismissed: true, collapsed: false, done: [] };
+const FIRST_RUN_FRESH = { v: 1, dismissed: false, collapsed: false, done: [] };
 
 const CHROME_CANDIDATES = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -166,7 +188,31 @@ async function frameAt(page, { target, dist, az = 0.8, el = 0.45 }) {
 
 const store = (page, code, arg) => page.evaluate(code, arg);
 
-// The receiver route of the Sample Demo walkthrough (trajectory_uav.md §2):
+/** Apply a SHOTS entry's view: level, Results tab (both stored per viewer,
+ *  as the toolbar switch and the tab strip do) and no revealed advanced
+ *  group left over from an earlier shot. */
+async function applyView(page, { level = "advanced", tab } = {}) {
+  await store(
+    page,
+    ({ level, tab }) => {
+      const st = window.__stwStore.getState();
+      st.setUiLevel(level);
+      window.__stwStore.setState({ revealed: {} });
+      window.__stwStore.getState().setResultsTab(tab);
+    },
+    { level, tab: tab ?? (level === "basic" ? "links" : "all") },
+  );
+}
+
+/** Show the Getting started card as on a new browser (0 / 7) or dismiss it
+ *  again. Store state only, so nothing is saved for the next page load. */
+async function setFirstRun(page, state) {
+  await store(page, (fr) => window.__stwStore.setState({ firstRun: fr }), state);
+  await sleep(300);
+}
+
+// The receiver route of the Sample Demo walkthrough (trajectory_uav.md §2),
+// also used on the Starter (same geometry and rx_001; getting_started §6):
 // rx_001 stands on the road at (10, 0, 1.5); one point about 15 m east gives
 // a 2-point route, paced like a new route of the GUI (1.5 m/s, once).
 const DEMO_ROUTE_RX = "rx_001";
@@ -219,8 +265,10 @@ async function removeDemoRoute(page) {
  *  starts with `title`) to the top of its panel, opening it if closed. */
 async function scrollToInspectorSection(page, title) {
   const found = await page.evaluate((t) => {
-    const btn = [...document.querySelectorAll("button[aria-expanded]")].find((b) =>
-      (b.textContent ?? "").replace(/[▸▾]/g, "").trim().startsWith(t),
+    // Visible buttons only: hidden tab panels and Basic-hidden groups stay
+    // mounted (display: none) and may hold a section of the same title.
+    const btn = [...document.querySelectorAll("button[aria-expanded]")].find(
+      (b) => b.getClientRects().length > 0 && (b.textContent ?? "").replace(/[▸▾]/g, "").trim().startsWith(t),
     );
     if (!btn) return false;
     if (btn.getAttribute("aria-expanded") !== "true") btn.click();
@@ -277,8 +325,10 @@ async function expandSection(page, title, { scroll = false } = {}) {
   const found = await page.evaluate(
     ({ t, scroll }) => {
       const want = t.toLowerCase();
+      // Visible buttons only (see scrollToInspectorSection).
       const btn = [...document.querySelectorAll("button.solver-caret")].find(
-        (b) => (b.textContent ?? "").replace(/[▸▾]/g, "").trim().toLowerCase() === want,
+        (b) =>
+          b.getClientRects().length > 0 && (b.textContent ?? "").replace(/[▸▾]/g, "").trim().toLowerCase() === want,
       );
       if (!btn) return false;
       if (btn.getAttribute("aria-expanded") !== "true") btn.click();
@@ -372,11 +422,29 @@ async function unfreezeMainCanvas(page) {
 
 /** name → stage function. Ordered so same-project shots share an open. */
 const SHOTS = [
-  // ---- sample_demo: tutorial / getting-started set -------------------------
+  // ---- Starter in Basic: First 10 minutes / tutorial set -------------------
+  // 19 first: the checklist at 0 / 7, before any solve on the Starter.
+  {
+    name: "19_first_run",
+    project: STARTER,
+    level: "basic",
+    tab: "links",
+    firstRun: "fresh",
+    async run(page) {
+      await store(page, () => {
+        const st = window.__stwStore.getState();
+        st.setMode("visual");
+        st.clearSelection();
+      });
+      await autoFrame(page, { az: -2.2, el: 0.5 });
+    },
+  },
   {
     name: "01_visual_mode",
+    project: STARTER,
+    level: "basic",
+    tab: "links",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
@@ -387,22 +455,107 @@ const SHOTS = [
   },
   {
     name: "02_inspector",
+    project: STARTER,
+    level: "basic",
+    tab: "links",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
-        const prims = st.scene.prims ?? st.scene.objects ?? [];
-        const win = prims.find((p) => /window/i.test(p.id)) ?? prims[0];
-        if (win) st.selectPrim(win.id);
+        st.selectDevice("tx_001");
       });
+      await sleep(1500); // let the POV inset render its first frames
       await autoFrame(page, { az: -2.2, el: 0.35, pad: 0.9 });
+      await freezeMainCanvas(page); // POV inset mounted → hand-render the main pass
+    },
+    async after(page) {
+      await unfreezeMainCanvas(page);
+      await store(page, () => window.__stwStore.getState().clearSelection());
     },
   },
   {
+    name: "06_paths",
+    project: STARTER,
+    level: "basic",
+    tab: "links",
+    async run(page) {
+      await store(page, async () => {
+        const st = window.__stwStore.getState();
+        st.setMode("results");
+        await st.simulatePaths();
+        window.__stwStore.setState({ showPaths: true, showRadioMap: false, showBeamforming: false });
+      });
+      await autoFrame(page, { az: -2.0, el: 0.55, pad: 0.95 });
+    },
+  },
+  {
+    name: "07_radio_map",
+    project: STARTER,
+    level: "basic",
+    tab: "coverage",
+    async run(page) {
+      await store(page, async () => {
+        const st = window.__stwStore.getState();
+        st.setMode("results");
+        await st.simulateRadioMap();
+        window.__stwStore.setState({ showRadioMap: true, showPaths: false });
+      });
+      // The Radio map solver section starts collapsed; open it and scroll it
+      // up so its fields are in the shot.
+      await expandSection(page, "Radio map", { scroll: true });
+      await autoFrame(page, { az: -2.0, el: 0.9, pad: 0.95 });
+    },
+    keepNotice: true, // the caption shows the completion toast
+  },
+  // Last of the Starter set: the route edit brings Undo history.
+  {
+    name: "20_motion_card",
+    project: STARTER,
+    level: "basic",
+    tab: "motion",
+    async run(page) {
+      await store(page, () => {
+        const st = window.__stwStore.getState();
+        st.clearSelection();
+        st.setMode("results");
+        window.__stwStore.setState({ showPaths: true, showRadioMap: false, showBeamforming: false });
+      });
+      await ensureDemoRoute(page);
+      // The Motion card's own button: with rx_001 routed and the car's
+      // trajectory both ticked it reads "Simulate scenario".
+      await page.waitForFunction(
+        () => {
+          const b = document.querySelector("[data-motion-run]");
+          return b && b.getClientRects().length > 0 && !b.disabled && b.textContent.trim() === "Simulate scenario";
+        },
+        { timeout: 30_000 },
+      );
+      await page.evaluate(() => document.querySelector("[data-motion-run]").click());
+      await page.waitForFunction(
+        () => {
+          const st = window.__stwStore.getState();
+          return !st.busy && (st.scenario?.frames?.length ?? 0) > 0;
+        },
+        { timeout: 600_000, polling: 1000 },
+      );
+      await store(page, () => {
+        const st = window.__stwStore.getState();
+        st.setScenarioFrame(Math.floor(st.scenario.frames.length / 2));
+      });
+      await sleep(900);
+      await page.evaluate(() =>
+        document.querySelector('[data-seam-target="motion-card"]')?.scrollIntoView({ block: "start" }),
+      );
+      await frameAt(page, { target: [10, 0, 4], dist: 110, az: -1.75, el: 0.7 });
+    },
+    async after(page) {
+      await removeDemoRoute(page);
+    },
+  },
+  // ---- sample_demo (Advanced, All) ------------------------------------------
+  {
     name: "03_rf_materials",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.clearSelection();
@@ -414,7 +567,6 @@ const SHOTS = [
   {
     name: "04_validation",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, async () => {
         const st = window.__stwStore.getState();
         st.setMode("validation");
@@ -426,7 +578,6 @@ const SHOTS = [
   {
     name: "05_ai_assist",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, async () => {
         const st = window.__stwStore.getState();
         st.setMode("ai");
@@ -436,41 +587,8 @@ const SHOTS = [
     },
   },
   {
-    name: "06_paths",
-    async run(page) {
-      await openProject(page, "sample_demo");
-      await store(page, async () => {
-        const st = window.__stwStore.getState();
-        st.setMode("results");
-        await st.simulatePaths();
-        // A radio map or beamforming result stored by an earlier run would
-        // otherwise be drawn under the rays.
-        window.__stwStore.setState({ showPaths: true, showRadioMap: false, showBeamforming: false });
-      });
-      await autoFrame(page, { az: -2.0, el: 0.55, pad: 0.95 });
-    },
-  },
-  {
-    name: "07_radio_map",
-    async run(page) {
-      await openProject(page, "sample_demo");
-      await store(page, async () => {
-        const st = window.__stwStore.getState();
-        st.setMode("results");
-        await st.simulateRadioMap();
-        window.__stwStore.setState({ showRadioMap: true, showPaths: false });
-      });
-      // The Radio map solver section starts collapsed and sits below Paths;
-      // open it and scroll it up so its fields are in the shot.
-      await expandSection(page, "Radio map", { scroll: true });
-      await autoFrame(page, { az: -2.0, el: 0.9, pad: 0.95 });
-    },
-    keepNotice: true, // the caption shows the completion toast
-  },
-  {
     name: "08_beamforming",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, async () => {
         const st = window.__stwStore.getState();
         st.setMode("results");
@@ -487,7 +605,6 @@ const SHOTS = [
   {
     name: "09_channel_analysis",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, async () => {
         const st = window.__stwStore.getState();
         st.setMode("results");
@@ -515,7 +632,6 @@ const SHOTS = [
   {
     name: "10_dataset",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("results");
@@ -535,7 +651,6 @@ const SHOTS = [
     name: "11_ftc_textured",
     project: SHOT_PROJECT,
     async run(page) {
-      await openProject(page, SHOT_PROJECT);
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
@@ -548,7 +663,6 @@ const SHOTS = [
     name: "12_uav_trajectory",
     project: SHOT_PROJECT,
     async run(page) {
-      await openProject(page, SHOT_PROJECT);
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
@@ -566,7 +680,6 @@ const SHOTS = [
     name: "13_trajectory_playback",
     project: SHOT_PROJECT,
     async run(page) {
-      await openProject(page, SHOT_PROJECT);
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("results");
@@ -586,7 +699,6 @@ const SHOTS = [
     name: "14_pov_inset",
     project: SHOT_PROJECT,
     async run(page) {
-      await openProject(page, SHOT_PROJECT);
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
@@ -609,7 +721,6 @@ const SHOTS = [
     name: "15_osm_import",
     project: "osm_test_hyu",
     async run(page) {
-      await openProject(page, "osm_test_hyu");
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
@@ -622,11 +733,10 @@ const SHOTS = [
   {
     name: "16_import_dialog",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, () => window.__stwStore.getState().setMode("visual"));
       const clicked = await page.evaluate(() => {
         const btn = [...document.querySelectorAll("button")].find(
-          (b) => b.textContent?.trim() === "Import",
+          (b) => b.getClientRects().length > 0 && b.textContent?.trim() === "Import",
         );
         if (!btn) return false;
         btn.click();
@@ -646,7 +756,6 @@ const SHOTS = [
   {
     name: "17_rx_route",
     async run(page) {
-      await openProject(page, "sample_demo");
       await store(page, () => {
         const st = window.__stwStore.getState();
         st.setMode("visual");
@@ -670,7 +779,6 @@ const SHOTS = [
   {
     name: "18_rx_route_playback",
     async run(page) {
-      await openProject(page, "sample_demo");
       await ensureDemoRoute(page);
       await store(page, () => {
         const st = window.__stwStore.getState();
@@ -686,9 +794,11 @@ const SHOTS = [
       await sleep(800);
       // The panel's own button: Run: defaults to "Scene routes (1 receiver)"
       // while a receiver has a route, so this solves along rx_001's route.
+      // Visible buttons only: the Motion card (hidden on All) has a button
+      // of the same name.
       const clicked = await page.evaluate(() => {
-        const btn = [...document.querySelectorAll("button")].find((b) =>
-          (b.textContent ?? "").trim().startsWith("Simulate trajectory"),
+        const btn = [...document.querySelectorAll("button")].find(
+          (b) => b.getClientRects().length > 0 && (b.textContent ?? "").trim().startsWith("Simulate trajectory"),
         );
         if (!btn || btn.disabled) return false;
         btn.click();
@@ -736,6 +846,14 @@ const browser = await puppeteer.launch({
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 });
+  // Seed the view keys before the app reads them, so every load starts on the
+  // full screen (Advanced, All, checklist dismissed); the loop then sets each
+  // shot's level and tab.
+  await page.evaluateOnNewDocument((firstRun) => {
+    localStorage.setItem("stw.uiLevel.v1", "advanced");
+    localStorage.setItem("stw.resultsTab.v1", "all");
+    localStorage.setItem("stw.firstRun.v1", JSON.stringify(firstRun));
+  }, FIRST_RUN_DISMISSED);
   page.on("pageerror", (e) => console.warn("  [pageerror]", String(e).slice(0, 160)));
   await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await page.waitForFunction(() => window.__stwStore && window.__stwScene, {
@@ -753,20 +871,26 @@ try {
     const dest = path.join(OUT, `${shot.name}.png`);
     process.stdout.write(`shot ${shot.name} ... `);
     try {
-      if (shot.project) {
-        const ok = await page.evaluate(
-          (pid) => window.__stwStore.getState().projects.some((p) => p.project_id === pid),
-          shot.project,
-        );
-        if (!ok) {
-          console.log(`SKIP (project ${shot.project} not found)`);
-          continue;
-        }
+      const project = shot.project ?? DEFAULT_PROJECT;
+      const ok = await page.evaluate(
+        (pid) => window.__stwStore.getState().projects.some((p) => p.project_id === pid),
+        project,
+      );
+      if (!ok) {
+        console.log(`SKIP (project ${project} not found)`);
+        continue;
       }
+      await openProject(page, project);
+      await applyView(page, shot);
       await shot.run(page);
       await dismissToasts(page, { keepNotice: shot.keepNotice });
+      if (shot.firstRun === "fresh") {
+        await store(page, () => window.__stwStore.getState().clearSelection());
+        await setFirstRun(page, FIRST_RUN_FRESH);
+      }
       await page.screenshot({ path: dest, type: "png" });
       console.log(`ok → ${dest}`);
+      if (shot.firstRun === "fresh") await setFirstRun(page, FIRST_RUN_DISMISSED);
       if (shot.after) await shot.after(page);
     } catch (e) {
       failures.push(shot.name);
