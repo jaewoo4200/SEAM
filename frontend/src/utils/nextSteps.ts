@@ -3,8 +3,9 @@
  *
  * The card is visible when a project is open, it was not closed for that
  * project this session, and either the scene has no TX or no RX, or the card
- * was already shown for this project this session and no path result exists
- * yet (so it stays up after +TX / +RX until the first solve).
+ * was already shown for this project this session and no newer path result
+ * exists than the one it was shown with (so it stays up after +TX / +RX until
+ * the first solve, also when an older result of the project is still loaded).
  */
 
 import type { PathResultSet, Scene } from "../types/api";
@@ -17,6 +18,9 @@ export interface NextStepsSession {
   shownFor: string | null;
   /** Project whose card the user closed this session. */
   closed: string | null;
+  /** The path result loaded while the card last showed with a TX or an RX
+   *  missing (an older solve); it does not close the card. */
+  shownWith?: PathResultSet | null;
 }
 
 export type NextStepRowId = "materials" | "tx" | "rx" | "simulate";
@@ -54,7 +58,8 @@ export function nextStepsView(
   const hasTx = scene.devices.some((d) => d.kind === "tx");
   const hasRx = scene.devices.some((d) => d.kind === "rx");
   const missing = !hasTx || !hasRx;
-  if (!missing && !(session.shownFor === pid && pathResults === null)) return null;
+  const noNewerResult = pathResults === null || pathResults === session.shownWith;
+  if (!missing && !(session.shownFor === pid && noNewerResult)) return null;
 
   const rows: NextStepRow[] = [];
   if (scene.prims.some((p) => p.type === "mesh_primitive" && !p.rf?.material_id)) {

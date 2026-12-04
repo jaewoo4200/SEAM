@@ -7,6 +7,9 @@
 import "./storeNodeGlobals";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { useAppStore } from "../store/appStore";
 import type { AppState } from "../store/appStore";
@@ -16,6 +19,10 @@ import type { NextStepsSession } from "../utils/nextSteps";
 import type { Device, PathResultSet, Prim, Scene } from "../types/api";
 import { markup } from "./renderMarkup";
 import { device } from "./fixtures/sampleDemoDevices";
+
+const SRC = process.env.npm_package_json
+  ? resolve(dirname(process.env.npm_package_json), "src")
+  : resolve(dirname(fileURLToPath(import.meta.url)), "../../../src");
 
 const TX = device("tx_001", "tx", [0, 0, 10]);
 const RX = device("rx_001", "rx", [10, 0, 1.5]);
@@ -163,4 +170,35 @@ test("store: marking the card shown and closing it are per project", () => {
   s().closeNextSteps("p");
   assert.equal(s().nextStepsClosed, "p");
   assert.equal(localStorage.getItem("stw.nextSteps.v1"), null, "session state only, never persisted");
+});
+
+test("a path result from before the card showed does not close it after +TX / +RX", () => {
+  // The project had a solve; then its devices were deleted. The card shows
+  // (missing devices) and remembers that result; +TX and +RX keep it up, so
+  // Simulate paths can take focus. Only a newer result closes it.
+  const s = () => useAppStore.getState();
+  useAppStore.setState({ projectId: "p", nextStepsFor: null, nextStepsClosed: null, nextStepsWith: null });
+  s().markNextStepsShown("p", PATHS);
+  assert.equal(s().nextStepsFor, "p");
+  assert.equal(s().nextStepsWith, PATHS);
+  const session = { ...OPEN, shownFor: s().nextStepsFor, shownWith: s().nextStepsWith };
+  const ready = nextStepsView(scene([TX, RX]), PATHS, session);
+  assert.equal(ready?.lead, "Ready for a first run.");
+  assert.deepEqual(rowIds(ready), ["simulate"]);
+  const NEWER = { result_id: "paths_2", paths: [] } as unknown as PathResultSet;
+  assert.equal(nextStepsView(scene([TX, RX]), NEWER, session), null, "the first solve after it closes it");
+  assert.equal(nextStepsView(scene([TX, RX]), null, session)?.lead, "Ready for a first run.", "results removed");
+});
+
+test("Basic markup: the card stays with an older path result it was shown with", () => {
+  const html = card("basic", [TX, RX], { nextStepsFor: "p", nextStepsWith: PATHS, pathResults: PATHS });
+  assert.match(html, /Ready for a first run\./);
+  assert.match(html, /<button type="button" data-next-step="simulate">Simulate paths<\/button>/);
+});
+
+test("the card records the result it shows with while a TX or an RX is missing", () => {
+  // The effect runs only in a browser; its rule is pinned here.
+  const src = readFileSync(join(SRC, "components", "NextStepsCard.tsx"), "utf8");
+  assert.match(src, /const missingShown = view !== null && !view\.canSimulate;/);
+  assert.match(src, /if \(missingShown && projectId\) markShown\(projectId, pathResults\);/);
 });

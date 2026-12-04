@@ -533,12 +533,15 @@ export interface AppState {
   noteFirstRun: (id: FirstRunStepId) => void;
 
   // --- Basic "Next steps" card (session only, never persisted) ---
-  /** Project the card was shown for this session (it then stays up until the
-   *  first path result even after +TX / +RX). */
+  /** Project the card was shown for this session (it then stays up until a
+   *  newer path result than `nextStepsWith`, even after +TX / +RX). */
   nextStepsFor: string | null;
+  /** The path result loaded when the card last showed with a TX or an RX
+   *  missing (an older solve's result does not close the card). */
+  nextStepsWith: PathResultSet | null;
   /** Project whose card the user closed this session. */
   nextStepsClosed: string | null;
-  markNextStepsShown: (projectId: string) => void;
+  markNextStepsShown: (projectId: string, pathResults?: PathResultSet | null) => void;
   closeNextSteps: (projectId: string) => void;
 
   // --- live sync + AI screenshot groundwork ---
@@ -1913,6 +1916,7 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
     revealed: {},
     firstRun: initialUiPrefs.firstRun,
     nextStepsFor: null,
+    nextStepsWith: null,
     nextStepsClosed: null,
 
     liveMode: false,
@@ -2545,8 +2549,11 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
       saveFirstRun(next);
     },
 
-    markNextStepsShown: (projectId) => {
-      if (get().nextStepsFor !== projectId) set({ nextStepsFor: projectId });
+    markNextStepsShown: (projectId, pathResults = null) => {
+      const s = get();
+      if (s.nextStepsFor !== projectId || s.nextStepsWith !== pathResults) {
+        set({ nextStepsFor: projectId, nextStepsWith: pathResults });
+      }
     },
 
     closeNextSteps: (projectId) => set({ nextStepsClosed: projectId }),

@@ -26,20 +26,24 @@ export default function NextStepsCard() {
   const busy = useAppStore((s) => s.busy);
   const shownFor = useAppStore((s) => s.nextStepsFor);
   const closed = useAppStore((s) => s.nextStepsClosed);
+  const shownWith = useAppStore((s) => s.nextStepsWith);
   const markShown = useAppStore((s) => s.markNextStepsShown);
   const close = useAppStore((s) => s.closeNextSteps);
   const addDevice = useAppStore((s) => s.addDevice);
   const simulatePaths = useAppStore((s) => s.simulatePaths);
   const setMode = useAppStore((s) => s.setMode);
 
-  const view = uiLevel === "basic" ? nextStepsView(scene, pathResults, { projectId, shownFor, closed }) : null;
-  const visible = view !== null;
+  const view = uiLevel === "basic" ? nextStepsView(scene, pathResults, { projectId, shownFor, closed, shownWith }) : null;
+  // Shown because a TX or an RX is missing.
+  const missingShown = view !== null && !view.canSimulate;
 
-  // Once shown, the card stays up for this project until the first path
-  // result, so "Ready for a first run." follows the last +TX / +RX.
+  // Once shown, the card stays up for this project until a path result newer
+  // than the one loaded while a TX or an RX was missing, so "Ready for a
+  // first run." follows the last +TX / +RX even when an older solve's result
+  // is still loaded.
   useEffect(() => {
-    if (visible && projectId) markShown(projectId);
-  }, [visible, projectId, markShown]);
+    if (missingShown && projectId) markShown(projectId, pathResults);
+  }, [missingShown, projectId, pathResults, markShown]);
 
   // +TX / +RX remove their own row; the next row's button may still be
   // disabled (Simulate paths before both kinds exist). Focus it once it can
