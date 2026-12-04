@@ -99,6 +99,27 @@ test("the store latches live ticks into done on a state change", () => {
   assert.deepEqual(state().firstRun.done, ["select"], "a latched step stays done");
 });
 
+test("the latch runs after the change is delivered: a later subscriber sees each change once, in order", () => {
+  resetFirstRun();
+  useAppStore.setState({ pathResults: null });
+  const calls: { paths: [unknown, unknown]; done: [string[], string[]] }[] = [];
+  const unsubscribe = useAppStore.subscribe((s, prev) => {
+    calls.push({ paths: [prev.pathResults, s.pathResults], done: [prev.firstRun.done, s.firstRun.done] });
+  });
+  try {
+    const result = { result_id: "paths_1" } as unknown as NonNullable<ReturnType<typeof state>["pathResults"]>;
+    useAppStore.setState({ pathResults: result });
+    assert.equal(calls.length, 2, "one call for the result, one for the latch");
+    assert.deepEqual(calls[0].paths, [null, result], "the first call shows the result arriving");
+    assert.deepEqual(calls[0].done, [[], []], "the first call does not see the latch yet");
+    assert.deepEqual(calls[1].paths, [result, result]);
+    assert.deepEqual(calls[1].done, [[], ["paths"]], "the second call shows the latch, once");
+  } finally {
+    unsubscribe();
+    useAppStore.setState({ pathResults: null });
+  }
+});
+
 test("dismiss and collapse are saved; reopening expands the card", () => {
   resetFirstRun();
   state().setFirstRunCollapsed(true);

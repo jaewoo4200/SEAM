@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { StateCreator } from "zustand";
 import { api, ApiError } from "../api/client";
 import type { DragPathPreview } from "../communicationRays";
 import { defaultSimConfig, frameRaysRequest, normalizeConfig, patchSolverConfig } from "../simConfig";
@@ -998,7 +999,35 @@ export interface AppState {
   withBusy: <T>(label: string, fn: () => Promise<T>) => Promise<T>;
 }
 
-export const useAppStore = create<AppState>()((set, get) => {
+/**
+ * First-run checklist latch: steps that store state shows as done (a
+ * selection, a paths / radio-map / channel result) are latched into
+ * firstRun.done after every state change, so they stay ticked after the state
+ * goes away. It wraps `set` (the actions' and `useAppStore.setState`) instead
+ * of subscribing: a set() inside a zustand listener would re-notify every
+ * later listener in the middle of the outer notification, so an (s, prev)
+ * subscriber would see the latch before the change that caused it, and the
+ * latch twice. Here every listener gets the change, then the latch, once each.
+ */
+function firstRunLatch(config: StateCreator<AppState>): StateCreator<AppState> {
+  return (set, get, api) => {
+    const latch = () => {
+      const s = get();
+      // `set` may run while the creator builds the state (no actions yet).
+      if (!s?.firstRun || s.firstRun.done.length >= FIRST_RUN_STEP_IDS.length) return;
+      // noteFirstRun ignores a step already done, so this stops after one round.
+      for (const id of liveTicks(s)) get().noteFirstRun(id);
+    };
+    const setThenLatch: typeof set = (...args: Parameters<typeof set>) => {
+      set(...args);
+      latch();
+    };
+    api.setState = setThenLatch;
+    return config(setThenLatch, get, api);
+  };
+}
+
+export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
   /** Run an async action with busy/error bookkeeping. Returns undefined on failure. */
   async function run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
     // An unread error must survive unrelated actions (audit: starting any
@@ -4716,17 +4745,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       }
     },
   };
-});
-
-// First-run checklist: steps that store state shows as done (a selection, a
-// paths / radio-map / channel result) are latched into firstRun.done on every
-// state change, so they stay ticked after the state goes away.
-useAppStore.subscribe((s) => {
-  if (s.firstRun.done.length >= FIRST_RUN_STEP_IDS.length) return;
-  for (const id of liveTicks(s)) {
-    if (!useAppStore.getState().firstRun.done.includes(id)) useAppStore.getState().noteFirstRun(id);
-  }
-});
+}));
 
 if (import.meta.env.DEV) {
   window.__stwStore = useAppStore;
