@@ -165,3 +165,47 @@ test("the subprocess-engine warning without the '; no paths computed' suffix: th
   assert.equal(state().error, NO_PATHS_NEEDS_TX_RX);
   assert.equal(state().notice, null);
 });
+
+// Review fix U-5F: a rename-6/8 error whose cause the user has fixed must not
+// outlive the next successful solve (the store clears `error` only on
+// dismiss, and the toast shows an error before a notice). Every other error
+// still survives unrelated actions, as in v0.1.19.
+
+test("after +RX, a solve with paths clears the stale rename-6 error and shows the notice", async () => {
+  arrange([TX, RX], paths(3, []));
+  useAppStore.setState({ error: NO_PATHS_NEEDS_TX_RX });
+  await state().simulatePaths();
+  assert.equal(state().error, null);
+  assert.equal(state().notice, "Simulated 3 path(s) via mock backend");
+});
+
+test("a paths solve on a scene with tx and rx also clears a stale rename-8 error", async () => {
+  arrange([TX, RX], paths(3, []));
+  useAppStore.setState({ error: EMPTY_RADIO_MAP_NO_TX });
+  await state().simulatePaths();
+  assert.equal(state().error, null);
+});
+
+test("after +TX, a radio map clears the stale rename-8 error", async () => {
+  arrange([TX], paths(0, []), radioMap([]));
+  useAppStore.setState({ error: EMPTY_RADIO_MAP_NO_TX });
+  await state().simulateRadioMap();
+  assert.equal(state().error, null);
+  assert.equal(state().notice, "Radio map computed via mock backend");
+});
+
+test("a radio map on a scene still without rx keeps the rename-6 error", async () => {
+  arrange([TX], paths(0, []), radioMap([]));
+  useAppStore.setState({ error: NO_PATHS_NEEDS_TX_RX });
+  await state().simulateRadioMap();
+  assert.equal(state().error, NO_PATHS_NEEDS_TX_RX);
+});
+
+test("an unrelated error survives a successful solve, as in v0.1.19", async () => {
+  arrange([TX, RX], paths(3, []), radioMap([]));
+  useAppStore.setState({ error: "HTTP 500: boom" });
+  await state().simulatePaths();
+  assert.equal(state().error, "HTTP 500: boom");
+  await state().simulateRadioMap();
+  assert.equal(state().error, "HTTP 500: boom");
+});

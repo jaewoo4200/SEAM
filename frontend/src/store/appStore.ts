@@ -109,7 +109,7 @@ import { liveTicks, scenarioMovesReceiver } from "../firstRunSteps";
 import { tabAfterSolve, tabForDockedCard } from "../resultsTabs";
 import type { ResultKindForTab } from "../resultsTabs";
 import { preferredProjectId } from "../utils/projectPreference";
-import { pathsSolveMessage, radioMapSolveMessage } from "../utils/friendlyErrors";
+import { clearResolvedDeviceError, pathsSolveMessage, radioMapSolveMessage } from "../utils/friendlyErrors";
 
 // Loaded once at store creation; normalization guards stale localStorage.
 const initialPanelLayout = loadPanelLayout();
@@ -2679,7 +2679,9 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
             visualPosePaths: null,
             selectedPathId: null,
             // 0 paths because the scene lacks a TX or an RX: an error that
-            // stays (rename 6); otherwise the v0.1.19 notice.
+            // stays (rename 6); otherwise the v0.1.19 notice. A rename error
+            // the user has since fixed is cleared.
+            ...clearResolvedDeviceError(state.error, state.scene?.devices ?? []),
             ...pathsSolveMessage(result, state.scene?.devices ?? []),
           });
         }
@@ -2720,12 +2722,15 @@ export const useAppStore = create<AppState>()(firstRunLatch((set, get) => {
       await run("Simulating radio map…", async () => {
         await pendingSceneSaves;
         const result = await api.simulateRadioMap(pid, { config: get().radioMapConfig });
+        const devices = get().scene?.devices ?? [];
         set({
           radioMap: result,
           ...resultsMode("radio_map"),
           // Empty because the scene has no transmitter: an error (rename 8),
           // on a manual solve only; auto and periodic reruns keep the notice.
-          ...radioMapSolveMessage(result, get().scene?.devices ?? [], automatic),
+          // A rename error the user has since fixed is cleared.
+          ...clearResolvedDeviceError(get().error, devices),
+          ...radioMapSolveMessage(result, devices, automatic),
         });
         stampResult("radio_map");
         await refetchSceneInner();

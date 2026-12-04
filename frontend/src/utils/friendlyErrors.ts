@@ -74,6 +74,18 @@ export const EMPTY_RADIO_MAP_NO_TX =
 
 export type SolveMessage = { error: string } | { notice: string };
 
+/** `{ error: null }` when `error` is the rename-6 or rename-8 text and the
+ *  scene now has the devices it asked for, `{}` otherwise: a fixed cause must
+ *  not outlive the next solve, while every other error still survives
+ *  unrelated actions as in v0.1.19. Spread it before the solve message so a
+ *  new rename error wins. */
+export function clearResolvedDeviceError(error: string | null, devices: readonly Device[]): { error?: null } {
+  const hasTx = devices.some((d) => d.kind === "tx");
+  const hasRx = devices.some((d) => d.kind === "rx");
+  const resolved = (error === NO_PATHS_NEEDS_TX_RX && hasTx && hasRx) || (error === EMPTY_RADIO_MAP_NO_TX && hasTx);
+  return resolved ? { error: null } : {};
+}
+
 /** Message of a manual paths solve. The error applies only when the result
  *  has 0 paths, carries the no-matching-devices warning and the scene has no
  *  tx or no rx; when both kinds exist (the config's tx_ids / rx_ids select
