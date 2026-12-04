@@ -13,9 +13,7 @@
 import { useAppStore } from "../store/appStore";
 import type { ShowMePlan } from "../firstRunSteps";
 import { requestOpen } from "./sectionOpenMemory";
-import { firstVisible } from "./focusAfter";
-
-const FOCUSABLE = "button, a[href], input, select, textarea, [tabindex]";
+import { firstVisible, focusableWithin } from "./focusAfter";
 
 function targetSelector(target: string): string {
   return `[data-seam-target="${target.replace(/["\\]/g, "\\$&")}"]`;
@@ -43,6 +41,8 @@ export function runShowMe(plan: ShowMePlan): void {
     }
     if (!el) return;
     el.scrollIntoView({ block: "start" });
-    if (el.matches(FOCUSABLE)) el.focus({ preventScroll: true });
+    // A card root (the Motion card, its route row) cannot take focus: focus
+    // its heading or first control instead, so focus moves with the view.
+    focusableWithin(el)?.focus({ preventScroll: true });
   });
 }

@@ -3899,6 +3899,7 @@ button.picking {
 .motion-card .motion-moves { list-style: none; margin: 4px 0; padding: 0; }
 .results-tabs button:focus-visible, .level-switch button:focus-visible, .adv-line:focus-visible,
 .getting-started button:focus-visible, .next-steps button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* Show me scrolls a target to the top; keep it below the sticky tab strip. */
-.sidebar.right [data-seam-target] { scroll-margin-top: 44px; }
+/* Show me scrolls a target to the top; keep it below the sticky tab strip,
+   whose measured height ResultsTabs writes into --results-tabs-h. */
+.sidebar.right [data-seam-target] { scroll-margin-top: calc(var(--results-tabs-h, 36px) + 8px); }
 .getting-started .gs-hint { margin: 2px 0 4px; color: var(--muted); }

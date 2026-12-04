@@ -59,6 +59,23 @@ export default function ResultsTabs() {
     if (lost && was.getClientRects().length === 0) tabButton(tab)?.focus({ preventScroll: true });
   }, [tab]);
 
+  // Show me scrolls a target under the sticky strip; its scroll-margin-top
+  // follows the strip's height (one row, or two when the tabs wrap).
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = stripRef.current;
+    const sidebar = strip?.closest(".sidebar");
+    if (!strip || !(sidebar instanceof HTMLElement) || typeof ResizeObserver === "undefined") return;
+    const update = () => sidebar.style.setProperty("--results-tabs-h", `${Math.ceil(strip.offsetHeight)}px`);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(strip);
+    return () => {
+      ro.disconnect();
+      sidebar.style.removeProperty("--results-tabs-h");
+    };
+  }, []);
+
   const select = (next: ResultsTab, from: HTMLElement) => {
     if (next === tab) return;
     setResultsTab(next);
@@ -74,7 +91,7 @@ export default function ResultsTabs() {
   };
 
   return (
-    <div className="results-tabs" role="tablist" aria-label="Results sections">
+    <div className="results-tabs" role="tablist" aria-label="Results sections" ref={stripRef}>
       {tabs.map((t) => (
         <button
           key={t}
