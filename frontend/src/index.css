@@ -3871,3 +3871,32 @@ button.picking {
 .pb-kpi th:hover {
   color: var(--muted);
 }
+
+/* UI overhaul: level gates, advanced lines, results tabs, onboarding cards. */
+.ui-gate { /* display is set inline: contents | none */ }
+.adv-line { background: transparent; border: none; padding: 2px 0; margin: 4px 0 0; color: var(--muted);
+  font-size: 12px; text-align: left; cursor: pointer; }
+.adv-line:hover { color: var(--accent); }
+.adv-line-names { color: var(--muted); }
+.adv-chip { display: inline-block; margin: 0 0 8px; padding: 2px 8px; border: 1px solid #f59e0b;
+  border-radius: 10px; color: #f59e0b; font-size: 12px; }
+.results-tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 2px;
+  padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.results-tabs button { border: none; background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 4px; }
+.results-tabs button.active { background: var(--panel-3); color: var(--accent); }
+.results-tabpanel { display: flex; flex-direction: column; min-width: 0; }
+.level-switch { display: inline-flex; gap: 2px; background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 2px; }
+.level-switch button { border: none; background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 4px; }
+.level-switch button[aria-pressed="true"] { background: var(--panel-3); color: var(--accent); }
+.getting-started, .next-steps { margin: 8px; padding: 8px 10px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--panel-2); font-size: 12px; }
+.getting-started ol { margin: 6px 0 0; padding-left: 18px; }
+.getting-started li.done .gs-title { color: var(--muted); text-decoration: line-through; }
+.sensing-sites-row { /* same look as a .tree-row */ }
+.motion-card .motion-moves { list-style: none; margin: 4px 0; padding: 0; }
+.results-tabs button:focus-visible, .level-switch button:focus-visible, .adv-line:focus-visible,
+.getting-started button:focus-visible, .next-steps button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Show me scrolls a target to the top; keep it below the sticky tab strip. */
+.sidebar.right [data-seam-target] { scroll-margin-top: 44px; }
+.getting-started .gs-hint { margin: 2px 0 4px; color: var(--muted); }
