@@ -409,6 +409,7 @@ export function Transport({
         max={last}
         step={1}
         aria-label="Frame"
+        aria-valuetext={`${frame + 1} of ${last + 1}`}
         value={frame}
         onChange={(e) => onFrame(Number(e.target.value))}
       />

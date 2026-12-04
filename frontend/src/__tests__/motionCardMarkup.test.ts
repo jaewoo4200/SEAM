@@ -320,7 +320,8 @@ test("a scenario that owns the viewport gets a transport without a timer, and Cl
   const html = markup(MotionCard, {});
   // The glyph button is named Play / Pause for assistive technology.
   assert.match(html, /<button type="button" title="Play" aria-label="Play">▶<\/button>/);
-  assert.match(html, /<input type="range" min="0" max="2" step="1" aria-label="Frame" value="1"\/>/);
+  // The slider is read as the 1-based frame the text beside it shows.
+  assert.match(html, /<input type="range" min="0" max="2" step="1" aria-label="Frame" aria-valuetext="2 of 3" value="1"\/>/);
   assert.match(html, />2 \/ 3</);
   assert.match(html, /<button type="button">Clear<\/button>/);
   assert.match(html, /<h4>Link metrics<\/h4>/);
