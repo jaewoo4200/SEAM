@@ -13,7 +13,7 @@ import { FIRST_RUN_STEPS, liveTicks, planTab, showMePlan } from "../firstRunStep
 import type { LiveTickState } from "../firstRunSteps";
 import { FIRST_RUN_KEY, FIRST_RUN_STEP_IDS, decideFirstRun } from "../uiPrefs";
 import type { FirstRunState } from "../uiPrefs";
-import type { Device, Scene } from "../types/api";
+import type { Actor, Device, Scene } from "../types/api";
 
 const state = () => useAppStore.getState();
 
@@ -142,11 +142,26 @@ function dev(id: string, routed = false): Device {
   } as Device;
 }
 
-function scene(devices: Device[]): Scene {
+function car(attached: string[] = []): Actor {
+  return {
+    id: "car_001",
+    name: "car_001",
+    kind: "car",
+    shape: "box",
+    rf_material_id: null,
+    position: [0, 0, 0],
+    orientation_deg: [0, 0, 0],
+    trajectory: { waypoints: [[0, 0, 0], [20, 0, 0]], dt_s: 1, speed_m_s: 5, loop: false, mode: "once" },
+    attached_device_ids: attached,
+    color: null,
+  } as unknown as Actor;
+}
+
+function scene(devices: Device[], actors: Actor[] = []): Scene {
   return {
     scene_id: "s",
     prims: [],
-    actors: [],
+    actors,
     devices,
     simulation_configs: [],
     result_sets: [],
@@ -173,7 +188,7 @@ function arrange(s: Scene) {
 }
 
 test("a scenario run with no routed receiver does not tick motion; a run with a routed receiver does", async () => {
-  const seen = arrange(scene([dev("tx_001"), dev("rx_001")]));
+  const seen = arrange(scene([dev("tx_001"), dev("rx_001")], [car()]));
   await state().simulateScenario({ num_frames: 4, dt_s: 0.1, include_paths: true });
   assert.ok(seen.some((r) => r.method === "POST" && r.url.endsWith("/simulate/scenario")), "the run was sent");
   assert.equal(state().error, null);
