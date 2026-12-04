@@ -81,7 +81,10 @@ level follows the lobes and peaks at G_max (see
 The `rcs_dbsm` that a sensing result reports for a TR 38.901 target
 (`targets[].rcs_dbsm`, `rcs_model.rcs_dbsm` in the solver inputs) is always
 σ_M, also for a model-2 target, so it is not the level to expect from a
-model-2 echo.
+model-2 echo. Next to it, `targets[].rcs_model_peak_dbsm` gives the largest
+monostatic σ the model in use can return: σ_M for model 1, the largest lobe
+G_max for model 2 (human +2.14 dBsm). It is left out for a constant target and
+in results stored before it existed; it is never part of a hash or cache key.
 
 Plain `"vehicle"` / `"agv"` are not valid: Sionna requires the single- or
 multi-scattering-point variant. A model type the object type does not define
@@ -182,6 +185,14 @@ ground so its point is at 1.5 m, ground range 2.5 m: slant range 2.508 m,
 At Δθ = 0 side-on is 2.14 − 12·(90/216.65)² = +0.07 dBsm. Seen steeply
 from above, the elevation term dominates: from a 10 m mast at 4 m ground range
 (Δθ ≈ 65°) the human is at the floor, −5.56 dBsm, at every aspect.
+
+**Which number to read.** A result reports both levels per TR 38.901 target:
+`rcs_dbsm` is σ_M (the model-1 mean) and `rcs_model_peak_dbsm` the model's
+peak (σ_M for model 1, the largest G_max for model 2). The Results panel shows
+them as "σ_M −1.37 (model 1 mean) · model 2 peak 2.14 dBsm". A model-2 echo
+on Sionna lies at or below the peak, by the aspect and elevation terms above,
+and never below G_max − σ_max. The peak states what the model can return, not
+what the mock used.
 
 **Mock and coverage map.** The mock backend and the coverage map (§8) use σ_M
 as a constant point σ (the mock at the cuboid center, base + H/2, which is
@@ -303,7 +314,8 @@ no velocities.
 ## 5. Export
 
 - **RFData** (`POST /export/rfdata`) writes `export/rfdata/sensing.json` when a
-  sensing result exists: target summaries plus the echo paths
+  sensing result exists: target summaries (with `rcs_model_peak_dbsm` for a
+  TR 38.901 target) plus the echo paths
   (`type: "SENSING"`, `doppler_hz`, `target_id`); `has_sensing` in the summary.
 - **AODT parquet** (`POST /export/aodt` with `"source": "sensing"`) writes one
   snapshot of the stored sensing result. Each row runs `"emission"` …
@@ -539,7 +551,9 @@ so the solutions form a circle, and the estimate reports `diverged`.
   `sensing_rx_ids` and `sensing_rx_rule` of the run and, per target,
   `detection_rate` (frames with ≥1 detected link), `link_detection_rate`,
   `frames_ge3_links_rate`, `ok_frames`, the median and p90 position error,
-  the median velocity error and the median GDOP.
+  the median velocity error and the median GDOP; a TR 38.901 target also has
+  `rcs_model_peak_dbsm`, the model's peak σ (§2; none for a constant target;
+  a retrack copies its source's).
 
 **Velocity truth.** `velocity_true` (and the Doppler the solver uses) is the
 trajectory tangent × speed. At an exact waypoint time it is the outgoing
@@ -1641,7 +1655,7 @@ loses links to the Doppler notch along the actual flight.
 | Request field | Default | Meaning |
 |---|---|---|
 | `tx_ids` / `sensing_rx_ids` | `null` | Devices (default: every TX and its co-located RX). |
-| `rcs_dbsm` / `object_type` | `null` | Point-target σ: a value, or a TR 38.901 type's σ_M (not both; the model-1 level, no lobes: see [Predicting the echo level](#predicting-the-echo-level-of-a-tr-38901-target)). Both unset = `uav-small-size`. |
+| `rcs_dbsm` / `object_type` | `null` | Point-target σ: a value, or a TR 38.901 type's σ_M (not both; the model-1 level, no lobes: see [Predicting the echo level](#predicting-the-echo-level-of-a-tr-38901-target)). Both unset = `uav-small-size`. The result's `rcs_dbsm` is the σ every cell used; it has no `rcs_model_peak_dbsm`. |
 | `height_m` | 60 | Height of the grid plane (target center), within ±100 000 m. |
 | `cell_size_m` | 10 | Cell size, at most 10 000 m. More than 40 000 cells coarsens it, with a warning. |
 | `center_xy` / `size_xy` | `null` | Explicit extent (both or neither; center within ±10⁷ m, sides up to 10⁶ m). Default: the scene bounds (visual mesh, devices, actors) padded by min(15 m, max(3 m, 15 % of the larger side)), as for the sionna radio map. |

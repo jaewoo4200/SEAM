@@ -212,7 +212,10 @@ footer{border-top:1px solid var(--line)}
     The <code>rcs_dbsm</code> that a sensing result reports for a TR 38.901 target
     (<code>targets[].rcs_dbsm</code>, <code>rcs_model.rcs_dbsm</code> in the solver inputs) is always
     σ_M, also for a model-2 target, so it is not the level to expect from a
-    model-2 echo.</p>
+    model-2 echo. Next to it, <code>targets[].rcs_model_peak_dbsm</code> gives the largest
+    monostatic σ the model in use can return: σ_M for model 1, the largest lobe
+    G_max for model 2 (human +2.14 dBsm). It is left out for a constant target and
+    in results stored before it existed; it is never part of a hash or cache key.</p>
 
     <p>Plain <code>"vehicle"</code> / <code>"agv"</code> are not valid: Sionna requires the single- or
     multi-scattering-point variant. A model type the object type does not define
@@ -324,6 +327,14 @@ footer{border-top:1px solid var(--line)}
     <p>At Δθ = 0 side-on is 2.14 − 12·(90/216.65)² = +0.07 dBsm. Seen steeply
     from above, the elevation term dominates: from a 10 m mast at 4 m ground range
     (Δθ ≈ 65°) the human is at the floor, −5.56 dBsm, at every aspect.</p>
+
+    <p><b>Which number to read.</b> A result reports both levels per TR 38.901 target:
+    <code>rcs_dbsm</code> is σ_M (the model-1 mean) and <code>rcs_model_peak_dbsm</code> the model's
+    peak (σ_M for model 1, the largest G_max for model 2). The Results panel shows
+    them as "σ_M −1.37 (model 1 mean) · model 2 peak 2.14 dBsm". A model-2 echo
+    on Sionna lies at or below the peak, by the aspect and elevation terms above,
+    and never below G_max − σ_max. The peak states what the model can return, not
+    what the mock used.</p>
 
     <p><b>Mock and coverage map.</b> The mock backend and the coverage map (§8) use σ_M
     as a constant point σ (the mock at the cuboid center, base + H/2, which is
@@ -450,7 +461,8 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
 
     <ul>
       <li><b>RFData</b> (<code>POST /export/rfdata</code>) writes <code>export/rfdata/sensing.json</code> when a
-        sensing result exists: target summaries plus the echo paths
+        sensing result exists: target summaries (with <code>rcs_model_peak_dbsm</code> for a
+        TR 38.901 target) plus the echo paths
         (<code>type: "SENSING"</code>, <code>doppler_hz</code>, <code>target_id</code>); <code>has_sensing</code> in the summary.</li>
       <li><b>AODT parquet</b> (<code>POST /export/aodt</code> with <code>"source": "sensing"</code>) writes one
         snapshot of the stored sensing result. Each row runs <code>"emission"</code> …
@@ -696,7 +708,9 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing   # latest s
         <code>sensing_rx_ids</code> and <code>sensing_rx_rule</code> of the run and, per target,
         <code>detection_rate</code> (frames with ≥1 detected link), <code>link_detection_rate</code>,
         <code>frames_ge3_links_rate</code>, <code>ok_frames</code>, the median and p90 position error,
-        the median velocity error and the median GDOP.</li>
+        the median velocity error and the median GDOP; a TR 38.901 target also has
+        <code>rcs_model_peak_dbsm</code>, the model's peak σ (§2; none for a constant target;
+        a retrack copies its source's).</li>
     </ul>
 
     <p><b>Velocity truth.</b> <code>velocity_true</code> (and the Doppler the solver uses) is the
@@ -1862,7 +1876,7 @@ curl http://127.0.0.1:8000/api/projects/sample_demo/results/sensing-coverage</co
       </thead>
       <tbody>
         <tr><td><code>tx_ids</code> / <code>sensing_rx_ids</code></td><td><code>null</code></td><td>Devices (default: every TX and its co-located RX).</td></tr>
-        <tr><td><code>rcs_dbsm</code> / <code>object_type</code></td><td><code>null</code></td><td>Point-target σ: a value, or a TR 38.901 type's σ_M (not both; the model-1 level, no lobes: see <a href="#predicting-the-echo-level-of-a-tr-38901-target">Predicting the echo level</a>). Both unset = <code>uav-small-size</code>.</td></tr>
+        <tr><td><code>rcs_dbsm</code> / <code>object_type</code></td><td><code>null</code></td><td>Point-target σ: a value, or a TR 38.901 type's σ_M (not both; the model-1 level, no lobes: see <a href="#predicting-the-echo-level-of-a-tr-38901-target">Predicting the echo level</a>). Both unset = <code>uav-small-size</code>. The result's <code>rcs_dbsm</code> is the σ every cell used; it has no <code>rcs_model_peak_dbsm</code>.</td></tr>
         <tr><td><code>height_m</code></td><td>60</td><td>Height of the grid plane (target center), within ±100 000 m.</td></tr>
         <tr><td><code>cell_size_m</code></td><td>10</td><td>Cell size, at most 10 000 m. More than 40 000 cells coarsens it, with a warning.</td></tr>
         <tr><td><code>center_xy</code> / <code>size_xy</code></td><td><code>null</code></td><td>Explicit extent (both or neither; center within ±10⁷ m, sides up to 10⁶ m). Default: the scene bounds (visual mesh, devices, actors) padded by min(15 m, max(3 m, 15 % of the larger side)), as for the sionna radio map.</td></tr>
