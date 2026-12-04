@@ -121,6 +121,46 @@ test("a preset's mechanisms edited afterwards are reported", () => {
   assert.deepEqual(hiddenKnobsInUse(input({ pathsConfig: paths })), ["Edge diffraction"]);
 });
 
+// Accepted behaviour (review finding "stricter preset match", option b): a
+// preset only accounts for its mechanisms while the config still carries the
+// preset's whole signature. A later edit of a visible preset field (Cell size,
+// Frequency) turns the visible Preset select to Custom, and the preset's
+// non-default mechanisms are then reported as the hidden settings they are.
+// Matching on the hidden keys alone would instead silence most single ticks
+// from the defaults (Refraction = 60 GHz Indoor, Diffuse reflection = Outdoor
+// Campus, Diffraction = UAV A2G), so a ticked box would be hidden silently.
+test("a cell-size edit after a preset reports the preset's radio-map mechanisms", () => {
+  const paths = withPreset(defaultSimConfig(), "urban_macro_35");
+  const preset = withPreset(defaultSimConfig(), "urban_macro_35");
+  const radioMap = { ...preset, radio_map: { ...preset.radio_map, cell_size_m: 1 } };
+  assert.deepEqual(hiddenKnobsInUse(input({ pathsConfig: paths, radioMapConfig: radioMap })), [
+    "Refraction (radio map)",
+    "Diffraction (radio map)",
+  ]);
+});
+
+test("a frequency edit after a preset reports the preset's mechanisms in both configs", () => {
+  const frequency_hz = 3.6e9;
+  const paths = { ...withPreset(defaultSimConfig(), "urban_macro_35"), frequency_hz };
+  const radioMap = { ...withPreset(defaultSimConfig(), "urban_macro_35"), frequency_hz };
+  assert.deepEqual(hiddenKnobsInUse(input({ pathsConfig: paths, radioMapConfig: radioMap })), [
+    "Refraction",
+    "Refraction (radio map)",
+    "Diffraction",
+    "Diffraction (radio map)",
+  ]);
+});
+
+test("a single mechanism ticked on the defaults is reported even when a preset has the same mechanisms", () => {
+  for (const [key, name] of [
+    ["refraction", "Refraction"],
+    ["diffraction", "Diffraction"],
+  ] as const) {
+    const paths = { ...defaultSimConfig(), [key]: true };
+    assert.deepEqual(hiddenKnobsInUse(input({ pathsConfig: paths })), [name], key);
+  }
+});
+
 test("a revealed group's names are not reported", () => {
   const knobs = input({
     pathsConfig: { ...defaultSimConfig(), seed: 3, diffraction: true },
