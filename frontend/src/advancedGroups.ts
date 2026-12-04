@@ -5,6 +5,8 @@
  * A line and the hidden-settings chip use the same name for a knob.
  */
 
+import type { ResultsTab } from "./uiPrefs";
+
 export type AdvancedGroupId =
   | "solver:global"
   | "solver:paths"
@@ -94,6 +96,17 @@ export const ADVANCED_GROUPS: Record<AdvancedGroupId, AdvancedGroup> = {
     parts: [],
   },
   "motion:classic": { noun: "card", names: ["UE trajectory", "Scenario playback"], parts: [] },
+};
+
+/** The Results tab of each `results:research` section (stage 3). The line
+ *  names only the sections of the current tab, and every name on All. */
+export const RESEARCH_TAB: Record<string, Exclude<ResultsTab, "all">> = {
+  "Radio-map altitude sweep": "coverage",
+  "ISAC trade-off": "sensing",
+  "Sensing coverage": "sensing",
+  "Detector (Pd curve)": "sensing",
+  "GT vs DT playback": "motion",
+  "A/B radio-map compare": "coverage",
 };
 
 /** `{N} advanced {noun(s)}`, singular when N is 1. */

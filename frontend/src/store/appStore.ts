@@ -104,6 +104,7 @@ import { clampRect, clearPanelLayout, loadPanelLayout, savePanelLayout } from ".
 import type { DockTarget, FloatRect, PanelLayout } from "../panelLayout";
 import { loadUiPrefs, saveResultsTab, saveUiLevel, tabsForLevel } from "../uiPrefs";
 import type { ResultsTab, UiLevel } from "../uiPrefs";
+import { tabForDockedCard } from "../resultsTabs";
 
 // Loaded once at store creation; normalization guards stale localStorage.
 const initialPanelLayout = loadPanelLayout();
@@ -2359,6 +2360,17 @@ export const useAppStore = create<AppState>()((set, get) => {
       const panelZ = [...get().panelZ.filter((p) => p !== id), id];
       set({ panelLayout: layout, panelZ });
       savePanelLayout({ layout, z: panelZ });
+      if (dock !== "right") return;
+      // Docking right never hides the card (P6): select its home tab (unless
+      // on All), in any mode, so it is on screen now or on the next visit; in
+      // Basic the classic motion cards are revealed too (their line lives in
+      // the Motion card, stage 6).
+      const { resultsTab, uiLevel, revealed } = get();
+      const tab = tabForDockedCard(id, resultsTab, uiLevel);
+      if (tab !== resultsTab) get().setResultsTab(tab);
+      if (uiLevel === "basic" && (id === "trajectory" || id === "scenario") && !revealed["motion:classic"]) {
+        get().toggleReveal("motion:classic");
+      }
     },
 
     setPanelFloatRect: (id, rect) => {

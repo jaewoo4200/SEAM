@@ -21,6 +21,7 @@ import {
 import type { DockTarget, FloatRect } from "../panelLayout";
 import ChannelPanel from "./ChannelPanel";
 import { PanelVisibleContext } from "./panelVisibility";
+import { PANEL_HOME_TAB, isPanelId } from "../resultsTabs";
 import MetricsPanel from "./MetricsPanel";
 import {
   MlDatasetSection,
@@ -54,8 +55,19 @@ export function PanelCard({ def }: { def: PanelDef }) {
   // collapsed (panelLayout.ts DOCKABLE_PANELS.defaultCollapsed).
   const collapsed = useAppStore((s) => s.panelLayout[def.id]?.collapsed ?? false);
   const setPanelCollapsed = useAppStore((s) => s.setPanelCollapsed);
+  // A right-docked card shows on its home Results tab and on All (blueprint
+  // 1.4); left docks and floats ignore tabs. Hiding is a style plus the
+  // context value only: the element tree stays, so nothing remounts.
+  const tabHidden = useAppStore(
+    (s) =>
+      dock === "right" &&
+      s.mode === "results" &&
+      s.resultsTab !== "all" &&
+      isPanelId(def.id) &&
+      PANEL_HOME_TAB[def.id] !== s.resultsTab,
+  );
   return (
-    <div className="dock-card">
+    <div className="dock-card" style={tabHidden ? { display: "none" } : undefined}>
       <div className="dock-card-header">
         {/* Named after the card: four of five cards start collapsed, and a
             screen reader would otherwise read only the triangle glyph. */}
@@ -88,7 +100,7 @@ export function PanelCard({ def }: { def: PanelDef }) {
       {/* display:none (not unmount): collapsing must not kill playback
           timers or the trajectory preview publisher (audit B3). */}
       <div key={projectId ?? "none"} style={collapsed ? { display: "none" } : undefined}>
-        <PanelVisibleContext.Provider value={!collapsed}>{def.render()}</PanelVisibleContext.Provider>
+        <PanelVisibleContext.Provider value={!collapsed && !tabHidden}>{def.render()}</PanelVisibleContext.Provider>
       </div>
     </div>
   );

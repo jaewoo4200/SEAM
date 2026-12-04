@@ -370,6 +370,9 @@ test("Basic Show row renders only toggles with data", () => {
 
 test("Basic Results card keeps the research sections mounted and lines them up", () => {
   resultsState("basic");
+  // Stage 3 filters the line by tab (resultsTabsMarkup.test.ts); All names
+  // every research section, as the single column did in stage 2.
+  serveState({ resultsTab: "all" });
   const html = markup(ResultExplorer, {});
   for (let part = 1; part <= 6; part += 1) {
     assert.ok(gate(html, `adv-results-research-${part}`).includes(HIDDEN), `part ${part}`);

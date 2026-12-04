@@ -34,8 +34,8 @@ import {
 import { AbCompareSection } from "./results/AbCompareSection";
 import { PruneResultsButton, RunHistorySection } from "./results/RunHistorySection";
 import { ExportsSection } from "./results/ExportsSection";
-import { ADVANCED_GROUPS } from "../advancedGroups";
-import { Advanced, AdvancedLine } from "./Advanced";
+import { ADVANCED_GROUPS, RESEARCH_TAB } from "../advancedGroups";
+import { Advanced, AdvancedLine, TabGate } from "./Advanced";
 
 export { StaleChip } from "./results/shared";
 export { TrajectorySection } from "./results/TrajectorySection";
@@ -67,6 +67,7 @@ export default function ResultExplorer() {
   const trajectory = useAppStore((s) => s.trajectory);
   const scenario = useAppStore((s) => s.scenario);
   const sensors = useAppStore((s) => s.sensors);
+  const resultsTab = useAppStore((s) => s.resultsTab);
 
   // Filter state lives in the store so the viewer and table stay in sync.
   const filter = useAppStore((s) => s.pathTypeFilter);
@@ -238,9 +239,13 @@ export default function ResultExplorer() {
     sensing: !basic || !!sensing,
   };
   const showRow = Object.values(toggleShown).some(Boolean);
-  // GT vs DT playback is named only when PlaybackPanel would render.
+  // GT vs DT playback is named only when PlaybackPanel would render, and a
+  // tab other than All names only its own research sections (the line itself
+  // has no tab gate; it renders nothing when no name is left).
   const researchNames = ADVANCED_GROUPS["results:research"].names.filter(
-    (n) => n !== "GT vs DT playback" || sensors !== null,
+    (n) =>
+      (n !== "GT vs DT playback" || sensors !== null) &&
+      (resultsTab === "all" || RESEARCH_TAB[n] === resultsTab),
   );
 
   return (
@@ -250,7 +255,11 @@ export default function ResultExplorer() {
           choice or float over the viewport, and survive mode switches. */}
       <div className="panel">
         <h3 className="panel-title">Results</h3>
+      {/* Tab gates (blueprint stage 3, 2.3): each part shows on its tab and on
+          All; the action row is hidden where none of its buttons shows. */}
+      <TabGate tabs={["links", "coverage", "data"]}>
       <div className="panel-actions">
+        <TabGate tabs={["links"]}>
         <button
           className="primary"
           disabled={!projectId || busy !== null}
@@ -258,6 +267,8 @@ export default function ResultExplorer() {
         >
           {SIMULATE_PATHS_LABEL}
         </button>
+        </TabGate>
+        <TabGate tabs={["coverage"]}>
         <button
           disabled={!projectId || busy !== null}
           onClick={() => void simulateRadioMap()}
@@ -265,6 +276,8 @@ export default function ResultExplorer() {
         >
           {SIMULATE_RADIO_MAP_LABEL}
         </button>
+        </TabGate>
+        <TabGate tabs={["links"]}>
         <button
           disabled={!projectId || busy !== null}
           onClick={() => void runBeamforming()}
@@ -272,13 +285,18 @@ export default function ResultExplorer() {
         >
           Beamforming
         </button>
+        </TabGate>
+        <TabGate tabs={["data"]}>
         <PruneResultsButton
           projectId={projectId}
           disabled={!projectId || busy !== null}
           onPruned={refreshAfterPrune}
         />
+        </TabGate>
       </div>
+      </TabGate>
 
+      <TabGate tabs={["links"]}>
       {(linkDevices.txs.length > 1 || linkDevices.rxs.length > 1) && (
         // AODT-style per-link filter chips: toggle a TX/RX to hide its links.
         <div className="link-chips">
@@ -302,6 +320,7 @@ export default function ResultExplorer() {
           </button>
         </div>
       )}
+      </TabGate>
       {showRow && (
         <div className="overlay-toggles">
           <span className="overlay-toggles-label">Show:</span>
@@ -385,9 +404,14 @@ export default function ResultExplorer() {
         </div>
       )}
 
+      <TabGate tabs={["links"]}>
       {beamforming && showBeamforming && <BeamformingCard beamforming={beamforming} />}
+      </TabGate>
+      <TabGate tabs={["sensing"]}>
       {sensing && showSensing && <SensingCard sensing={sensing} />}
+      </TabGate>
 
+      <TabGate tabs={["links"]}>
       {!pathResults ? (
         <div className="empty-state">
           No path results yet. Run a simulation — the mock backend works without Sionna or a GPU.
@@ -532,33 +556,55 @@ export default function ResultExplorer() {
           )}
         </>
       )}
+      </TabGate>
 
-      <MeshRadioMapSection />
+      <TabGate tabs={["coverage"]}>
+        <MeshRadioMapSection />
+      </TabGate>
       <AdvancedLine group="results:research" names={researchNames} />
-      <Advanced group="results:research" part={1}>
-        <AltitudeSweepSection />
-      </Advanced>
-      <Advanced group="results:research" part={2}>
-        <IsacTradeoffSection />
-      </Advanced>
-      <Advanced group="results:research" part={3}>
-        <SensingCoverageSection />
-      </Advanced>
-      <Advanced group="results:research" part={4}>
-        <PdCurveSection />
-      </Advanced>
+      {/* A section with a level gate and a tab gate: the tab gate is outer. */}
+      <TabGate tabs={["coverage"]}>
+        <Advanced group="results:research" part={1}>
+          <AltitudeSweepSection />
+        </Advanced>
+      </TabGate>
+      <TabGate tabs={["sensing"]}>
+        <Advanced group="results:research" part={2}>
+          <IsacTradeoffSection />
+        </Advanced>
+      </TabGate>
+      <TabGate tabs={["sensing"]}>
+        <Advanced group="results:research" part={3}>
+          <SensingCoverageSection />
+        </Advanced>
+      </TabGate>
+      <TabGate tabs={["sensing"]}>
+        <Advanced group="results:research" part={4}>
+          <PdCurveSection />
+        </Advanced>
+      </TabGate>
       {/* PlaybackPanel renders nothing unless the project carries sensor_data/
           (it reads the manifest from the store and self-hides); in Basic it
           is a research section like its neighbours. */}
-      <Advanced group="results:research" part={5}>
-        <PlaybackPanel />
-      </Advanced>
-      <AbCompareSection />
-      <Advanced group="results:research" part={6}>
-        <RadioMapCompareSection />
-      </Advanced>
-      <RunHistorySection />
-      <ExportsSection />
+      <TabGate tabs={["motion"]}>
+        <Advanced group="results:research" part={5}>
+          <PlaybackPanel />
+        </Advanced>
+      </TabGate>
+      <TabGate tabs={["data"]}>
+        <AbCompareSection />
+      </TabGate>
+      <TabGate tabs={["coverage"]}>
+        <Advanced group="results:research" part={6}>
+          <RadioMapCompareSection />
+        </Advanced>
+      </TabGate>
+      <TabGate tabs={["data"]}>
+        <RunHistorySection />
+      </TabGate>
+      <TabGate tabs={["data"]}>
+        <ExportsSection />
+      </TabGate>
       </div>
     </>
   );

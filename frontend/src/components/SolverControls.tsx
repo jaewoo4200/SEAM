@@ -8,8 +8,13 @@ import { EpochStaleChip, NumericInput } from "./common";
 import { useSectionOpen } from "../utils/sectionOpenMemory";
 import { SIMULATE_PATHS_LABEL, SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
 import { ADVANCED_GROUPS } from "../advancedGroups";
-import { Advanced, AdvancedLine } from "./Advanced";
+import { Advanced, AdvancedLine, TabGate } from "./Advanced";
+import type { ResultsTab } from "../uiPrefs";
 import HiddenKnobChip from "./HiddenKnobChip";
+
+/** Results tabs whose solves read the Simulation card (every request sends
+ *  pathsConfig or radioMapConfig); on Data the whole card is hidden. */
+const SOLVE_TABS: ResultsTab[] = ["links", "coverage", "motion", "sensing"];
 
 /** Preset-select value prefix for the scene's stored configs (never a preset id). */
 const STORED_PREFIX = "stored:";
@@ -890,31 +895,49 @@ export default function SolverControls() {
   const targetConfig = target > 0 ? storedConfigs?.[target] : undefined;
   const targetLabel = targetConfig ? targetConfig.name || targetConfig.id : null;
 
+  // Tab gates (blueprint stage 3): each section shows on the tabs whose
+  // solves it configures; All shows the v0.1.19 card. A gate only hides, so
+  // section state and every config value stay as they are (P2, P3).
   return (
-    <div className="panel solver-controls">
-      <h3 className="panel-title">Simulation</h3>
-      <HiddenKnobChip />
-      <GlobalSection />
-      <PathsSection />
-      <RadioMapSection />
-      <BeamformingSection />
-      <Advanced group="solver:live" part={1}>
-        <LiveAiSection />
-      </Advanced>
-      <AdvancedLine group="solver:live" />
-      <div className="panel-actions">
-        <button
-          disabled={!projectId || busy !== null}
-          onClick={() => void saveProjectDefault()}
-          title={
-            targetLabel
-              ? `Write the Paths config into the scene's stored config "${targetLabel}" (${activeId}) and save`
-              : "Write the Paths config into the scene's default simulation config and save"
-          }
-        >
-          {targetLabel ? `Save to stored config "${targetLabel}"` : "Save as project default"}
-        </button>
+    <TabGate tabs={SOLVE_TABS}>
+      <div className="panel solver-controls">
+        <h3 className="panel-title">Simulation</h3>
+        <HiddenKnobChip />
+        <TabGate tabs={SOLVE_TABS}>
+          <GlobalSection />
+        </TabGate>
+        <TabGate tabs={["links"]}>
+          <PathsSection />
+        </TabGate>
+        <TabGate tabs={["coverage"]}>
+          <RadioMapSection />
+        </TabGate>
+        <TabGate tabs={["links"]}>
+          <BeamformingSection />
+        </TabGate>
+        <TabGate tabs={["links"]}>
+          <Advanced group="solver:live" part={1}>
+            <LiveAiSection />
+          </Advanced>
+          <AdvancedLine group="solver:live" />
+        </TabGate>
+        {/* Saves pathsConfig only, so it belongs to Links. */}
+        <TabGate tabs={["links"]}>
+          <div className="panel-actions">
+            <button
+              disabled={!projectId || busy !== null}
+              onClick={() => void saveProjectDefault()}
+              title={
+                targetLabel
+                  ? `Write the Paths config into the scene's stored config "${targetLabel}" (${activeId}) and save`
+                  : "Write the Paths config into the scene's default simulation config and save"
+              }
+            >
+              {targetLabel ? `Save to stored config "${targetLabel}"` : "Save as project default"}
+            </button>
+          </div>
+        </TabGate>
       </div>
-    </div>
+    </TabGate>
   );
 }
