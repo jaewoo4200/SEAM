@@ -14,7 +14,7 @@ import { createElement } from "react";
 
 import { useAppStore } from "../store/appStore";
 import type { AppState } from "../store/appStore";
-import MotionCard, { MotionGate } from "../components/MotionCard";
+import MotionCard, { MotionGate, RouteRow } from "../components/MotionCard";
 import type { Actor, Device, DeviceRoute, Scene, ScenarioResultSet } from "../types/api";
 import type { ResultsTab, UiLevel } from "../uiPrefs";
 import { markup } from "./renderMarkup";
@@ -134,6 +134,22 @@ test("with no routed receiver the route row comes first with the lead line", () 
   const route = html.indexOf('data-seam-target="motion-card:route"');
   assert.ok(route > 0 && route < html.indexOf("What moves?"), "the route row before the list");
   assert.ok(html.includes("car_001 (Sedan) · 5 waypoints · loop"));
+});
+
+test("the route row's receiver pick comes from the card, so it survives the row moving below the list", () => {
+  // The row moves from before the heading to after the list when the first
+  // route is saved (a remount); the pick lives in MotionCard, not the row.
+  const two = {
+    ...starter(true),
+    devices: [...starter(true).devices, dev("rx_002", { position: [5, 5, 1.5] })],
+  } as Scene;
+  on("basic", "motion", { scene: two });
+  const keep = markup(RouteRow, { lead: false, picked: "rx_001", onPick: () => {} });
+  assert.match(keep, /<option value="rx_001" selected="">rx_001 \(redraw\)<\/option>/, "the user's pick, though it has a route");
+  const fresh = markup(RouteRow, { lead: false, picked: "", onPick: () => {} });
+  assert.match(fresh, /<option value="rx_002" selected="">rx_002<\/option>/, "default: the first receiver without a route");
+  const src = readFileSync(join(SRC, "components", "MotionCard.tsx"), "utf8");
+  assert.match(src, /<RouteRow lead=\{!anyRouted\} picked=\{routePick\} onPick=\{setRoutePick\} \/>/);
 });
 
 test("an empty scene says nothing moves and offers no run button", () => {

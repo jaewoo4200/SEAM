@@ -100,7 +100,10 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
     else if (plan.kind === "trajectory") void simulateTrajectory(plan.run.body);
   };
 
-  const routeRow = <RouteRow lead={!anyRouted} />;
+  // The route row moves below the list once a receiver has a route (a
+  // remount), so the receiver pick lives here and survives the move.
+  const [routePick, setRoutePick] = useState("");
+  const routeRow = <RouteRow lead={!anyRouted} picked={routePick} onPick={setRoutePick} />;
 
   return (
     <div className="panel motion-card" data-seam-target="motion-card">
@@ -212,14 +215,21 @@ export default function MotionCard({ initialUnchecked = [] }: { initialUnchecked
 
 /** "Give a receiver a route": the UE trajectory card's draw / import row
  *  (same store actions, same receiver and height rules). */
-function RouteRow({ lead }: { lead: boolean }) {
+export function RouteRow({
+  lead,
+  picked,
+  onPick,
+}: {
+  lead: boolean;
+  picked: string;
+  onPick: (id: string) => void;
+}) {
   const scene = useAppStore((s) => s.scene);
   const projectId = useAppStore((s) => s.projectId);
   const busy = useAppStore((s) => s.busy);
   const pickLabel = useAppStore((s) => s.pick?.label ?? null);
   const drawDeviceRoute = useAppStore((s) => s.drawDeviceRoute);
   const importDeviceRoute = useAppStore((s) => s.importDeviceRoute);
-  const [picked, setPicked] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const disabled = busy !== null;
   const drawable = useMemo(() => drawableReceivers(scene), [scene]);
@@ -257,7 +267,7 @@ function RouteRow({ lead }: { lead: boolean }) {
             disabled={disabled || drawing}
             aria-label="Receiver"
             title="Receiver whose route is drawn or imported (saved on the receiver)"
-            onChange={(e) => setPicked(e.target.value)}
+            onChange={(e) => onPick(e.target.value)}
           >
             {drawable.map((d) => (
               <option key={d.id} value={d.id}>
