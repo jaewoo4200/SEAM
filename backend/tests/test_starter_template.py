@@ -17,6 +17,7 @@ from seam_studio.services.demo_project import (
     STARTER_ACTOR_IDS,
     STARTER_CONFIG_IDS,
     STARTER_DEVICE_IDS,
+    STARTER_ENVIRONMENT,
     STARTER_ID,
     STARTER_MATERIALS,
     STARTER_NAME,
@@ -63,6 +64,15 @@ def test_build_starter_scene_keeps_the_sample_demo_prims_and_filters_the_rest():
     assert starter.simulation_configs[0] == demo.simulation_configs[0]
     assert starter.actors[0] == demo.actors[0]
     assert starter.assets == demo.assets
+
+
+def test_the_starter_is_an_outdoor_scene_and_the_sample_demo_stays_auto():
+    # With tx_002 / tx_003 gone, the device and prim span is 19 m, under the
+    # frontend's 25 m indoor threshold, so "auto" would give a street scene the
+    # indoor presets (0.25 m radio-map cells, depth 5, refraction).
+    assert STARTER_ENVIRONMENT == "outdoor"
+    assert build_starter_scene().environment == "outdoor"
+    assert build_scene().environment == "auto"
 
 
 def test_starter_devices_are_tx_001_and_rx_001_in_that_order():
