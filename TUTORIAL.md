@@ -218,7 +218,8 @@ frame. In this step the receiver walks a route while the car drives.
    **Link metrics** shows RSS, SNR (SINR with several TX) and the path count
    of the current frame.
 7. The banner at the top left of the viewport reads
-   `Scenario · frame N / 20 · t = … s` (the time depends on your route). While it shows, the devices stand
+   `Scenario · frame N / 20 · t = … s` (the time depends on your route; the run lasts at least the
+   car's 12 s drive along the road, at 5 m/s). While it shows, the devices stand
    at their frame poses and have no move gizmo. **Back to scene** puts them
    back at their saved positions.
 

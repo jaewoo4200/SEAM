@@ -155,7 +155,9 @@ The card shows the **Link budget** of the link and its channel charts. The
    device returns to its saved position.
 
 The **dt** field already fits the longest route or actor path, so one run
-covers the whole route.
+covers the whole route. The car drives the road at 5 m/s, which takes 12 s;
+when your route is shorter, the receiver waits at its end while the car
+finishes.
 
 ![The Motion card after a scenario: What moves? with rx_001 and car_001 ticked, the transport and Link metrics](../images/20_motion_card.png)
 *The **Motion** card after **Simulate scenario**.*

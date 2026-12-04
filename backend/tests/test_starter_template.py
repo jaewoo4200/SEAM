@@ -15,6 +15,7 @@ from pathlib import Path
 from seam_studio.services import demo_project
 from seam_studio.services.demo_project import (
     STARTER_ACTOR_IDS,
+    STARTER_CAR_DT_S,
     STARTER_CONFIG_IDS,
     STARTER_DEVICE_IDS,
     STARTER_ENVIRONMENT,
@@ -62,8 +63,25 @@ def test_build_starter_scene_keeps_the_sample_demo_prims_and_filters_the_rest():
     assert tuple(a.id for a in starter.actors) == STARTER_ACTOR_IDS == ("car_001",)
     assert tuple(c.id for c in starter.simulation_configs) == STARTER_CONFIG_IDS == ("default",)
     assert starter.simulation_configs[0] == demo.simulation_configs[0]
-    assert starter.actors[0] == demo.actors[0]
+    # The car is the demo's car apart from its pace (see the car test below).
+    car, demo_car = starter.actors[0], demo.actors[0]
+    assert car.model_copy(update={"trajectory": None}) == demo_car.model_copy(update={"trajectory": None})
+    assert car.trajectory.model_copy(update={"dt_s": demo_car.trajectory.dt_s}) == demo_car.trajectory
     assert starter.assets == demo.assets
+
+
+def test_the_starter_car_drives_at_5_m_s_and_the_demo_car_keeps_30_m_s():
+    # The demo car covers each 15 m leg in 0.5 s; fitted to a walking receiver
+    # on the Motion card it jumped ~12 m per frame. The Starter's car takes 3 s
+    # per leg; the Sample Demo is untouched.
+    car = build_starter_scene().actors[0].trajectory
+    assert STARTER_CAR_DT_S == 3.0
+    assert car.dt_s == 3.0 and car.speed_m_s is None
+    assert car.segment_lengths_m() == [15.0] * 4
+    assert car.duration_s() == 12.0  # one pass, 60 m at 5 m/s
+    demo_car = build_scene().actors[0].trajectory
+    assert demo_car.dt_s == 0.5 and demo_car.speed_m_s is None
+    assert demo_car.waypoints == car.waypoints and demo_car.loop is car.loop is True
 
 
 def test_the_starter_is_an_outdoor_scene_and_the_sample_demo_stays_auto():

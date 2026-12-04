@@ -50,7 +50,10 @@ project changes; the only backend addition is the Starter template.
   `rx_001`, the car `car_001` and the `default` config, and an RF material on
   every mesh prim, so the first Sionna solve sees both buildings and the
   tree. It is stored as an outdoor scene (Env **Outdoor**), so it gets the
-  outdoor solver and radio-map presets. `seam-studio` and a source checkout create it in the default project
+  outdoor solver and radio-map presets. Its car drives the road at 5 m/s
+  (3 s per 15 m leg), so a Motion run fitted to a walking receiver shows it
+  moving a few metres per frame; the Sample Demo's car keeps 30 m/s.
+  `seam-studio` and a source checkout create it in the default project
   folder when it is missing; a folder named with `--project-root` or
   `SEAM_PROJECT_ROOTS` never gets it. A new browser opens it first. The
   Sample Demo is unchanged.

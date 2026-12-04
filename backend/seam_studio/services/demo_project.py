@@ -638,6 +638,10 @@ STARTER_CONFIG_IDS = ("default",)
 # would give this street scene the indoor solver and radio-map presets. The
 # Sample Demo keeps "auto" (it resolves to outdoor).
 STARTER_ENVIRONMENT = "outdoor"
+# Seconds per 15 m leg of the Starter's car (5 m/s). The Sample Demo's car
+# takes 0.5 s (30 m/s): on a Motion-card run fitted to a walking receiver it
+# jumped about 12 m per frame and wrapped several times. Starter only.
+STARTER_CAR_DT_S = 3.0
 
 # prim id -> library material id, for the six mesh prims the Sample Demo leaves
 # unassigned. Without them a Sionna solve skips both buildings and the tree
@@ -662,10 +666,20 @@ def _starter_binding(material_id: str) -> RFBinding:
     )
 
 
+def _starter_actor(actor: Actor) -> Actor:
+    # The car keeps the demo's waypoints and loop; only its pace changes.
+    if actor.id != "car_001" or actor.trajectory is None:
+        return actor
+    return actor.model_copy(
+        update={"trajectory": actor.trajectory.model_copy(update={"dt_s": STARTER_CAR_DT_S})}
+    )
+
+
 def build_starter_scene(scene_id: str = STARTER_ID, name: str = STARTER_NAME) -> Scene:
     """The Sample Demo filtered to one TX, one RX, the car and the default
     config, with STARTER_MATERIALS assigned (status user_confirmed, sources
-    ["user"], confidence 1.0) and environment STARTER_ENVIRONMENT. Ground and
+    ["user"], confidence 1.0), environment STARTER_ENVIRONMENT and the car
+    paced at STARTER_CAR_DT_S per waypoint step. Ground and
     road bindings are kept as in the demo. Raises RuntimeError if a STARTER_MATERIALS prim is not in the demo."""
     demo = build_scene(scene_id=scene_id, name=name)
     missing = sorted(set(STARTER_MATERIALS) - {p.id for p in demo.prims})
@@ -682,7 +696,7 @@ def build_starter_scene(scene_id: str = STARTER_ID, name: str = STARTER_NAME) ->
             "environment": STARTER_ENVIRONMENT,
             "prims": prims,
             "devices": [d for d in demo.devices if d.id in STARTER_DEVICE_IDS],
-            "actors": [a for a in demo.actors if a.id in STARTER_ACTOR_IDS],
+            "actors": [_starter_actor(a) for a in demo.actors if a.id in STARTER_ACTOR_IDS],
             "simulation_configs": [
                 c for c in demo.simulation_configs if c.id in STARTER_CONFIG_IDS
             ],
