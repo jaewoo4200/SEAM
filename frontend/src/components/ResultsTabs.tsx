@@ -12,7 +12,7 @@
  * to <body>.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useAppStore } from "../store/appStore";
 import { TAB_LABEL, TAB_TITLE, tabForKey, tabsForLevel } from "../resultsTabs";
@@ -62,36 +62,54 @@ export function rescueTabFocus(
   return true;
 }
 
+/** The document parts the rescue reads (a fake in the tests). */
+export interface TabFocusDoc {
+  readonly activeElement: unknown;
+  readonly body: unknown;
+  getElementById(id: string): { focus(opts?: FocusOptions): void } | null;
+}
+
+const isRescueEl = (v: unknown): v is RescueEl =>
+  typeof v === "object" && v !== null && typeof (v as { closest?: unknown }).closest === "function";
+
+/** The strip's focus rescue. `onStoreChange` is a store listener: when the
+ *  tab changes it notes the control that held focus (before React hides
+ *  anything); `afterTabChange` runs once the new tab rendered and moves focus
+ *  to the selected tab button when that control was hidden or disabled.
+ *  `getDoc` is read only inside them (a static render has no document);
+ *  `held` is the busy-focus keeper's control. */
+export function tabFocusRescue(getDoc: () => TabFocusDoc, held: () => RescueEl | null) {
+  let before: RescueEl | null = null;
+  return {
+    onStoreChange(s: { resultsTab: ResultsTab }, prev: { resultsTab: ResultsTab }): void {
+      if (s.resultsTab === prev.resultsTab) return;
+      const doc = getDoc();
+      const active = doc.activeElement;
+      before = focusBeforeTabChange(isRescueEl(active) ? active : null, doc.body, held());
+    },
+    afterTabChange(tab: ResultsTab): void {
+      const was = before;
+      before = null;
+      const doc = getDoc();
+      rescueTabFocus(was, doc.activeElement, doc.body, doc.getElementById(`results-tab-${tab}`));
+    },
+  };
+}
+
 export default function ResultsTabs() {
   const level = useAppStore((s) => s.uiLevel);
   const tab = useAppStore((s) => s.resultsTab);
   const setResultsTab = useAppStore((s) => s.setResultsTab);
   const tabs = tabsForLevel(level);
 
-  // The element that held focus in the right sidebar when the tab changed,
-  // read in a store subscription (before React hides anything).
-  // A solve disables the focused control when busy starts, so focus is often
-  // already on <body> when the tab changes; the busy-focus keeper still holds
-  // that control (a field in the sidebar or the toolbar's solve button).
-  const focusBefore = useRef<HTMLElement | null>(null);
-  useEffect(
-    () =>
-      useAppStore.subscribe((s, prev) => {
-        if (s.resultsTab === prev.resultsTab) return;
-        const active = document.activeElement;
-        focusBefore.current = focusBeforeTabChange(
-          active instanceof HTMLElement ? active : null,
-          document.body,
-          heldFocus(),
-        );
-      }),
-    [],
-  );
-  useEffect(() => {
-    const was = focusBefore.current;
-    focusBefore.current = null;
-    rescueTabFocus(was, document.activeElement, document.body, tabButton(tab));
-  }, [tab]);
+  // The element that held focus in the right sidebar when the tab changed is
+  // read in a store subscription (before React hides anything). A solve
+  // disables the focused control when busy starts, so focus is often already
+  // on <body> when the tab changes; the busy-focus keeper still holds that
+  // control (a field in the sidebar or the toolbar's solve button).
+  const rescue = useMemo(() => tabFocusRescue(() => document, heldFocus), []);
+  useEffect(() => useAppStore.subscribe(rescue.onStoreChange), [rescue]);
+  useEffect(() => rescue.afterTabChange(tab), [rescue, tab]);
 
   // Show me scrolls a target under the sticky strip; its scroll-margin-top
   // follows the strip's height (one row, or two when the tabs wrap).
