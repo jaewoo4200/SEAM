@@ -14,6 +14,7 @@ import { Collapsible, EpochStaleChip, NumericInput } from "./common";
 import { Axes, CHART_COLORS, CHART_FONT, ChartFrame, exportCsv, ticks, xScale, yScale } from "../charts";
 import type { ChartGeom } from "../charts";
 import { ISAC_COMM_COLOR, ISAC_SENSING_COLOR } from "./IsacOverlay";
+import { RCS_GUIDE_REF } from "../utils/rcsLabel";
 import {
   DETECTOR_MODELS,
   MAX_MC_TOTAL_TRIALS,
@@ -1059,8 +1060,14 @@ function CoverageSummary({ result }: { result: SensingCoverageResultSet }) {
         <span className="mono">{result.backend}</span>
       </div>
       <div className="results-meta">
-        LOS <span className="mono">{s.pct_cells_los.toFixed(1)} %</span> · σ{" "}
-        <span className="mono">{result.rcs_dbsm.toFixed(2)} dBsm</span> · array gain{" "}
+        LOS <span className="mono">{s.pct_cells_los.toFixed(1)} %</span> · point σ{" "}
+        <span
+          className="mono"
+          title={`Point target: every cell uses this σ (a TR 38.901 type gives its σ_M, the model-1 mean, no lobes). ${RCS_GUIDE_REF}`}
+        >
+          {result.rcs_dbsm.toFixed(2)} dBsm
+        </span>{" "}
+        · array gain{" "}
         <span className="mono">+{result.array_gain_db.toFixed(1)} dB</span> · h{" "}
         <span className="mono">{result.grid.height_m} m</span> ·{" "}
         <span className="mono">{(result.frequency_hz / 1e9).toFixed(2)} GHz</span>

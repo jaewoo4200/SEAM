@@ -79,6 +79,7 @@ import {
 } from "../utils/scenarioSensing";
 import { WAVEFORM_PRESETS, previewNumerology, type WaveformPresetId } from "../sensingDefaults";
 import { SIMULATE_PATHS_LABEL, SIMULATE_RADIO_MAP_LABEL } from "../utils/solveActionLabels";
+import { RCS_GUIDE_REF, rcsLabel } from "../utils/rcsLabel";
 
 const SELECTED_COLOR = SELECTED_PATH_COLOR;
 
@@ -3554,7 +3555,9 @@ function SensingCard({ sensing }: { sensing: SensingResultSet }) {
                 <th>actor</th>
                 <th>model</th>
                 <th title="Scattering points">SPs</th>
-                <th title="constant: bound RCS · TR 38.901: mean monostatic σ_M">σ dBsm</th>
+                <th title={`constant: bound RCS · TR 38.901: σ_M (model 1 mean) and, for model 2, the lobe peak. ${RCS_GUIDE_REF}`}>
+                  RCS
+                </th>
                 <th>paths</th>
               </tr>
             </thead>
@@ -3568,7 +3571,9 @@ function SensingCard({ sensing }: { sensing: SensingResultSet }) {
                       : "constant"}
                   </td>
                   <td className="mono">{t.num_scattering_points}</td>
-                  <td className="mono">{fmt(t.rcs_dbsm, 2)}</td>
+                  <td className="mono" title={rcsLabel(t).title}>
+                    {rcsLabel(t).text}
+                  </td>
                   <td className="mono">{t.path_count}</td>
                 </tr>
               ))}

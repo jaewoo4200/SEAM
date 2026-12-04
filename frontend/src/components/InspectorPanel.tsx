@@ -25,6 +25,7 @@ import {
   resolveObjectType,
 } from "../sensingDefaults";
 import { DEFAULT_SPEED_M_S_BY_KIND } from "../actorDefaults";
+import { rcsLabel } from "../utils/rcsLabel";
 import type {
   Actor,
   ActorTrajectory,
@@ -949,12 +950,20 @@ function ActorSensingEditor({ actor }: { actor: Actor }) {
               </label>
             )}
           </div>
-          {resolvedType && (
-            <p className="hint">
-              Nominal σ<sub>M</sub>: {TR38901_NOMINAL_RCS_DBSM[resolvedType].toFixed(2)} dBsm
-              (spec mean monostatic RCS of {resolvedType}).
-            </p>
-          )}
+          {resolvedType &&
+            (() => {
+              const rcs = rcsLabel({
+                model: "tr38901",
+                object_type: resolvedType,
+                model_type: resolveModelType(resolvedType, spec),
+                rcs_dbsm: TR38901_NOMINAL_RCS_DBSM[resolvedType],
+              });
+              return (
+                <p className="hint" title={rcs.title}>
+                  RCS of {resolvedType}: {rcs.text}.
+                </p>
+              );
+            })()}
           <label className="solver-check" style={{ marginTop: 4 }}>
             <input
               type="checkbox"
