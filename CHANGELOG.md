@@ -9,6 +9,8 @@ described in the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-04
+
 ### Added
 
 - **Receiver routes on the scenario clock (PR #4).**
@@ -77,6 +79,8 @@ described in the GitHub release notes.
   still uses σ_M for both models. The Results panel shows "σ_M −1.37 (model
   1 mean) · model 2 peak 2.14 dBsm", the inspector the same for the bound
   model, and the coverage summary names its σ a point σ.
+- GUI: **Reset panel layout** in the Panels menu clears the stored panel
+  layout and returns every card to its default place and state.
 
 ### Changed
 
@@ -150,6 +154,18 @@ described in the GitHub release notes.
   banner's place below them, keeps clear of the open viewport panel and the
   POV inset (below the inset when the viewport is too narrow), and wraps
   its text.
+- GUI: the Results column opens shorter. On a fresh browser profile the Radio
+  map solver section and every dock card except Metrics start collapsed (a
+  stored panel layout keeps its state). Beamforming and Live & AI are their own
+  collapsed sections (they sat inside Global), and the three export rows moved
+  into a collapsed Exports section at the bottom of Results. A section you open
+  stays open while you switch tabs. No option was removed, and the request
+  bodies are unchanged: a test compares the paths, radio-map, scenario and
+  beamforming bodies byte for byte with the previous layout.
+- GUI: collapsible section headers are buttons (keyboard operable, with
+  `aria-expanded`), and each dock card's collapse button names its card.
+- Guides and the tutorial (English and Korean) follow the current panels and
+  labels, and the documentation screenshots were re-captured.
 
 ### Fixed
 
@@ -213,6 +229,8 @@ described in the GitHub release notes.
 - The Sionna solve warnings used sionna-rt 2.0.1's bands: concrete at 150 GHz
   (defined from 110 GHz in Sionna 2.2) no longer gets a warning that the solve
   will fail.
+- The radio-map legend named SINR and RSS maps "Path gain". It now names the
+  metric and its unit.
 
 ### Documentation (no result changes)
 

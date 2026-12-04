@@ -384,7 +384,7 @@ If you use SEAM Studio in your research, please cite it
              Mapping for Wireless Digital Twins},
   url     = {https://github.com/jaewoo4200/SEAM},
   doi     = {10.5281/zenodo.23207109},
-  version = {0.1.18},
+  version = {0.1.19},
   year    = {2026}
 }
 ```
