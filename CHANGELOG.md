@@ -69,7 +69,8 @@ project changes; the only backend addition is the Starter template.
   transport plays the result. It sends the same requests as the classic
   cards. Basic keeps the classic **UE trajectory** and **Scenario playback**
   cards behind a line; Advanced shows them below the Motion card and alone
-  on All.
+  on All. Activating that line scrolls the first revealed card into view
+  and puts keyboard focus on its header.
 - **Guides:** `getting_started` is now "First 10 minutes" on the Starter in
   Basic, with the checklist's seven steps as its sections. TUTORIAL starts on
   the Starter, takes one path per step and adds up to 15 minutes; its

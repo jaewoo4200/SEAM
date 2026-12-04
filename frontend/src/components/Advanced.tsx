@@ -10,12 +10,14 @@
  * element inside a `<label>`, `<table>`, `<select>` or a `>`-styled group.
  */
 
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useAppStore } from "../store/appStore";
 import { ADVANCED_GROUPS, advancedLineText, namesPreview } from "../advancedGroups";
 import type { AdvancedGroupId } from "../advancedGroups";
 import type { ResultsTab } from "../uiPrefs";
 import { PanelVisibleContext, usePanelVisible } from "./panelVisibility";
+import { revealFocusTarget, showRevealed } from "../utils/revealTarget";
 
 /** The one-div gate every level and tab gate renders (exported for MotionGate). */
 export function Gate({ id, shown, children }: { id?: string; shown: boolean; children: ReactNode }) {
@@ -70,6 +72,14 @@ export function AdvancedLine(props: {
   const toggleReveal = useAppStore((s) => s.toggleReveal);
   const def = ADVANCED_GROUPS[props.group];
   const names = props.names ?? def.names;
+  // A line whose cards sit far below it (utils/revealTarget) brings the first
+  // revealed card into view and focuses its header once it has rendered.
+  const pendingReveal = useRef<string | null>(null);
+  useEffect(() => {
+    const target = pendingReveal.current;
+    pendingReveal.current = null;
+    if (target && revealed) showRevealed(target);
+  }, [revealed]);
   if (uiLevel === "advanced" || names.length === 0) return null;
   return (
     <button
@@ -82,7 +92,12 @@ export function AdvancedLine(props: {
         "the Basic / Advanced switch in the toolbar shows every option."
       }
       disabled={props.disabled}
-      onClick={() => toggleReveal(props.group)}
+      onClick={() => {
+        const layout = useAppStore.getState().panelLayout;
+        const docks = Object.fromEntries(Object.entries(layout).map(([id, p]) => [id, p?.dock]));
+        pendingReveal.current = revealFocusTarget(props.group, revealed, docks);
+        toggleReveal(props.group);
+      }}
     >
       {revealed ? "▾" : "▸"} {advancedLineText(names.length, def.noun)}
       <span className="adv-line-names">: {namesPreview(names)}</span>
