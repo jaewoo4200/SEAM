@@ -284,8 +284,9 @@ function AccuracyPresets({
   );
 }
 
-/** Max depth + samples-log10 sliders shared by both solver sections. */
-function DepthAndSamples({
+/** Max depth + samples-log10 sliders shared by both solver sections (they
+ *  follow the Accuracy presets in each section). */
+function DepthSliders({
   config,
   patch,
   disabled,
@@ -297,7 +298,6 @@ function DepthAndSamples({
   const log = samplesLog10(config);
   return (
     <>
-      <AccuracyPresets config={config} patch={patch} disabled={disabled} />
       <Slider
         label="Max depth"
         value={config.max_depth}
@@ -683,7 +683,8 @@ function PathsSection() {
           Remove
         </button>
       </div>
-      <DepthAndSamples config={config} patch={patch} disabled={disabled} />
+      <AccuracyPresets config={config} patch={patch} disabled={disabled} />
+      <DepthSliders config={config} patch={patch} disabled={disabled} />
       {/* PathSolver only: RadioMapSolver has no per-source path cap. */}
       <NumField
         label="Candidate paths / source"
@@ -835,7 +836,8 @@ function RadioMapSection() {
           <option value="sinr_db">SINR (multi-TX)</option>
         </select>
       </label>
-      <DepthAndSamples config={config} patch={patch} disabled={disabled} />
+      <AccuracyPresets config={config} patch={patch} disabled={disabled} />
+      <DepthSliders config={config} patch={patch} disabled={disabled} />
       <div className="solver-subhead">Mechanisms</div>
       <Mechanisms config={config} patch={patch} disabled={disabled} />
     </Section>
