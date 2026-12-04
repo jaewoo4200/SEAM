@@ -13,6 +13,10 @@ import { PanelCard } from "../components/PanelHost";
 import { useAppStore } from "../store/appStore";
 import { markup } from "./renderMarkup";
 
+// UI overhaul stage 2: these tests pin v0.1.19 markup, which is the Advanced
+// level on the All tab (the store starts Basic with empty storage).
+Object.assign(useAppStore.getInitialState(), { uiLevel: "advanced", resultsTab: "all" });
+
 // Server rendering reads the store's INITIAL state (zustand getServerState),
 // i.e. the fresh-profile layout: Metrics expanded, the other cards collapsed.
 test("the dock-card collapse button names its card", () => {

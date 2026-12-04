@@ -11,7 +11,12 @@ import { createElement } from "react";
 
 import { Section } from "../components/SolverControls";
 import { rememberOpen } from "../utils/sectionOpenMemory";
+import { useAppStore } from "../store/appStore";
 import { markup } from "./renderMarkup";
+
+// UI overhaul stage 2: these tests pin v0.1.19 markup, which is the Advanced
+// level on the All tab (the store starts Basic with empty storage).
+Object.assign(useAppStore.getInitialState(), { uiLevel: "advanced", resultsTab: "all" });
 
 const badge = createElement("span", { className: "live-badge" }, "LIVE");
 

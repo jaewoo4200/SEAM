@@ -23,6 +23,10 @@ import { TrajectorySection } from "../components/ResultExplorer";
 import type { Device, DeviceRoute, MotionMode, Scene } from "../types/api";
 import { markup } from "./renderMarkup";
 
+// UI overhaul stage 2: these tests pin v0.1.19 markup, which is the Advanced
+// level on the All tab (the store starts Basic with empty storage).
+Object.assign(useAppStore.getInitialState(), { uiLevel: "advanced", resultsTab: "all" });
+
 /** 20 m at 2 m/s: 10 s for one pass. */
 const PINGPONG: DeviceRoute = {
   waypoints: [

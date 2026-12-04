@@ -14,7 +14,12 @@ import { PanelCard } from "../components/PanelHost";
 import { usePanelVisible } from "../components/panelVisibility";
 import { trajPreviewFor } from "../utils/trajPreview";
 import type { Vec3 } from "../types/api";
+import { useAppStore } from "../store/appStore";
 import { markup } from "./renderMarkup";
+
+// UI overhaul stage 2: these tests pin v0.1.19 markup, which is the Advanced
+// level on the All tab (the store starts Basic with empty storage).
+Object.assign(useAppStore.getInitialState(), { uiLevel: "advanced", resultsTab: "all" });
 
 const start: Vec3 = [0, 0, 1.5];
 const end: Vec3 = [10, 0, 1.5];

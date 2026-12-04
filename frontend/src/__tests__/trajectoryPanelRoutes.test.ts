@@ -98,6 +98,10 @@ function serveState(partial: Partial<AppState>): void {
   Object.assign(useAppStore.getInitialState(), partial);
 }
 
+// UI overhaul stage 2: these tests pin v0.1.19 markup, which is the Advanced
+// level on the All tab (the store starts Basic with empty storage).
+serveState({ uiLevel: "advanced", resultsTab: "all" });
+
 const start: Vec3 = [0, 0, 1.5];
 const end: Vec3 = [10, 0, 1.5];
 
