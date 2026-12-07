@@ -9,6 +9,8 @@ described in the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-07
+
 A beginner-first screen on top of the v0.1.19 one (feedback: "the UI is too
 cluttered for a beginner"). The full screen stays as the Advanced level, so
 existing workflows do not change. No request body, solver default or stored
