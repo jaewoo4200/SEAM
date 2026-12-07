@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a class="active" href="simulation.html">시뮬레이션</a>
     <a href="trajectory_uav.html">궤적 &amp; UAV</a>
     <a href="datasets_export.html">ML 데이터셋 &amp; 내보내기</a>
+    <a href="sensing_quickstart.html">10분 sensing</a>
     <a href="sensing.html">레이더 센싱 &amp; ISAC</a>
     <a href="playback_dashboard.html">멀티모달 재생</a>
+    <a href="going_further.html">더 나아가기</a>
     <a class="all" href="./">← 전체 가이드</a>
   </aside>
 
   <article>
     <div class="eyebrow">Guide 04 · SEAM Studio docs</div>
     <h1>시뮬레이션: 경로, 라디오맵, 빔포밍, 채널 분석</h1>
-    <p class="lead">SEAM Studio의 모든 계산은 <b>Results</b> 모드에서 이뤄집니다: 레이 경로, 커버리지 라디오맵, MIMO 빔포밍, 링크별 채널 분석. 이 가이드는 각 솔버와 핵심 노브, 결과를 읽는 법을 차례로 안내합니다. Sionna RT가 설치되어 있지 않아도 전 과정이 <b>Mock 백엔드</b>로 동작하므로 GPU 없이 그대로 따라 할 수 있습니다.</p>
+    <p class="lead"><b>수준: Basic.</b> 기본 흐름은 Basic으로 충분하고, Advanced로 표시한 절은 Advanced 수준이 필요합니다(툴바에서 <b>Advanced</b> 를 누르세요). SEAM Studio의 모든 계산은 <b>Results</b> 모드에서 이뤄집니다: 레이 경로, 커버리지 라디오맵, MIMO 빔포밍, 링크별 채널 분석. 이 가이드는 각 솔버와 핵심 노브, 결과를 읽는 법을 차례로 안내합니다. Sionna RT가 설치되어 있지 않아도 전 과정이 <b>Mock 백엔드</b>로 동작하므로 GPU 없이 그대로 따라 할 수 있습니다.</p>
 
     <div class="spectrum"></div>
 
@@ -148,7 +150,10 @@ footer{border-top:1px solid var(--line)}
     프로필에서는 Metrics dashboard만 펼쳐진 채로 시작하므로, 나머지는 카드 헤더의
     <b>▸</b>를 눌러 여세요. 어느 모드에서든 툴바의 <b>Panels ▾</b> 메뉴에서 플로팅하거나
     좌/우 사이드바로 옮길 수 있고, 메뉴 마지막 행인 <b>Reset panel layout</b>은 모두
-    원래 자리로 되돌립니다.</p>
+    원래 자리로 되돌립니다. 열 위의 작업 탭(<b>Links</b>, <b>Coverage</b>, <b>Motion</b>,
+    <b>Data</b>, <b>All</b>)은 한 번에 한 작업만 보여 줍니다. Basic은 <b>Live &amp; AI</b>와 기존
+    <b>UE trajectory</b>, <b>Scenario playback</b> 카드를 <code>▸ … advanced …</code> 줄 뒤에 숨깁니다.
+    보려면 Advanced로 전환하세요.</p>
 
     <p><b>Global</b> 섹션은 모든 솔버(경로/라디오맵/빔포밍/채널)가 공유하는 설정입니다:</p>
 
@@ -159,17 +164,17 @@ footer{border-top:1px solid var(--line)}
       <tbody>
         <tr><td><b>Preset</b></td><td>대표 시나리오 설정을 Paths와 Radio map에 한 번에 적용: <code>28 GHz Indoor Lab</code>, <code>28 GHz Outdoor Campus</code>, <code>3.5 GHz Urban Macro</code>, <code>60 GHz Indoor</code>, <code>28 GHz UAV A2G</code>. 노브를 손으로 바꾸면 <code>Custom</code>으로 전환됩니다. 씬에 시뮬레이션 구성이 둘 이상 저장되어 있으면(Sample Demo의 <code>Default 28 GHz</code>와 <code>Sensing demo (3.5 GHz)</code>) 맨 위 <b>Stored configs</b> 묶음에 나옵니다. 하나를 고르면 그 구성이 그대로 Paths와 Radio map에 들어가고, 이후 모든 솔브의 결과 <code>simulation_config_id</code>에 그 id가 붙습니다(드롭다운 아래 <em>Results tagged …</em> 줄. 노브를 바꾸면 <em>(edited)</em>가 붙지만 id는 그대로). 프로젝트를 열면 첫 번째 저장 구성 위에 환경 프리셋의 솔버·격자 필드를 덮어 시작하므로, 첫 구성이 그 프리셋과 다른 프로젝트에서는 열자마자 <em>(edited)</em>가 붙습니다. 그 구성을 고르면 그대로 불러옵니다. 패널 아래 <b>Save as project default</b>는 Paths 구성을 그것을 불러온 저장 구성에 다시 씁니다. 두 번째 이후 저장 구성이 활성일 때는 버튼이 <b>Save to stored config "…"</b>로 바뀌고 그 구성의 id와 이름을 유지하며, 첫 번째 구성이 활성이면 예전처럼 프로젝트 기본 구성에 저장합니다.</td></tr>
         <tr><td><b>Backend</b></td><td><code>auto</code> / <code>mock</code> / <code>sionna</code>. <code>auto</code>는 Sionna RT가 설치되어 있고 Dr.Jit 백엔드가 동작하면(CUDA GPU, 또는 CPU의 LLVM. <a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.ko.md#실제-sionna-rt-엔진-자동-설치됨">INSTALL</a> 참고) 사용하고, 아니면 mock 솔버로 대체하며 그 이유를 결과 경고에 적습니다.</td></tr>
-        <tr><td><b>Engine</b></td><td>등록된 Sionna RT 버전이 둘 이상일 때만 표시 — paths 솔브를 돌릴 버전을 고릅니다(예: <code>Sionna RT 1.2.2</code>). <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/engines.ko.md">../engines.ko.md</a> 참고.</td></tr>
+        <tr><td><b>Engine</b></td><td>Advanced 전용. 등록된 Sionna RT 버전이 둘 이상일 때만 표시 — paths 솔브를 돌릴 버전을 고릅니다(예: <code>Sionna RT 1.2.2</code>). <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/engines.ko.md">../engines.ko.md</a> 참고.</td></tr>
         <tr><td><b>Frequency</b> (GHz)</td><td>반송파 주파수(기본 28 GHz).</td></tr>
         <tr><td><b>Bandwidth</b> (MHz)</td><td>잡음·CFR·용량 계산에 쓰는 채널 대역폭.</td></tr>
         <tr><td><b>Noise figure</b> (dB)</td><td>SNR/SINR용 수신기 잡음지수.</td></tr>
-        <tr><td><b>Seed</b></td><td>난수 시드 — 시드가 같으면 레이도 같습니다.</td></tr>
+        <tr><td><b>Seed</b></td><td>Advanced 전용. 난수 시드 — 시드가 같으면 레이도 같습니다.</td></tr>
       </tbody>
     </table>
 
     <p><b>Beamforming array</b> 설정은 별도의 <b>Beamforming</b> 섹션(4절)에 있습니다.
     <b>Live sync</b>(2초마다 씬을 폴링해 뷰어의 디바이스·액터 위치를 갱신)와 <b>Attach
-    viewport to AI</b>는 <b>Live &amp; AI</b> 섹션에 있습니다.</p>
+    viewport to AI</b>는 <b>Live &amp; AI</b> 섹션(Advanced)에 있습니다.</p>
 
     <p><b>디바이스 안테나.</b> TX와 RX는 디바이스 인스펙터에서 저마다 안테나(패턴, 편파, 배열
     크기)를 갖지만, Sionna RT에는 씬 단위 TX 배열과 RX 배열이 하나씩뿐입니다. 그래서
@@ -178,7 +183,7 @@ footer{border-top:1px solid var(--line)}
 
     <h2 id="2-경로-paths">2. 경로 (Paths)</h2>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="3D 씬 위에 송신기에서 수신기로 그려진 레이 경로와 오른쪽에 열린 Simulation 패널"><figcaption>경로 솔브 결과: 상호작용 종류별로 색이 다른 TX→RX 폴리라인과 Simulation 패널의 Global·Paths 섹션.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="3D 씬 위에 송신기에서 수신기로 그려진 레이 경로와 오른쪽에 열린 Simulation 패널"><figcaption>Starter에서의 경로 솔브 결과: TX→RX 링크 하나(가시선 경로는 시안)와 Simulation 패널의 Global·Paths 섹션.</figcaption></figure>
 
     <p>같은 솔브를 실행하는 <b>Simulate paths</b> 버튼이 세 개 있습니다:</p>
 
@@ -216,8 +221,8 @@ footer{border-top:1px solid var(--line)}
       </tbody>
     </table>
 
-    <p><b>Max depth</b>(0–12)나 <b>Samples / it (log 10)</b>(10^4–10^7) 슬라이더를
-    직접 움직이면 <b>Custom</b>으로 표시됩니다. 그 아래 메커니즘 체크박스
+    <p>이 절의 나머지는 Advanced가 필요합니다. <b>Max depth</b>(0–12)나
+    <b>Samples / it (log 10)</b>(10^4–10^7) 슬라이더를 직접 움직이면 <b>Custom</b>으로 표시됩니다. 그 아래 메커니즘 체크박스
     (<b>Line of sight</b>, <b>Specular reflection</b>, <b>Diffuse reflection</b>,
     <b>Refraction</b>, <b>Diffraction</b>, <b>Edge diffraction</b>,
     <b>Lit-region diffraction</b>)로 솔버가 추적할 상호작용을 고릅니다.
@@ -230,7 +235,8 @@ footer{border-top:1px solid var(--line)}
 
     <p>Results 패널의 <b>Show:</b> 줄에서 오버레이를 각각 켜고 끕니다 — <b>Rays</b>,
     <b>Radio map</b>, <b>Beamforming</b>, <b>UE trajectory</b>, <b>Scenario</b>,
-    <b>Playback</b>, <b>Beam lobe</b>, <b>Sensing</b>. 토글은 해당 결과가 생기기 전까지
+    <b>Playback</b>, <b>Beam lobe</b>, <b>Sensing</b>. Basic에서는 결과가 있는 토글만 보이고,
+    Advanced에서는 여덟 개가 모두 보입니다. 토글은 해당 결과가 생기기 전까지
     회색으로 비활성입니다(Playback은 <code>sensor_data/</code> 재생 팩이 있는 프로젝트,
     Beam lobe는 코드북 스윕 빔포밍 실행이 있어야 켜집니다).
     뷰어 컨트롤로 그려지는 경로를 거를 수 있습니다: <b>Strongest N</b>(또는
@@ -262,9 +268,10 @@ footer{border-top:1px solid var(--line)}
         <b>RSS</b>(dBm), 또는 <b>SINR</b>(dB).</li>
       <li>옵션: <b>Cell size</b>(m), <b>Height</b>(m), <b>Metric</b> — <code>Path gain (dB)</code>,
         <code>RSS (dBm)</code>, <code>SINR (multi-TX)</code>. 섹션에는 별도의 <b>Accuracy</b> /
-        <b>Max depth</b> / <b>Samples</b> / 메커니즘 노브도 있습니다.</li>
+        <b>Max depth</b> / <b>Samples</b> / 메커니즘 노브도 있습니다(<b>Accuracy</b> 외에는
+        Advanced).</li>
       <li><b>Remove</b>로 오버레이를 지웁니다. <b>Auto update</b>(섹션 헤더에 있어서
-        섹션이 접혀 있어도 쓸 수 있습니다)는 씬 편집 시 재계산하고, <b>every</b> 셀렉트(10 s / 30 s / 1 min / 5 min)는 라이브
+        섹션이 접혀 있어도 쓸 수 있습니다)는 씬 편집 시 재계산하고, <b>every</b> 셀렉트(Advanced; 10 s / 30 s / 1 min / 5 min)는 라이브
         센싱 씬을 위해 고정 주기로 다시 풉니다.</li>
     </ol>
 
@@ -311,9 +318,9 @@ footer{border-top:1px solid var(--line)}
     펼치세요. <b>Panels ▾</b>에서 열고, 3D 뷰와 나란히 보고 싶으면 플로팅하세요.</p>
 
     <ol>
-      <li><b>TX</b>와 <b>RX</b> 디바이스를 고르고 <b>CFR points</b>(대역 내 주파수 표본
-        수, 기본 128)를 설정합니다.</li>
-      <li>필요하면 <b>Live parameters</b>를 조정합니다: <b>Frequency (GHz)</b>,
+      <li><b>TX</b>와 <b>RX</b> 디바이스를 고릅니다. Advanced에서는 <b>CFR points</b>(대역 내
+        주파수 표본 수, 기본 128)도 설정합니다.</li>
+      <li>Advanced에서는 필요하면 <b>Live parameters</b>를 조정합니다: <b>Frequency (GHz)</b>,
         <b>Bandwidth (MHz)</b>, <b>TX power (dBm)</b>, <b>Noise figure (dB)</b>,
         <b>SCS (kHz)</b>(15/30/60/120). SCS 옆에는 파생값 <b>N_RB</b>(자원블록 수 =
         ⌊BW/(12·SCS)⌋)가 실시간으로 갱신되고, <b>Reset to config</b>는 값을 현재
@@ -346,7 +353,7 @@ footer{border-top:1px solid var(--line)}
     다시 실행합니다(먼저 수동 <b>Analyze</b>가 한 번 필요). <b>Clear</b>는 결과를
     지웁니다.</p>
 
-    <p>접혀 있는 세 개의 확장 섹션도 있습니다: <b>Channel sweep</b>(설정 필드
+    <p>접혀 있는 세 개의 확장 섹션(Advanced)도 있습니다: <b>Channel sweep</b>(설정 필드
     하나를 스윕하며 링크 지표를 차트로 — <b>Run sweep</b>), <b>Doppler-time
     spectrogram</b>(<b>Compute spectrogram</b> — 시변 채널의 STFT 히트맵),
     <b>Flight-log validation</b>(<b>Validate</b> — 경로를 따라 실측 vs 예측

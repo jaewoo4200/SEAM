@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">Simulating</a>
     <a href="trajectory_uav.html">Trajectories &amp; UAVs</a>
     <a href="datasets_export.html">ML datasets &amp; exports</a>
+    <a href="sensing_quickstart.html">Sensing in 10 minutes</a>
     <a href="sensing.html">Radar sensing &amp; ISAC</a>
     <a href="playback_dashboard.html">Multimodal playback</a>
+    <a href="going_further.html">Going further</a>
     <a class="all" href="./">← All guides</a>
   </aside>
 
   <article>
     <div class="eyebrow">Guide 02 · SEAM Studio docs</div>
     <h1>Importing Scenes: Mitsuba XML, OpenStreetMap, and Device JSON</h1>
-    <p class="lead">SEAM Studio gets geometry into a project three ways: a <b>Mitsuba/Sionna XML scene</b> (a single <code>.xml</code> plus mesh files, or a <code>.zip</code> of the whole scene folder), an <b>OpenStreetMap area</b> (real-world buildings extruded to 3D), and — for radio devices and UE routes rather than geometry — <b>JSON point import</b>. This guide walks through all three. Everything here works with the Mock backend, so you don't need Sionna RT installed to follow along.</p>
+    <p class="lead"><b>Level: Basic.</b> SEAM Studio gets geometry into a project three ways: a <b>Mitsuba/Sionna XML scene</b> (a single <code>.xml</code> plus mesh files, or a <code>.zip</code> of the whole scene folder), an <b>OpenStreetMap area</b> (real-world buildings extruded to 3D), and — for radio devices and UE routes rather than geometry — <b>JSON point import</b>. This guide walks through all three. Everything here works with the Mock backend, so you don't need Sionna RT installed to follow along.</p>
 
     <div class="spectrum"></div>
 
@@ -143,7 +145,7 @@ footer{border-top:1px solid var(--line)}
       <tbody>
         <tr><td>A Mitsuba/Sionna scene (<code>.xml</code> + meshes, or a <code>.zip</code>)</td><td><b><code>Import</code></b> → <b><code>Mitsuba XML</code></b></td><td>the scene as a new project; textures kept if zipped</td></tr>
         <tr><td>A real-world address or area</td><td><b><code>Import</code></b> → <b><code>OpenStreetMap</code></b></td><td>extruded buildings with default RF materials</td></tr>
-        <tr><td>TX/RX positions or a UE route in JSON</td><td><b><code>⤓ JSON</code></b> (Devices) / <b><code>⤓ Import JSON</code></b> (trajectory)</td><td>devices/waypoints added to the open project</td></tr>
+        <tr><td>TX/RX positions or a UE route in JSON</td><td><b><code>⤓ JSON</code></b> (Devices) / <b><code>⤓ Import JSON…</code></b> (receiver route)</td><td>devices/waypoints added to the open project</td></tr>
       </tbody>
     </table>
 
@@ -284,9 +286,10 @@ footer{border-top:1px solid var(--line)}
         <b><code>+TX</code></b> / <b><code>+RX</code></b>, press <b><code>⤓ JSON</code></b> and pick a JSON file. Devices are
         upserted into the scene (existing ids are updated in place), and a
         notification reports how many were added/updated plus any warnings.</li>
-      <li><b>Trajectory waypoints</b> — in the trajectory routes editor of the
-        <b>Results</b> mode, <b><code>⤓ Import JSON</code></b> loads a UE route from a file, as an
-        alternative to drawing it in the viewport.</li>
+      <li><b>Receiver routes</b> — in the <b>Motion</b> card on the <b>Motion</b> tab of
+        <b>Results</b> mode, <b><code>⤓ Import JSON…</code></b> loads a receiver route from a file,
+        as an alternative to drawing it in the viewport. The receiver's
+        <b>Route</b> section in Visual mode has the same <b>Import JSON…</b> button.</li>
     </ul>
 
     <p>Both accept the same point schema: <b>cartesian</b> points (<code>x</code>/<code>y</code>/<code>z</code>, local
@@ -335,7 +338,7 @@ footer{border-top:1px solid var(--line)}
     </ul>
 
     <div class="pn">
-      <a href="getting_started.html"><span class="lbl">Previous</span>Getting Started: First Launch and UI Tour</a>
+      <a href="getting_started.html"><span class="lbl">Previous</span>Getting started: your first 10 minutes</a>
       <a href="materials_and_ai.html"><span class="lbl">Next</span>RF materials: library, validation, and AI-assisted assignment</a>
     </div>
   </article>

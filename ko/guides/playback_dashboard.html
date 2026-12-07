@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">시뮬레이션</a>
     <a href="trajectory_uav.html">궤적 &amp; UAV</a>
     <a href="datasets_export.html">ML 데이터셋 &amp; 내보내기</a>
+    <a href="sensing_quickstart.html">10분 sensing</a>
     <a href="sensing.html">레이더 센싱 &amp; ISAC</a>
     <a class="active" href="playback_dashboard.html">멀티모달 재생</a>
+    <a href="going_further.html">더 나아가기</a>
     <a class="all" href="./">← 전체 가이드</a>
   </aside>
 
   <article>
-    <div class="eyebrow">Guide 08 · SEAM Studio docs</div>
+    <div class="eyebrow">Guide 09 · SEAM Studio docs</div>
     <h1>멀티모달 재생: 실측 현실 vs 디지털 트윈</h1>
-    <p class="lead">실제 주행/비행 기록 — 카메라 프레임, LiDAR 스윕, 실측 빔 파워 프로파일, 트래킹된 UE 포즈 — 이 있다면, SEAM Studio는 그것을 프레임 단위로 <b>디지털 트윈과 맞대어</b> 재생할 수 있습니다: 기록된 프레임마다 RX를 실측 포즈로 옮겨 레이 트레이싱 솔브와 코드북 빔 스윕을 돌리고, 결과를 하나의 <em>재생 팩</em>으로 저장해 영상처럼 스크럽합니다. Results 모드의 재생 패널은 그라운드 트루스와 트윈을 나란히 보여주고(월드 방위축을 공유하는 빔 곡선, 카메라, LiDAR, KPI), 3D 뷰포트는 그 프레임의 레이와 함께 <b>실측 스윕 곡선 그 자체가 모양이 되는 빔 로브</b>를 재생합니다 — 파워가 집중된 스윕은 좁은 스파이크로, 퍼진 스윕은 넓은 로브로 그려집니다. 로브에 미리 정해진 모양은 없습니다.</p>
+    <p class="lead"><b>수준: Advanced.</b> 실제 주행/비행 기록 — 카메라 프레임, LiDAR 스윕, 실측 빔 파워 프로파일, 트래킹된 UE 포즈 — 이 있다면, SEAM Studio는 그것을 프레임 단위로 <b>디지털 트윈과 맞대어</b> 재생할 수 있습니다: 기록된 프레임마다 RX를 실측 포즈로 옮겨 레이 트레이싱 솔브와 코드북 빔 스윕을 돌리고, 결과를 하나의 <em>재생 팩</em>으로 저장해 영상처럼 스크럽합니다. Results 모드의 재생 패널은 그라운드 트루스와 트윈을 나란히 보여주고(월드 방위축을 공유하는 빔 곡선, 카메라, LiDAR, KPI), 3D 뷰포트는 그 프레임의 레이와 함께 <b>실측 스윕 곡선 그 자체가 모양이 되는 빔 로브</b>를 재생합니다 — 파워가 집중된 스윕은 좁은 스파이크로, 퍼진 스윕은 넓은 로브로 그려집니다. 로브에 미리 정해진 모양은 없습니다.</p>
 
     <div class="spectrum"></div>
 
@@ -218,10 +220,10 @@ footer{border-top:1px solid var(--line)}
     <h2 id="3-대시보드-읽는-법">3. 대시보드 읽는 법</h2>
 
     <ul>
-      <li><b>빔 차트</b> — GT(청록)와 SEAM(호박색)을 하나의 월드 방위축에 겹침 + 각자의
+      <li><b>Beam power vs world azimuth</b>(빔 차트) — GT(청록)와 SEAM(호박색)을 하나의 월드 방위축에 겹침 + 각자의
         best-beam 마커: 스크럽하는 동안 두 피크가 함께 움직이면 빔 추적이 맞는
         것입니다.</li>
-      <li><b>LiDAR 패널</b> — 탑다운 + 사용자 토글: 프레이밍(전체/UE 중심 줌),
+      <li><b>Lidar (top-down)</b>(LiDAR 패널) — 탑다운 + 사용자 토글: 프레이밍(전체/UE 중심 줌),
         색(저고도 구간을 넓힌 높이 음영 — 0.5 m 지물이 살아남습니다 — 또는 PCD에
         있으면 시맨틱 색).</li>
       <li><b>KPI</b> — GT vs SEAM: RSS, 코히런트 RSS, τ_rms, 경로 수, best beam, 그리고
@@ -233,7 +235,7 @@ footer{border-top:1px solid var(--line)}
 
     <div class="pn">
       <a href="sensing.html"><span class="lbl">이전</span>레이더 센싱: RCS 타깃, 에코 솔브, 도플러</a>
-      <span></span>
+      <a href="going_further.html"><span class="lbl">다음</span>더 나아가기: 선택 설정, 저장된 config, 이론, API</a>
     </div>
   </article>
 </div>

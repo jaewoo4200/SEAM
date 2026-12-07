@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">Simulating</a>
     <a href="trajectory_uav.html">Trajectories &amp; UAVs</a>
     <a href="datasets_export.html">ML datasets &amp; exports</a>
+    <a href="sensing_quickstart.html">Sensing in 10 minutes</a>
     <a class="active" href="sensing.html">Radar sensing &amp; ISAC</a>
     <a href="playback_dashboard.html">Multimodal playback</a>
+    <a href="going_further.html">Going further</a>
     <a class="all" href="./">← All guides</a>
   </aside>
 
   <article>
-    <div class="eyebrow">Guide 07 · SEAM Studio docs</div>
+    <div class="eyebrow">Guide 08 · SEAM Studio docs</div>
     <h1>Radar sensing: RCS targets, echo solves, and Doppler</h1>
-    <p class="lead">SEAM Studio can treat any actor (car, pedestrian, UAV, custom object) as a <b>radar sensing target</b> and solve the echo paths TX → target → RX with Sionna RT's radar cross-section solver (<code>sionna.rt.rcs.RCSSolver</code>, new in sionna-rt 2.2). Every echo carries its own Doppler shift, so a moving target shows up as a colored velocity signature in the viewport. Without sionna-rt 2.2 the whole workflow still runs on the <b>Mock backend</b> (bistatic radar equation), so you can try it without a GPU.</p>
+    <p class="lead"><b>Level: Advanced.</b> SEAM Studio can treat any actor (car, pedestrian, UAV, custom object) as a <b>radar sensing target</b> and solve the echo paths TX → target → RX with Sionna RT's radar cross-section solver (<code>sionna.rt.rcs.RCSSolver</code>, new in sionna-rt 2.2). Every echo carries its own Doppler shift, so a moving target shows up as a colored velocity signature in the viewport. Without sionna-rt 2.2 the whole workflow still runs on the <b>Mock backend</b> (bistatic radar equation), so you can try it without a GPU. New to sensing? Start with <a href="sensing_quickstart.html">Sensing in 10 minutes</a>.</p>
 
     <div class="spectrum"></div>
 
@@ -3074,7 +3076,7 @@ snr_re = np.abs(H) ** 2 / ch["sigma_h2"][0]      # per-RE SNR of the noiseless c
     </ul>
 
     <div class="pn">
-      <a href="datasets_export.html"><span class="lbl">Previous</span>ML datasets and exports</a>
+      <a href="sensing_quickstart.html"><span class="lbl">Previous</span>Sensing in 10 minutes</a>
       <a href="playback_dashboard.html"><span class="lbl">Next</span>Multimodal playback: measured reality vs. digital twin</a>
     </div>
   </article>

@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a class="active" href="simulation.html">Simulating</a>
     <a href="trajectory_uav.html">Trajectories &amp; UAVs</a>
     <a href="datasets_export.html">ML datasets &amp; exports</a>
+    <a href="sensing_quickstart.html">Sensing in 10 minutes</a>
     <a href="sensing.html">Radar sensing &amp; ISAC</a>
     <a href="playback_dashboard.html">Multimodal playback</a>
+    <a href="going_further.html">Going further</a>
     <a class="all" href="./">← All guides</a>
   </aside>
 
   <article>
     <div class="eyebrow">Guide 04 · SEAM Studio docs</div>
     <h1>Simulating: paths, radio maps, beamforming, and channel analysis</h1>
-    <p class="lead">Everything you compute in SEAM Studio happens in <b>Results</b> mode: ray paths, coverage radio maps, MIMO beamforming, and per-link channel analysis. This guide walks through each solver, the knobs that matter, and how to read the results. The whole workflow runs on the <b>Mock backend</b> if Sionna RT is not installed, so you can follow along without a GPU.</p>
+    <p class="lead"><b>Level: Basic.</b> Basic for the main path; sections marked Advanced need the Advanced level (press <b>Advanced</b> in the toolbar). Everything you compute in SEAM Studio happens in <b>Results</b> mode: ray paths, coverage radio maps, MIMO beamforming, and per-link channel analysis. This guide walks through each solver, the knobs that matter, and how to read the results. The whole workflow runs on the <b>Mock backend</b> if Sionna RT is not installed, so you can follow along without a GPU.</p>
 
     <div class="spectrum"></div>
 
@@ -149,7 +151,11 @@ footer{border-top:1px solid var(--line)}
     dashboard starts expanded; click <b>▸</b> in a card's header to open the
     others. Open the <b>Panels ▾</b> menu in the toolbar to float any of them or
     dock them to either sidebar, from any mode; its last row, <b>Reset panel
-    layout</b>, puts them all back.</p>
+    layout</b>, puts them all back. Task tabs above the column (<b>Links</b>,
+    <b>Coverage</b>, <b>Motion</b>, <b>Data</b>, <b>All</b>) show one task at a time. Basic
+    hides <b>Live &amp; AI</b> and the classic <b>UE trajectory</b> and <b>Scenario
+    playback</b> cards behind a <code>▸ … advanced …</code> line: switch to Advanced to see
+    them.</p>
 
     <p>The <b>Global</b> section is the shared solver configuration — every solver
     (paths, radio map, beamforming, channel) reads it:</p>
@@ -161,18 +167,18 @@ footer{border-top:1px solid var(--line)}
       <tbody>
         <tr><td><b>Preset</b></td><td>Applies a canonical solver configuration to both Paths and Radio map: <code>28 GHz Indoor Lab</code>, <code>28 GHz Outdoor Campus</code>, <code>3.5 GHz Urban Macro</code>, <code>60 GHz Indoor</code>, <code>28 GHz UAV A2G</code>. Editing any knob by hand flips it to <code>Custom</code>. When the scene stores more than one simulation config (the Sample Demo's <code>Default 28 GHz</code> and <code>Sensing demo (3.5 GHz)</code>), they come first, under <b>Stored configs</b>: picking one loads it unchanged into Paths and Radio map, and every solve then carries its id as the result's <code>simulation_config_id</code> (shown below the select as <em>Results tagged …</em>, with <em>(edited)</em> once a knob changes; the id stays). A project opens on its first stored config with the environment preset's solver and grid fields laid over it, so on a project whose first config differs from that preset the line reads <em>(edited)</em> right after opening; picking the config loads it unchanged. <b>Save as project default</b> (below the panel) writes the Paths config back into the stored config it came from: while a later stored config is active the button reads <b>Save to stored config "…"</b> and keeps that config's id and name; with the first one active it saves the project default as before.</td></tr>
         <tr><td><b>Backend</b></td><td><code>auto</code> / <code>mock</code> / <code>sionna</code>. <code>auto</code> uses Sionna RT when it is installed and has a working Dr.Jit backend (a CUDA GPU, or LLVM on the CPU: see <a href="https://github.com/jaewoo4200/SEAM/blob/master/INSTALL.md#the-real-sionna-rt-engine-installed-automatically">INSTALL</a>), and falls back to the mock solver otherwise; the result's warnings then say why.</td></tr>
-        <tr><td><b>Engine</b></td><td>Only shown when more than one Sionna RT version is registered — pick which version solves paths (e.g. <code>Sionna RT 1.2.2</code>). See <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/engines.md">../engines.md</a>.</td></tr>
+        <tr><td><b>Engine</b></td><td>Advanced only. Only shown when more than one Sionna RT version is registered — pick which version solves paths (e.g. <code>Sionna RT 1.2.2</code>). See <a href="https://github.com/jaewoo4200/SEAM/blob/master/docs/engines.md">../engines.md</a>.</td></tr>
         <tr><td><b>Frequency</b> (GHz)</td><td>Carrier frequency (default 28 GHz).</td></tr>
         <tr><td><b>Bandwidth</b> (MHz)</td><td>Channel bandwidth used for noise, CFR, and capacity.</td></tr>
         <tr><td><b>Noise figure</b> (dB)</td><td>Receiver noise figure for SNR/SINR.</td></tr>
-        <tr><td><b>Seed</b></td><td>Random seed — same seed, same rays.</td></tr>
+        <tr><td><b>Seed</b></td><td>Advanced only. Random seed — same seed, same rays.</td></tr>
       </tbody>
     </table>
 
     <p>The <b>Beamforming array</b> settings have their own <b>Beamforming</b> section
     (section 4). <b>Live sync</b> (polls the scene every 2 s and refreshes the
     device and actor positions in the viewer) and <b>Attach viewport to AI</b> are
-    in the <b>Live &amp; AI</b> section.</p>
+    in the <b>Live &amp; AI</b> section (Advanced).</p>
 
     <p><b>Device antennas.</b> Each TX and RX carries its own antenna (pattern,
     polarization, array size) in the device inspector, but Sionna RT has one
@@ -182,7 +188,7 @@ footer{border-top:1px solid var(--line)}
 
     <h2 id="2-paths">2. Paths</h2>
 
-    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="Ray paths drawn from the transmitters to the receivers over the 3D scene, with the Simulation panel open on the right"><figcaption>A paths solve: TX→RX polylines colored by interaction type, with the Simulation panel's Global and Paths sections.</figcaption></figure>
+    <figure class="doc-shot"><img loading="lazy" decoding="async" src="../../assets/guides/06_paths.png" alt="Ray paths drawn from the transmitter to the receiver over the 3D scene, with the Simulation panel open on the right"><figcaption>A paths solve on the Starter: one TX→RX link, the line-of-sight path in cyan, with the Simulation panel's Global and Paths sections.</figcaption></figure>
 
     <p>Three buttons named <b>Simulate paths</b> run the same solve:</p>
 
@@ -222,8 +228,8 @@ footer{border-top:1px solid var(--line)}
       </tbody>
     </table>
 
-    <p>Move the <b>Max depth</b> (0–12) or <b>Samples / it (log 10)</b> (10^4–10^7)
-    sliders yourself and the control shows <b>Custom</b>. Below them, mechanism
+    <p>The rest of this section needs Advanced. Move the <b>Max depth</b> (0–12) or
+    <b>Samples / it (log 10)</b> (10^4–10^7) sliders yourself and the control shows <b>Custom</b>. Below them, mechanism
     checkboxes (<b>Line of sight</b>, <b>Specular reflection</b>, <b>Diffuse
     reflection</b>, <b>Refraction</b>, <b>Diffraction</b>, <b>Edge diffraction</b>,
     <b>Lit-region diffraction</b>) pick which interactions the solver traces.
@@ -236,7 +242,8 @@ footer{border-top:1px solid var(--line)}
 
     <p>The <b>Show:</b> row in the Results panel toggles each overlay independently —
     <b>Rays</b>, <b>Radio map</b>, <b>Beamforming</b>, <b>UE trajectory</b>, <b>Scenario</b>,
-    <b>Playback</b>, <b>Beam lobe</b>, and <b>Sensing</b>. A toggle stays greyed out
+    <b>Playback</b>, <b>Beam lobe</b>, and <b>Sensing</b>. In Basic the row shows only the toggles whose result exists; Advanced
+    shows all eight. A toggle stays greyed out
     until its result exists (Playback needs a project with a <code>sensor_data/</code>
     playback pack, Beam lobe a codebook-sweep beamforming run).
     The viewer controls filter what is drawn: <b>Strongest N</b> (or <b>All</b>),
@@ -270,11 +277,12 @@ footer{border-top:1px solid var(--line)}
         metric's name: <b>Path gain</b> (dB), <b>RSS</b> (dBm), or <b>SINR</b> (dB).</li>
       <li>Options: <b>Cell size</b> (m), <b>Height</b> (m), and <b>Metric</b> —
         <code>Path gain (dB)</code>, <code>RSS (dBm)</code>, or <code>SINR (multi-TX)</code>. The section has its
-        own <b>Accuracy</b> / <b>Max depth</b> / <b>Samples</b> / mechanism knobs.</li>
+        own <b>Accuracy</b> / <b>Max depth</b> / <b>Samples</b> / mechanism knobs (all
+        but <b>Accuracy</b> in Advanced).</li>
       <li><b>Remove</b> clears the overlay. <b>Auto update</b> (in the section header, so
         it is reachable while the section is closed) recomputes on scene edits,
-        and the <b>every</b> select (10 s / 30 s / 1 min / 5 min) re-solves on a
-        fixed period for live-sensing scenes.</li>
+        and the <b>every</b> select (Advanced; 10 s / 30 s / 1 min / 5 min) re-solves
+        on a fixed period for live-sensing scenes.</li>
     </ol>
 
     <h3 id="cell-map-vs-mesh-map">Cell map vs mesh map</h3>
@@ -322,9 +330,9 @@ footer{border-top:1px solid var(--line)}
     it if you want it side by side with the 3D view.</p>
 
     <ol>
-      <li>Pick the <b>TX</b> and <b>RX</b> devices and set <b>CFR points</b> (frequency
-        samples across the band, default 128).</li>
-      <li>Adjust <b>Live parameters</b> if needed: <b>Frequency (GHz)</b>,
+      <li>Pick the <b>TX</b> and <b>RX</b> devices. In Advanced, also set <b>CFR points</b>
+        (frequency samples across the band, default 128).</li>
+      <li>In Advanced, adjust <b>Live parameters</b> if needed: <b>Frequency (GHz)</b>,
         <b>Bandwidth (MHz)</b>, <b>TX power (dBm)</b>, <b>Noise figure (dB)</b>, and
         <b>SCS (kHz)</b> (15/30/60/120). Next to SCS the derived <b>N_RB</b> (resource
         blocks = ⌊BW/(12·SCS)⌋) updates live; <b>Reset to config</b> restores the
@@ -358,7 +366,7 @@ footer{border-top:1px solid var(--line)}
     last analysis whenever the scene changes (it needs one manual <b>Analyze</b>
     first); <b>Clear</b> discards the result.</p>
 
-    <p>Three collapsed sections extend the panel: <b>Channel sweep</b> (chart a link
+    <p>Three collapsed sections (Advanced) extend the panel: <b>Channel sweep</b> (chart a link
     metric against a swept config field via <b>Run sweep</b>), <b>Doppler-time
     spectrogram</b> (<b>Compute spectrogram</b> — an STFT heatmap of the time-varying
     channel), and <b>Flight-log validation</b> (<b>Validate</b> measured vs predicted

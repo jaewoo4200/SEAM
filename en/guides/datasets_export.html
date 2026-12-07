@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">Simulating</a>
     <a href="trajectory_uav.html">Trajectories &amp; UAVs</a>
     <a class="active" href="datasets_export.html">ML datasets &amp; exports</a>
+    <a href="sensing_quickstart.html">Sensing in 10 minutes</a>
     <a href="sensing.html">Radar sensing &amp; ISAC</a>
     <a href="playback_dashboard.html">Multimodal playback</a>
+    <a href="going_further.html">Going further</a>
     <a class="all" href="./">← All guides</a>
   </aside>
 
   <article>
     <div class="eyebrow">Guide 06 · SEAM Studio docs</div>
     <h1>ML datasets and exports</h1>
-    <p class="lead">SEAM Studio is not just a viewer — everything you simulate can leave the app as files: NumPy <code>.npz</code> ground-truth datasets for training ML models, an AODT-viewer-compatible RFData bundle, WYSIWYG viewport captures, and per-chart CSV/PNG/SVG exports. This guide walks through each export path.</p>
+    <p class="lead"><b>Level: Basic.</b> Basic for the main path; sections marked Advanced need the Advanced level (press <b>Advanced</b> in the toolbar). SEAM Studio is not just a viewer — everything you simulate can leave the app as files: NumPy <code>.npz</code> ground-truth datasets for training ML models, an AODT-viewer-compatible RFData bundle, WYSIWYG viewport captures, and per-chart CSV/PNG/SVG exports. This guide walks through each export path.</p>
 
     <div class="spectrum"></div>
 
@@ -175,7 +177,9 @@ footer{border-top:1px solid var(--line)}
       <li><b>dt</b> (s) — the finite-difference time step behind the velocity / Doppler
         labels the backend adds to moving samples.</li>
       <li><b>Num samples</b> — how many UE positions to solve (1–20000).
-        <b>CFR points</b> — frequency-response samples per position (2–4096).
+        <b>CFR points</b> — frequency-response samples per position (2–4096). This
+        field belongs to the dataset and shows in Basic too; only the Channel
+        analysis card's CFR points needs Advanced.
         <b>Height</b> (m) — the UE sampling height.</li>
       <li>Set the region (for <code>random</code> / <code>grid</code>):
         <ul>
@@ -193,7 +197,9 @@ footer{border-top:1px solid var(--line)}
         <p>For <code>trajectory</code> mode you instead get <b>⌖ Pick path in viewport</b> plus
         <b>Start</b> / <b>End</b> XYZ fields.</p>
       </li>
-      <li><b>Seed</b> — makes the random sampling reproducible; record it for papers.</li>
+      <li><b>Seed</b> — makes the random sampling reproducible; record it for papers.
+        This is the dataset's own seed and shows in Basic too; the solver's Seed
+        in Global needs Advanced.</li>
       <li><b>Include paths</b> — additionally dumps every sample's full ray paths
         (vertices + interactions) as <code>paths.jsonl</code>. Large; off by default.</li>
       <li><b>Follow terrain</b> — snaps each sample's height to the surface below it
@@ -263,7 +269,7 @@ footer{border-top:1px solid var(--line)}
 
     <p>The bundle above is the <em>viewer</em> contract. For tooling written against NVIDIA
     AODT's own <a href="https://docs.nvidia.com/aerial/aodt/">results schemas</a>, there is a
-    second export that writes those tables as Parquet. In the UI: <b>Actions ▾ →
+    second export that writes those tables as Parquet. In the UI (Advanced): <b>Actions ▾ →
     AODT export (parquet)</b> (pick the source and, optionally, a result id; blank
     = the latest). Over the API:</p>
 
@@ -324,7 +330,7 @@ footer{border-top:1px solid var(--line)}
     it); without it the endpoint answers <b>409</b> with that command, and it answers
     <b>404</b> when the project has no stored result of the requested source kind.
     The written <code>raypaths.parquet</code> reads back through SEAM's own AODT importer
-    (<code>POST /results/import-aodt</code>, or <b>Actions ▾ → AODT import (parquet)</b> with a
+    (<code>POST /results/import-aodt</code>, or <b>Actions ▾ → AODT import (parquet)</b> (Advanced) with a
     folder path on the machine running SEAM), which rebuilds one interaction per
     interior point (<code>diffuse</code> becomes <code>scattering</code>).</p>
 
@@ -412,7 +418,7 @@ footer{border-top:1px solid var(--line)}
     event.</p>
 
     <blockquote>
-      <p>Pair this with the <b>Candidate paths / source</b> field in the Paths solver panel
+      <p>Pair this with the <b>Candidate paths / source</b> field in the Paths solver panel (Advanced)
       (<code>max_num_paths_per_src</code>) when you want the solver itself to stop at the same
       path count the export keeps.</p>
     </blockquote>
@@ -441,7 +447,8 @@ footer{border-top:1px solid var(--line)}
       <li>Every chart in the <b>Metrics dashboard</b> panel (and the other paper-styled
         charts) sits in a frame with <b>PNG / SVG / CSV</b> buttons in its header —
         bitmap at 3×, vector, or the raw data as CSV. Figures export as shown: white
-        background, Times New Roman.</li>
+        background, Times New Roman. In Basic, the Metrics dashboard keeps these
+        buttons behind its <code>▸ 1 advanced option</code> line (one click shows them).</li>
       <li>The dashboard header has an <b>Export all (CSV)</b> button that downloads the
         entire KPI table as <code>metric,value,unit</code> rows.</li>
       <li>The paths table in <b>Results</b> has <b>Export filtered CSV (N)</b> — it exports
@@ -496,7 +503,7 @@ footer{border-top:1px solid var(--line)}
 
     <div class="pn">
       <a href="trajectory_uav.html"><span class="lbl">Previous</span>Trajectories and UAVs: moving receivers, playback, and POV views</a>
-      <a href="sensing.html"><span class="lbl">Next</span>Radar sensing: RCS targets, echo solves, and Doppler</a>
+      <a href="sensing_quickstart.html"><span class="lbl">Next</span>Sensing in 10 minutes</a>
     </div>
   </article>
 </div>

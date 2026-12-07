@@ -124,15 +124,17 @@ footer{border-top:1px solid var(--line)}
     <a href="simulation.html">시뮬레이션</a>
     <a href="trajectory_uav.html">궤적 &amp; UAV</a>
     <a href="datasets_export.html">ML 데이터셋 &amp; 내보내기</a>
+    <a href="sensing_quickstart.html">10분 sensing</a>
     <a class="active" href="sensing.html">레이더 센싱 &amp; ISAC</a>
     <a href="playback_dashboard.html">멀티모달 재생</a>
+    <a href="going_further.html">더 나아가기</a>
     <a class="all" href="./">← 전체 가이드</a>
   </aside>
 
   <article>
-    <div class="eyebrow">Guide 07 · SEAM Studio docs</div>
+    <div class="eyebrow">Guide 08 · SEAM Studio docs</div>
     <h1>레이더 센싱: RCS 타깃, 에코 솔브, 도플러</h1>
-    <p class="lead">SEAM Studio에서는 어떤 액터(차량, 보행자, UAV, 커스텀 객체)든 <b>레이더 센싱 타깃</b>으로 지정할 수 있습니다. 지정한 타깃에 대해 Sionna RT의 레이더 단면적 솔버(<code>sionna.rt.rcs.RCSSolver</code>, sionna-rt 2.2에서 추가)로 TX → 타깃 → RX 에코 경로를 계산합니다. 에코마다 도플러 편이가 따로 붙으므로, 움직이는 타깃은 뷰포트에서 색으로 구분되는 속도 신호로 나타납니다. sionna-rt 2.2가 없으면 전체 흐름이 <b>Mock 백엔드</b>(바이스태틱 레이더 방정식)로 돌아가므로 GPU 없이도 써 볼 수 있습니다.</p>
+    <p class="lead"><b>수준: Advanced.</b> SEAM Studio에서는 어떤 액터(차량, 보행자, UAV, 커스텀 객체)든 <b>레이더 센싱 타깃</b>으로 지정할 수 있습니다. 지정한 타깃에 대해 Sionna RT의 레이더 단면적 솔버(<code>sionna.rt.rcs.RCSSolver</code>, sionna-rt 2.2에서 추가)로 TX → 타깃 → RX 에코 경로를 계산합니다. 에코마다 도플러 편이가 따로 붙으므로, 움직이는 타깃은 뷰포트에서 색으로 구분되는 속도 신호로 나타납니다. sionna-rt 2.2가 없으면 전체 흐름이 <b>Mock 백엔드</b>(바이스태틱 레이더 방정식)로 돌아가므로 GPU 없이도 써 볼 수 있습니다. sensing이 처음이라면 <a href="sensing_quickstart.html">10분 sensing</a>부터 보세요.</p>
 
     <div class="spectrum"></div>
 
@@ -2673,7 +2675,7 @@ snr_re = np.abs(H) ** 2 / ch["sigma_h2"][0]      # 잡음 없는 채널의 RE당
     </ul>
 
     <div class="pn">
-      <a href="datasets_export.html"><span class="lbl">이전</span>ML 데이터셋과 내보내기</a>
+      <a href="sensing_quickstart.html"><span class="lbl">이전</span>10분 sensing</a>
       <a href="playback_dashboard.html"><span class="lbl">다음</span>멀티모달 재생: 실측 현실 vs 디지털 트윈</a>
     </div>
   </article>
